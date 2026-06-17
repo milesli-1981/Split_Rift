@@ -1,11 +1,23 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=32 format=3 uid="uid://cdjxt6i8gpecm"]
 
-[ext_resource type="Script" path="res://scripts/void_rift.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/effects/void_rift_1.png" id="2_b7ndr"]
-[ext_resource type="Texture2D" path="res://assets/effects/void_rift_2.png" id="3_soelw"]
+[ext_resource type="Script" uid="uid://dbx5qsvhmlc3q" path="res://scripts/void_rift.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://dg5qa4im4yjuq" path="res://assets/effects/void_rift_1.png" id="2_b7ndr"]
+[ext_resource type="Texture2D" uid="uid://bjttywm4lqbq0" path="res://assets/effects/void_rift_2.png" id="3_soelw"]
 
 [sub_resource type="Shader" id="Shader_remove_bg_black"]
-code = "shader_type canvas_item;\n\nuniform vec4 bg_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);\nuniform float threshold : hint_range(0.0, 1.0) = 0.1;\n\nvoid fragment() {\n    vec4 col = texture(TEXTURE, UV);\n    float diff = distance(col.rgb, bg_color.rgb);\n    if (diff < threshold && col.a > 0.0) {\n        col.a = 0.0;\n    }\n    COLOR = col * COLOR;\n}"
+code = "shader_type canvas_item;
+
+uniform vec4 bg_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float threshold : hint_range(0.0, 1.0) = 0.1;
+
+void fragment() {
+    vec4 col = texture(TEXTURE, UV);
+    float diff = distance(col.rgb, bg_color.rgb);
+    if (diff < threshold && col.a > 0.0) {
+        col.a = 0.0;
+    }
+    COLOR = col * COLOR;
+}"
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_void"]
 shader = SubResource("Shader_remove_bg_black")
@@ -231,7 +243,7 @@ visible = false
 position = Vector2(0.9999981, -1)
 scale = Vector2(0.40395892, 0.41422287)
 sprite_frames = SubResource("SpriteFrames_jg2da")
-frame = 3
+frame = 2
 frame_progress = 1.0
 
 [node name="idle2" type="AnimatedSprite2D" parent="."]
@@ -245,4 +257,3 @@ scale = Vector2(0.6378299, 0.60557187)
 sprite_frames = SubResource("SpriteFrames_jgl80")
 frame = 3
 frame_progress = 1.0
-

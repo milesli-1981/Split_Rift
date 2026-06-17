@@ -24,7 +24,7 @@ When the user asks you to clean up a sprite or remove its background, follow the
 
 ### Example Command:
 ```bash
-python c:/projects/g1/tools/sprite_cleaner.py "c:/projects/g1/素材/input.png" "c:/projects/g1/素材/output.png"
+python c:/projects/g1/tools/sprite_cleaner.py "c:/projects/g1/assets/input.png" "c:/projects/g1/assets/output.png"
 ```
 
 ### Optional Arguments:

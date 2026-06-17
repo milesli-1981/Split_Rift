@@ -1,10 +1,9 @@
-[gd_scene load_steps=49 format=3 uid="uid://cfs24u6x0hmcu"]
+[gd_scene load_steps=48 format=3 uid="uid://cfs24u6x0hmcu"]
 
 [ext_resource type="Script" uid="uid://bjbf55gu2xd8h" path="res://scripts/nvgui_player.gd" id="1_gchtn"]
 [ext_resource type="PackedScene" path="res://scenes/Bullet.tscn" id="2_5ncf0"]
 [ext_resource type="Texture2D" uid="uid://507kshh48fhh" path="res://assets/characters/jianxiu/shade.png" id="3_hx1by"]
-[ext_resource type="Texture2D" uid="uid://ixw88jajwe24" path="res://assets/characters/nvgui/charge.png" id="4_5ncf0"]
-[ext_resource type="Texture2D" uid="uid://bomfd4mcdw7fh" path="res://assets/characters/nvgui/idle.png" id="4_gchtn"]
+[ext_resource type="Texture2D" uid="uid://cesnavpxmlryd" path="res://assets/characters/nvgui/body.png" id="4_gchtn"]
 [ext_resource type="Texture2D" uid="uid://bj5bvb8jevedu" path="res://assets/characters/nvgui/charge_effect.png" id="6_5ncf0"]
 
 [sub_resource type="Shader" id="Shader_remove_bg"]
@@ -27,131 +26,88 @@ shader = SubResource("Shader_remove_bg")
 shader_parameter/bg_color = Color(1, 1, 1, 1)
 shader_parameter/threshold = 0.05
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_gchtn"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(0, 0, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_vqn48"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(341, 0, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_jha10"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(682, 0, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_soqpc"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(0, 341, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_i55hh"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(341, 341, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_tqnye"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(682, 341, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_g318i"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(0, 682, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_fup4l"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(341, 682, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_70h27"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(682, 682, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_hkhd8"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(341, 682, 341, 341)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_s78yx"]
-atlas = ExtResource("4_5ncf0")
-region = Rect2(682, 682, 341, 341)
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_5ncf0"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(0, 0, 256, 256)
+region = Rect2(0, 0, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_hx1by"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(256, 0, 256, 256)
+region = Rect2(256, 0, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_qereh"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(512, 0, 256, 256)
+region = Rect2(512, 0, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_3uaie"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(768, 0, 256, 256)
+region = Rect2(768, 0, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_wh706"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(0, 256, 256, 256)
+region = Rect2(0, 204, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_b5drd"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(256, 256, 256, 256)
+region = Rect2(256, 204, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_g1r0p"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(512, 256, 256, 256)
+region = Rect2(512, 204, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_4qubd"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(768, 256, 256, 256)
+region = Rect2(768, 204, 256, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_rrpnx"]
 atlas = ExtResource("4_gchtn")
-region = Rect2(0, 512, 256, 256)
+region = Rect2(0, 408, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vqn48"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(768, 204, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jha10"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(0, 408, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_soqpc"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(256, 408, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i55hh"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(512, 408, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tqnye"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(768, 408, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g318i"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(0, 612, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fup4l"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(256, 612, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_70h27"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(512, 612, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hkhd8"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(768, 612, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s78yx"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(0, 816, 256, 204)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dyfc3"]
+atlas = ExtResource("4_gchtn")
+region = Rect2(256, 816, 256, 204)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_0rnld"]
 animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_gchtn")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_vqn48")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_jha10")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_soqpc")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_i55hh")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_tqnye")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_g318i")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_fup4l")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_70h27")
-}],
-"loop": false,
-"name": &"charging",
-"speed": 9.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_hkhd8")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_s78yx")
-}],
-"loop": true,
-"name": &"holding",
-"speed": 5.0
-}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_5ncf0")
@@ -179,6 +135,49 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_rrpnx")
+}],
+"loop": false,
+"name": &"charging",
+"speed": 9.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vqn48")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jha10")
+}],
+"loop": true,
+"name": &"holding",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_soqpc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i55hh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tqnye")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_g318i")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fup4l")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_70h27")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hkhd8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s78yx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dyfc3")
 }],
 "loop": true,
 "name": &"idle",
@@ -339,10 +338,10 @@ texture = ExtResource("3_hx1by")
 [node name="Body" type="AnimatedSprite2D" parent="."]
 texture_filter = 2
 material = SubResource("ShaderMaterial_remove_bg")
-position = Vector2(0.6658499, -48.726555)
-scale = Vector2(0.8875903, 0.8872343)
+position = Vector2(-1.9728398, -49.612213)
+scale = Vector2(1.1169755, 1.1530612)
 sprite_frames = SubResource("SpriteFrames_0rnld")
-animation = &"holding"
+animation = &"idle"
 autoplay = "idle"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." groups=["players"]]
@@ -352,8 +351,8 @@ debug_color = Color(1.92523e-06, 0.57940805, 0.6781634, 0.41960785)
 
 [node name="chargeEffect" type="AnimatedSprite2D" parent="."]
 z_index = -2
-position = Vector2(0.30259514, 55.96884)
-scale = Vector2(0.70203763, 0.64534396)
+position = Vector2(-0.1974107, 42.96885)
+scale = Vector2(0.65218425, 0.57496274)
 sprite_frames = SubResource("SpriteFrames_fgkxt")
 animation = &"releasing"
 speed_scale = 0.865

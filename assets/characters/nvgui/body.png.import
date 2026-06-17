@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ixw88jajwe24"
-path="res://.godot/imported/charge.png-f69554814de8565833be4fa55713378d.ctex"
+uid="uid://cesnavpxmlryd"
+path="res://.godot/imported/body.png-f170c85b583e289fea1485c993de6222.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/nvgui/charge.png"
-dest_files=["res://.godot/imported/charge.png-f69554814de8565833be4fa55713378d.ctex"]
+source_file="res://assets/characters/nvgui/body.png"
+dest_files=["res://.godot/imported/body.png-f170c85b583e289fea1485c993de6222.ctex"]
 
 [params]
 
