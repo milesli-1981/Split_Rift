@@ -1,6 +1,6 @@
 extends Area2D
 
-enum ChargePattern { WAVE, LASER, MINE, SPIRAL, SWARM, PIG, PLANE, RABBIT, GROW }
+enum ChargePattern { WAVE, LASER, MINE, SPIRAL, SWARM, PIG, PLANE, RABBIT, GROW, UMBRELLA }
 
 @export var type: ChargePattern = ChargePattern.WAVE
 @export var sender_player_id: int = 1
@@ -22,6 +22,12 @@ var laser_damage_timer: float = 0.0
 var laser_damage_interval: float = 0.1 
 var mine_damage_timer: float = 0.0
 var mine_damage_interval: float = 0.15 
+
+# Umbrella specific
+var umbrella_phase: int = 0 # 0: Flying, 1: Stopped/Expanding
+var umbrella_fly_time: float = 1.0
+var umbrella_hold_time: float = 2.0
+var umbrella_max_scale: float = 5.0
 
 @onready var polygon = get_node_or_null("Polygon2D")
 @onready var animated_sprite = get_node_or_null("AnimatedSprite2D")
@@ -69,6 +75,13 @@ func _ready():
 			hits_left = 5
 			slow_speed = 450.0
 			fast_speed = 1800.0
+		ChargePattern.UMBRELLA:
+			z_index = 12
+			lifetime = umbrella_fly_time + umbrella_hold_time
+			hits_left = 999 # 可以多次穿透/摧毁
+			speed = 600.0 # 飞行速度
+			slow_speed = 600.0
+			fast_speed = 600.0
 
 	speed = slow_speed
 
@@ -139,6 +152,18 @@ func _setup_visuals():
 			# Respect the editor's scale, but start smaller for the growth effect
 			scale = base_root_scale
 			_setup_grow_visuals()
+		ChargePattern.UMBRELLA:
+			if polygon:
+				# 创建一个类似伞的八边形/圆形多边形
+				polygon.polygon = _create_circle_polygon(30, 8)
+				polygon.visible = true
+			if animated_sprite:
+				animated_sprite.visible = false
+			modulate = Color(1.0, 0.5, 0.8, 0.9) # 粉紫色
+			if collision and collision.shape:
+				var circle = CircleShape2D.new()
+				circle.radius = 30
+				collision.shape = circle
 
 func _setup_grow_visuals():
 	if polygon: polygon.visible = false
@@ -224,7 +249,7 @@ func _check_screen_boundaries():
 				queue_free()
 
 func _physics_process(delta):
-	if type == ChargePattern.LASER or type == ChargePattern.MINE:
+	if type == ChargePattern.LASER or type == ChargePattern.MINE or type == ChargePattern.UMBRELLA:
 		_handle_continuous_damage(delta)
 
 func _update_movement(delta):
@@ -242,6 +267,36 @@ func _update_movement(delta):
 			_track_nearest_enemy(delta)
 		ChargePattern.GROW:
 			_update_grow_logic(delta)
+		ChargePattern.UMBRELLA:
+			_update_umbrella_logic(delta)
+
+func _update_umbrella_logic(delta):
+	if time_passed < umbrella_fly_time:
+		# 第一阶段：飞行
+		position += direction * speed * delta
+		rotation += delta * 15.0 # 快速自转
+	else:
+		# 第二阶段：停顿并放大
+		if umbrella_phase == 0:
+			umbrella_phase = 1
+			# 停下时根据主屏幕滚动速度移动，使其看起来停在原地
+			speed = 0.0
+
+		var main = get_tree().root.find_child("Main", true, false)
+		if main:
+			position.y -= main.scroll_speed * delta # 抵消背景滚动，使其停留在世界坐标
+
+		# 放大逻辑
+		var expand_progress = clamp((time_passed - umbrella_fly_time) / 0.5, 0.0, 1.0)
+		var current_scale = lerp(1.0, umbrella_max_scale, expand_progress)
+		scale = base_root_scale * current_scale
+
+		# 脉冲效果
+		if expand_progress >= 1.0:
+			var pulse = 1.0 + sin(time_passed * 10.0) * 0.05
+			scale = base_root_scale * umbrella_max_scale * pulse
+
+		rotation += delta * 5.0 # 停下后慢速自转
 
 func _update_grow_logic(delta):
 	position.y -= speed * delta

@@ -412,6 +412,7 @@ func _execute_normal_shoot():
 		bullet.player_id = player_id
 		bullet.damage = 1
 		bullet.bullet_index = character_data.get("bullet_index", 0)
+		bullet.bullet_type = character_data.get("bullet_type", "jx")
 		get_parent().add_child(bullet)
 
 func _handle_charge_input(delta):

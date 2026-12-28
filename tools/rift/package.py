@@ -1,0 +1,150 @@
+"""Package the already built Godot application. Run from the project root."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+from shutil import copyfile
+import mmap
+import sys
+
+root=Path(__file__).resolve().parents[2]
+out=root/'build'
+out.mkdir(exist_ok=True)
+
+def pack(label,base,items,overrides=None):
+    dest=out/(label+'.zip')
+    archive={}
+    for n in items:
+        path=base/n
+        if not path.exists():raise FileNotFoundError(path)
+        files=sorted(path.rglob('*')) if path.is_dir() else [path]
+        for p in files:
+            if p.is_file() and '__pycache__' not in p.parts and not p.name.endswith(('.pyc','.blend1','.tmp')):
+                archive[p.relative_to(base).as_posix()]=p
+    overrides=overrides or {}
+    assert overrides.keys()<=archive.keys()
+    with ZipFile(dest,'w',ZIP_DEFLATED,compresslevel=6) as z:
+        for key in sorted(archive):
+            if key in overrides:z.writestr(key,overrides[key])
+            else:z.write(archive[key],key)
+    with ZipFile(dest) as z:
+        assert z.testzip() is None
+        print(label,len(z.namelist()),'files',dest.stat().st_size,'bytes',flush=True)
+
+preview_name='看木棺与走马灯.cmd'
+focus_name='看剑仙蓄力.cmd'
+previews={preview_name:'--lanterns',focus_name:'--test --sword-focus'}
+licenses=['Godot-LICENSE.txt','MaShanZheng-OFL.txt']
+
+def check_exe(path):
+    # Release EXEs have an embedded PCK. Check the shipped resource names
+    # before replacing playable packages with an accidental older export.
+    with path.open('rb') as file, mmap.mmap(file.fileno(),0,access=mmap.ACCESS_READ) as image:
+        for marker in (b'sword_focus.gdc',b'condense.gdshader',b'jian_hum.wav.import',
+                       b'lantern_play.svg.import',b'wedding_chest.glb.import',
+                       b'soul_paper.gdshader',b'returning_soul.gdc',b'duet/browser.js'):
+            if image.find(marker)<0:
+                raise SystemExit(f'{path} 缺少 {marker.decode()}，请重新导出 Windows Desktop')
+
+def shortcut(folder,app):
+    for name,flags in previews.items():
+        script=f'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0{app}" -- {flags}\r\npopd\r\n'
+        (folder/name).write_bytes(script.encode('ascii'))
+
+def sync_file(src,dst):
+    if not dst.exists() or not src.samefile(dst):copyfile(src,dst)
+
+if '--qin' in sys.argv:
+    preview=out/'老琴师·试玩'
+    app='SplitRift-Qin.exe'
+    if not (preview/app).is_file():
+        raise SystemExit(f'先把 Windows Desktop 导出到 {preview/app}')
+    start='@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0'+app+'" -- --test --qin --study\r\npopd\r\n'
+    (preview/'看琴师.cmd').write_bytes(start.encode('ascii'))
+    intro="""裂隙斗法 · 老琴师    云上抚琴  |  elevenlabs.io
+
+解压整个文件夹，双击「看琴师.cmd」。这个入口直接进入老琴师待机，不读取或写入玩家存档。
+按 Q 看指法，按 E 返回斜前。按 W 或 S 换动作，按 H 收起界面。
+空格暂停或继续，左右方向键逐帧。暂停时用鼠标拖动时间轴可直接查看落弦的位置。
+按 V 回到选角，再按 F3 试「一弦沧海」。按 X 立即起手，横扫时清场。
+在选角页按 F5 试飞，按 2 看低空穿过月夜河道。按 Esc 返回。
+
+直接双击 SplitRift-Qin.exe 会正常读写游戏存档。下方为通用试玩说明。
+
+"""
+    text=(root/'docs/3D版试玩说明.txt').read_text(encoding='utf-8-sig')
+    (preview/'试玩说明.txt').write_text(intro+text.replace('SplitRift.exe',app),encoding='utf-8-sig')
+    copyfile(out/'Godot-LICENSE.txt',preview/'Godot-LICENSE.txt')
+    copyfile(root/'rift/ui/MaShanZheng-OFL.txt',preview/'MaShanZheng-OFL.txt')
+    pack("SplitRift-Qin-Windows-x64",preview,[app,"看琴师.cmd","试玩说明.txt","Godot-LICENSE.txt","MaShanZheng-OFL.txt"])
+    raise SystemExit(0)
+
+guide=(root/'docs/3D版试玩说明.txt').read_text(encoding='utf-8-sig')
+bride_intro="""裂隙斗法 · 引魂伞  |  elevenlabs.io
+双击 SplitRift-Bride.exe，先看八秒待机。木棺叩响两次，伞会把手柄递回来。
+按 P 近看伞面，再按两次 S 看走马灯。按 F3 试大招，按 1 看收魂，Esc 回到选角。
+本版单独保存进度。也可以直接双击「看木棺与走马灯.cmd」，该入口不读写存档。
+
+"""
+if '--bride' in sys.argv:
+    folder=out/'引魂伞/Windows'
+    app='SplitRift-Bride.exe'
+    check_exe(folder/app)
+    shortcut(folder,app)
+    (folder/'试玩说明.txt').write_text(bride_intro+guide.replace('SplitRift.exe',app),encoding='utf-8-sig')
+    copyfile(out/licenses[0],folder/licenses[0])
+    copyfile(root/'rift/ui'/licenses[1],folder/licenses[1])
+    shots=[p for p in ['实战·双伞.jpg','观招·引魂伞.jpg'] if (folder/p).is_file()]
+    pack('引魂伞/引魂伞·Windows试玩',folder,[app,*previews,'试玩说明.txt',*licenses,*shots])
+    raise SystemExit(0)
+
+if '--android-source' not in sys.argv:
+    copyfile(root/'docs/3D版试玩说明.txt',out/'试玩说明.txt')
+    copyfile(root/'rift/ui/MaShanZheng-OFL.txt',out/'MaShanZheng-OFL.txt')
+if '--source' not in sys.argv and '--android-source' not in sys.argv:
+    check_exe(out/'SplitRift.exe')
+    shortcut(out,'SplitRift.exe')
+    pack("SplitRift-Windows-x64",out,["SplitRift.exe",*previews,"试玩说明.txt",*licenses])
+    if '--sync-windows' in sys.argv:
+        lan='SplitRift-LAN.exe'
+        sync_file(out/'SplitRift.exe',out/lan)
+        start='手机对战-开房.cmd'
+        (out/start).write_bytes(b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift-LAN.exe" -- --lan\r\npopd\r\n')
+        lan_previews={n:(out/n).read_bytes().replace(b'SplitRift.exe',lan.encode('ascii')) for n in previews}
+        pack('SplitRift-LAN-Windows-x64',out,[lan,start,*previews,'试玩说明.txt',*licenses],lan_previews)
+        fire=out/'火球重做·试玩'
+        if (fire/'看火球.cmd').exists():
+            for name in ['SplitRift.exe','试玩说明.txt',*previews,*licenses]:sync_file(out/name,fire/name)
+            pack('SplitRift-Fire-Windows-x64',fire,['SplitRift.exe','看火球.cmd',*previews,'先看这里.txt','试玩说明.txt',*licenses])
+    if '--skip-blender' not in sys.argv and (out/"动作源文件").exists():
+        copyfile(root/"docs/动作索引.txt",out/"动作源文件/动作索引.txt")
+        clips=["动作源文件/老剑修 · 六式.blend","动作源文件/嫁衣女鬼 · 六式.blend","动作源文件/动作索引.txt"]
+        musician="动作源文件/老琴师 · 六式.blend"
+        if (out/musician).is_file():clips.append(musician)
+        pack("SplitRift-Blender",out,clips)
+
+source=[
+    "project.godot","export_presets.cfg",".gitignore","README.md","rift","addons/duet",
+    "scripts/character_manager.gd","scripts/character_manager.gd.uid",
+    "tests/duel","tools/rift","tools/.gdignore","docs/.gdignore",
+    "docs/3D版开发与验证.md","docs/火球设计.md","docs/火焰山俯视地景.md","docs/立体航线与高低空.md","docs/墨梅底景.md","docs/雷法与法相.md","docs/身段与光影.md","docs/声音设计.md","docs/3D版试玩说明.txt","docs/动作索引.txt","build/.gdignore",
+    "docs/art_direction/嫁衣女鬼·舞蹈与伞.md","docs/art_direction/符笔、铜铃与灵狐.md",
+    "docs/手机对战.md","docs/百鬼送嫁.md","build/Godot-LICENSE.txt","build/试玩说明.txt",
+]
+source.append("docs/安卓试玩.md")
+if '--android-source' in sys.argv:
+    from android import android_files
+    source.remove('build/试玩说明.txt')
+    pack("SplitRift-Android-Godot",root,source,android_files(root))
+    raise SystemExit(0)
+pack("SplitRift-Godot3D",root,source)
+if '--bride-source' in sys.argv:
+    # Both editions are derived from one working tree. Only startup and
+    # local save directory differ. Never hand-edit a second game branch.
+    project=(root/'project.godot').read_text(encoding='utf-8')
+    preset=(root/'export_presets.cfg').read_text(encoding='utf-8')
+    profile='Split Rift - Spirit Parasol'
+    project=project.replace('config/name="Split Rift"',f'config/name="{profile}"\nconfig/bride_edition=true')
+    preset=preset.replace('build/SplitRift.exe','build/SplitRift-Bride.exe').replace('product_name="Split Rift"',f'product_name="{profile}"')
+    assert 'config/bride_edition=true' in project and 'build/SplitRift-Bride.exe' in preset
+    (out/'引魂伞').mkdir(exist_ok=True)
+    pack('引魂伞/引魂伞·Godot工程',root,source,{'project.godot':project,'export_presets.cfg':preset,
+        'build/试玩说明.txt':(bride_intro+guide.replace('SplitRift.exe','SplitRift-Bride.exe')).encode('utf-8-sig')})

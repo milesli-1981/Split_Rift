@@ -1,0 +1,211 @@
+extends "res://tools/rift/sword_peak.gd"
+## Bake the hanging mountain first, then the four remaining clay models
+## and the fox. The sixth manifestation uses the rider’s bronze dial.
+const JADE=Color("6db3a3")
+const FLAME=Color("fca147")
+const BRONZE=Color("644a3e")
+const WOOD=Color("311625")
+const LEAF=Color("e0b16b")
+const CORD=Color("c61925")
+const DARK=Color("131121")
+const LIGHT=Color("fae1a1")
+const GILT=1
+const SILK=2
+const GHOST=3
+const FUR=4
+const INK=5
+const CYAN=6
+const FIRE=7
+const MARKS=["mourning_light","storm_tally","moon_fox","old_bell","familiar"]
+func _initialize():
+	if not bake_peak():
+		quit(2)
+		return
+	for i in MARKS.size():
+		at=0
+		mesh=SurfaceTool.new()
+		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		match MARKS[i]:
+			"mourning_light":lamp()
+			"storm_tally":seal_stone()
+			"moon_fox":fox_lord()
+			"old_bell":peal()
+			"familiar":familiar()
+		mesh.generate_normals()
+		var shape=mesh.commit()
+		shape.custom_aabb=AABB(Vector3(-1.6,-1.57,-1.32),Vector3(3.2,3.18,2.7))
+		if ResourceSaver.save(shape,"res://rift/models/"+MARKS[i]+".res",ResourceSaver.FLAG_COMPRESS)!=OK:
+			quit(2)
+			return
+		print(MARKS[i]," ",at," vertices")
+	quit()
+
+func ring(y:float,r:float,w:float,color:Color,kind=GILT,offset=Vector3.ZERO):
+	var pts=[]
+	var radii=[]
+	for i in 37:
+		var a=TAU*i/36.
+		pts.append(offset+Vector3(sin(a)*r,y,cos(a)*r))
+		radii.append(w)
+	sweep(pts,radii,color,color,kind,1.,6)
+
+func solid(y:float,radius:float,h:float,c:Color,kind=GILT,n=24,pos=Vector3.ZERO):
+	sweep([pos+Vector3.UP*(y-h*.6),pos+Vector3.UP*(y-h*.5),pos+Vector3.UP*(y+h*.5),pos+Vector3.UP*(y+h*.6)],[radius*.034,radius,radius,radius],c.darkened(.33),c,kind,1.,n)
+	# Axial disks have a filled lid.
+	sweep([pos+Vector3.UP*(y+h*.6),pos+Vector3.UP*(y+h*.603)],[radius,.001],c,c,kind,1.,n)
+
+func pendant(p:Vector3,len_:float,col:Color,w=.029):
+	cord(p,p-Vector3.UP*.081,w*.41,WOOD)
+	bead(p-Vector3.UP*.081,Vector3.ONE*w*1.37,LEAF,GILT)
+	sweep([p-Vector3.UP*.102,p-Vector3.UP*.15,p-Vector3.UP*(len_*.82),p-Vector3.UP*len_],[w*.3,w*.92,w*1.42,.002],col,col.darkened(.31),SILK,.62,8,.07)
+	for d in [-1.,1.]:
+		sweep([p-Vector3.UP*.12,p+Vector3(.017*d,-len_*.63,.01),p+Vector3(.026*d,-len_*1.09,.01)],[.006,.009,.002],col,FLAME,SILK)
+
+func scroll(p:Vector3,d:float,scale_:float,c:Color,kind=GILT):
+	var ps=[]
+	var rs=[]
+	for i in 18:
+		var u=i/17.
+		var a=(u*1.39-.215)*TAU
+		var r=scale_*(1.-.88*u)
+		ps.append(p+Vector3(d*r*cos(a),r*sin(a),.0))
+		rs.append(.006+scale_*.162*(1.-u))
+	sweep(ps,rs,c,c.lightened(.11),kind,.77,6)
+
+func slab(p:Vector3,extent:Vector3,c:Color,m=0,tilt=.0):
+	var rot=Basis(Vector3.BACK,tilt)
+	var corner=[Vector2(-.84,-1.),Vector2(.84,-1.),Vector2(1.,-.84),Vector2(1.,.84),Vector2(.84,1.),Vector2(-.84,1.),Vector2(-1.,.84),Vector2(-1.,-.84)]
+	for row in 5:
+		for s in corner:
+			var r=[.0,1.,1.,.89,.0][row]
+			var z=[-1.,-1.,.79,1.,1.][row]
+			var q=Vector3(r*s.x,r*s.y,z)
+			v(p+rot*(q*extent),c.darkened([.55,.44,.16,.0,.0][row]),Vector2(.5+.5*q.x,.5-.5*q.y),m,.0)
+		if row>0:join_rows(at-16,8)
+
+func lamp():
+	# Pleated gauze, dark wooden ribs, three hanging silk knots.
+	var count=48
+	for j in 17:
+		var u=j/16.
+		var y=lerpf(-.41,.397,u)
+		var widening=pow(maxf(.0,sin(u*PI)),.69)
+		var base=.221+.245*widening
+		for i in count:
+			var a=TAU*i/count
+			var r=base*(.981+.017*cos(12.*a))
+			var q=Vector3(sin(a)*r,y,cos(a)*r)
+			v(q,Color("ed313b"),Vector2(q.x,q.y),GHOST,u)
+		if j>0:join_rows(at-count*2,count)
+	for i in 12:
+		var a=i*TAU/12.
+		var ps=[]
+		var rs=[]
+		for j in 17:
+			var u=j/16.
+			var base=.224+.246*pow(maxf(.0,sin(u*PI)),.69)
+			ps.append(Vector3(base*sin(a),lerpf(-.412,.397,u),base*cos(a)))
+			rs.append(.009 if i%3 else .014)
+		sweep(ps,rs,WOOD,WOOD,0,1.,6)
+	for d in [-1.,1.]:
+		solid(d*.411,.252,.056,WOOD,0)
+		ring(d*.397,.247,.015,LEAF)
+		solid(d*.459,.162,.049,BRONZE)
+		ring(d*.476,.163,.013,GOLD)
+	for i in [-1.,0.,1.]:
+		pendant(Vector3(.178*i,-.476,.0),.424-.151*absf(i),RED,.034 if i==.0 else .023)
+	for d in [-1.,1.]:
+		var top=Vector3(.52*d,.245,.0)
+		sweep([Vector3(.0,.492,.0),Vector3(.123*d,.579,.0),Vector3(.284*d,.544,.0),top],[.018,.022,.016,.007],WOOD,LEAF,GILT)
+		scroll(top,d,.117,LEAF)
+		pendant(top-Vector3.UP*.083,.286,RED)
+		bead(Vector3(.359*d,-.019,.299),Vector3(.039,.044,.013),GOLD,GILT)
+
+func seal_stone():
+	# Jade frame with a vermilion inscription. Four streamers flank the seal.
+	slab(Vector3.ZERO,Vector3(.392,.479,.194),Color("214854"))
+	slab(Vector3(.0,.0,.206),Vector3(.359,.453,.041),LEAF,GILT)
+	slab(Vector3(.0,.0,.261),Vector3(.308,.406,.019),Color("51121b"))
+	slab(Vector3(.0,.0,.289),Vector3(.254,.359,.017),LIGHT,INK)
+	for d in [-1.,1.]:
+		scroll(Vector3(d*.244,.444,.03),d,.144,LEAF)
+		scroll(Vector3(d*.397,.06,.06),d,.144,JADE,CYAN)
+		sweep([Vector3(.262*d,.376,.031),Vector3(.476*d,.39,.056),Vector3(.57*d,.273,.071),Vector3(.516*d,.147,.0)],[.037,.048,.027,.007],LEAF,GOLD,GILT)
+		pendant(Vector3(.456*d,.044,.058),.59,CORD)
+		pendant(Vector3(.248*d,-.469,.0),.273,JADE)
+	bead(Vector3(.0,.458,.06),Vector3(.14,.147,.13),JADE,CYAN)
+	ring(.47,.151,.013,LEAF)
+
+func peal():
+	var ys=[.541,.495,.402,.373,.261,-.247,-.314,-.444,-.473,-.47,-.40]
+	var rs=[.034,.263,.342,.399,.415,.456,.496,.558,.563,.49,.44]
+	sweep(ys.map(func(y):return Vector3.UP*y),rs,Color("697460"),Color("52352b"),GILT,1.,40,.026)
+	for j in [2,4,5,6,8]:ring(ys[j],rs[j],.017 if j not in [4,8] else .027,LEAF)
+	for j in 22:
+		var a=TAU*j/22
+		for k in 3:
+			var r=.45-k*.014
+			var q=Vector3(r*sin(a),-.161+.168*k,r*cos(a))
+			bead(q,Vector3(.037,.034,.037),LEAF,GILT)
+	for d in [-1.,1.]:
+		scroll(Vector3(.131*d,.493,.0),d,.142,LEAF)
+		scroll(Vector3(.369*d,-.079,.354),d,.111,JADE,CYAN)
+	bead(Vector3(0,-.499,.0),Vector3(.132,.135,.132),GOLD,GILT)
+	slab(Vector3(.0,.0,.443),Vector3(.145,.287,.032),BRONZE,GILT)
+	slab(Vector3(.0,.0,.48),Vector3(.099,.251,.014),Color("4c4346"),INK)
+
+func fox_lord():
+	for i in 9:
+		var k=(i-4.)/4.
+		var ps=[]
+		var rs=[]
+		for j in 17:
+			var a=j/16.
+			var y=.11+.68*a-.561*abs(k)*a
+			var x=.82*k*a+.099*sin(5.*a+k*3.)*a
+			ps.append(Vector3(x,y-.241+.114*sin(a*5.46+k*1.64),-.206+.19*a))
+			rs.append(.004+.142*pow(sin(a*PI),.67))
+		sweep(ps,rs,Color("307765"),Color("f1dfad"),FUR,.87,9,.053)
+		sweep(ps.slice(11),rs.slice(11).map(func(r):return r*1.066),Color("d26230"),BONE,FUR,.84,9,.038,.88)
+	bead(Vector3(.0,-.204,.0),Vector3(.342,.32,.264),Color("af431a"))
+	for d in [-1.,1.]:
+		var ear=[Vector3(.199*d,.11,.127),Vector3(.303*d,.29,.042),Vector3(.441*d,.549,-.05)]
+		sweep(ear,[.158,.121,.004],Color("e96921"),BONE,FUR)
+		sweep(ear.map(func(q):return q+Vector3.BACK*.068),[.113,.071,.0],Color("732235"),Color("b62c10"),FUR)
+		sweep([Vector3(.217*d,.111,.203),Vector3(.37*d,.018,.133),Vector3(.473*d,.03,.104)],[.123,.088,.004],Color("fb9342"),BONE,FUR)
+		sweep([Vector3(.117*d,-.281,.111),Vector3(.193*d,-.343,.224),Vector3(.183*d,-.501,.106)],[.131,.105,.021],Color("ff8a3a"),BONE,FUR)
+		pendant(Vector3(.196*d,-.256,.27),.334,CORD)
+	bead(Vector3(0,.039,.197),Vector3(.356,.293,.247),BONE,8,20)
+	bead(Vector3(0,-.134,.389),Vector3(.137,.084,.101),BONE)
+	bead(Vector3(0,-.100,.468),Vector3(.059,.036,.027),DARK)
+	bead(Vector3(0,-.323,.292),Vector3(.103,.099,.081),JADE,CYAN)
+
+func familiar():
+	# Head along +Y, paws below the torso. Phase-shift the bone-free paws
+	# and three plumes independently in the shared materials.
+	var body=Color("fbddad")
+	var glint=Color("79c09a")
+	var foot=Color("9f401c")
+	sweep([Vector3(0,.26,.0),Vector3(0,.14,.0),Vector3(0,.022,.0),Vector3(0,-.075,-.022),Vector3(0,-.242,.0),Vector3(0,-.297,.0)],[.02,.148,.162,.126,.133,.041],BONE,body,0,.86,14)
+	for d in [-1.,1.]:
+		sweep([Vector3(.102*d,.031,-.039),Vector3(.162*d,.184,-.11),Vector3(.149*d,.31,-.069),Vector3(.131*d,.372,-.069)],[.056,.048,.042,.002],body,foot,9,.86,8)
+		sweep([Vector3(.07*d,-.174,-.06),Vector3(.108*d,-.302,-.083),Vector3(.093*d,-.427,-.043)],[.074,.051,.005],body,foot,9)
+		sweep([Vector3(.079*d,.18,.098),Vector3(.166*d,.192,.12),Vector3(.197*d,.086,.269)],[.096,.065,.002],Color("ba5426"),BONE)
+		sweep([Vector3(.079*d,.174,.029),Vector3(.172*d,.129,.07),Vector3(.244*d,.138,.093)],[.117,.078,.002],body,BONE)
+	for j in [-1.,0.,1.]:
+		var path=[]
+		var rs=[]
+		for k in 13:
+			var u=k/12.
+			path.append(Vector3(.236*j*u+.033*sin(u*5.91),-.187-u*(.563-.139*absf(j)),.221*sin(2.41*u)+.035*j))
+			rs.append(.018*(1.-u)+sin(PI*u)*.085)
+		sweep(path,rs,Color("b63e22"),glint,FUR,.76,9)
+		sweep(path.slice(7),rs.slice(7).map(func(r):return r*1.045),Color("dc8426"),BONE,FUR,.76,9)
+	bead(Vector3(0,.231,.045),Vector3(.183,.158,.129),BONE)
+	bead(Vector3(0,.354,.047),Vector3(.089,.091,.065),BONE)
+	bead(Vector3(0,.437,.044),Vector3(.032,.024,.024),DARK)
+	for d in [-1.,1.]:
+		cord(Vector3(.101*d,.301,.144),Vector3(.057*d,.319,.14),.013,WOOD)
+		cord(Vector3(.135*d,.261,.127),Vector3(.103*d,.288,.139),.011,CORD)
+	ring(.104,.171,.014,CORD,0)
+	bead(Vector3(0,.083,.163),Vector3(.041,.036,.04),GOLD,GILT)

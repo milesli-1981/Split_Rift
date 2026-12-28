@@ -1,0 +1,1284 @@
+extends "res://rift/ui/folio.gd"
+const D=preload("res://rift/game/duel.gd")
+const Score=preload("res://rift/presentation/score.gd")
+const N=["一","二","三","四","五","六"]
+const LOCAL_HINTS=["WASD 移动    按住 C 停射    空格 蓄力    X 大招","IJKL 移动    按住 Y 停射    U 蓄力    O 大招"]
+
+func _draw():
+	hits.clear()
+	time=app.clock
+	if app.handset and app.handset.upright and not app.handset.overlay_only():
+		# Only lane-local cues belong in the source texture. The phone
+		# sheet paints the two HUDs and finger targets at native resolution.
+		if app.sim and app.screen!="result" and not app.touring:_duel()
+		return
+	if app.screen=="study":_study()
+	elif app.screen=="result":_finish()
+	elif not app.sim:
+		_selection()
+	elif app.touring:_flight()
+	else:
+		_duel()
+		if app.screen=="intro":_ready_panel()
+	if app.modal!="" and not (app.handset and app.handset.owns_modal()):
+		hits.clear()
+		draw_rect(Rect2(0,0,1600,900),Color(.019,.035,.042,.65))
+		match app.modal:
+			"lan": _lan()
+			"pause": _pause()
+			"settings": _settings()
+			"listen": _listen()
+			"help": _guide()
+			"quit": _quit_prompt()
+	if keyboard!="":_focus_brackets()
+	if app.fade>0:
+		draw_rect(Rect2(0,0,1600,900),Color(.012,.035,.041,app.fade))
+
+func _flight():
+	if app.clear_sky:
+		if app.touch_ui:
+			region("flight_hud",Rect2(1460,780,140,120))
+			txt("显",1510,852,62,22,Color(PAPER,.67),1,CALLIG,2)
+		return
+	grad(Rect2(0,784,1600,116),Color(INK,.0),Color(INK,.77),true)
+	button("prev",Rect2(31,827,60,49),"Q",false,19)
+	txt(R.NAMES[app.left],92,851,148,29,PAPER,1,CALLIG,2)
+	button("next",Rect2(240,827,60,49),"E",false,19)
+	for i in 4:
+		var r=Rect2(453+177*i,827,165,49)
+		button("route"+str(i),r,str(i+1)+"  "+R.STAGES[i],app.stage==i,20)
+	button("flight_hud",Rect2(1263,827,130,49),"H  隐藏",false,19)
+	button("menu",Rect2(1412,827,150,49),"Esc  返回",false,19)
+	var f=1.-smoothstep(3.,5.,app.sim.time)
+	if f>.01:txt("方向键移动      ·      自动起伏，低空掠过会惊动四周",412,782,776,22,Color(BONE,f),1,null,3)
+	if app.stick>=0:
+		draw_circle(app.stick_base,66,Color(INK,.33))
+		draw_circle(app.stick_base+app.stick_vec*61,22,Color(PAPER,.79))
+
+func _duel():
+	var game=app.sim
+	var live=app.screen in ["battle","review"]
+	# Restrained split with enough contrast on both bright snow and dark cliffs.
+	var start=0. if game.practice else 55.
+	grad(Rect2(778,start,22,900-start),Color(INK,0),Color(INK,.36))
+	grad(Rect2(800,start,22,900-start),Color(INK,.36),Color(INK,0))
+	draw_line(Vector2(800,start),Vector2(800,900),Color(BRASS,.73),1.6,true)
+	grad(Rect2(0,822,1600,78),Color(INK,0.),Color(INK,.76),true)
+	var warnings=[]
+	var seam_alpha=Vector3.ONE
+	for item in game.pieces:
+		if app.bomb_pattern and item.side==1:continue
+		if item.dead or item.age<0:continue
+		var at=item.pos+Vector2(item.side*800,0)
+		if item.kind in [D.ORB,D.RETURN]:
+			# Keep the divider ornaments off the moving flame and its wake.
+			if item.transit>0 and item.flight>0:
+				var tail=item.cross(maxf(0.,1.-item.transit/item.flight-.30))+Vector2(item.side*800,0)
+				for i in 3:
+					var gem=Vector2(800,181+269*i)
+					var distance=gem.distance_to(Geometry2D.get_closest_point_to_segment(gem,at,tail))
+					seam_alpha[i]=minf(seam_alpha[i],smoothstep(1.75*item.radius,3.3*item.radius,distance))
+			continue
+		if item.transit>0:
+			var q=item.target+Vector2(item.side*800,0)
+			var t=item.transit/item.flight
+			if item.kind==D.EXTRA:
+				warnings.append([item,q,t])
+			else:
+				draw_arc(q,13+t*31,0,TAU,28,Color(BRASS,.86),2,true)
+				diamond(q,10+t*6,Color(P,.75),2)
+		elif item.kind==D.BOSS:
+			if not item.salvo.is_empty():_volley_marks(item)
+			_boss_health(item,at.x)
+		elif item.kind==D.EXTRA or item.kind==D.FIEND:
+			if item.kind==D.EXTRA and item.age<.40 and item.step>0:_extra_track(item)
+			if item.kind==D.EXTRA and item.style==R.SWORD:continue
+			var r=item.radius+9+3*sin(app.world.local_clock*8.)
+			for t in 4:
+				var angle=time*2+t*PI*.5
+				draw_arc(at,r,angle,angle+.63,8,_extra_color(item) if item.kind==D.EXTRA else P,1.8,true)
+			if item.kind==D.FIEND:_danger(at+Vector2(0,-52))
+	for i in 3:
+		var gem=Vector2(800,181+269*i)
+		diamond(gem,6,Color(BRASS,seam_alpha[i]))
+		diamond(gem,4,Color(SEA,seam_alpha[i]))
+	_place_warnings(warnings)
+	if live:
+		for item in app.world.ui_events:
+			_event(item)
+	if live:
+		for p in game.pilots:
+			if app.bomb_pattern and p.side==1:continue
+			if p.hp>0:
+				if p.guarded():_bomb_name(p)
+				_pilot(p)
+	if app.handset and app.handset.upright:
+		if app.lesson and live:_lesson_targets()
+		return
+	_header()
+	if app.bomb_pattern:_spell_study(game.pilots[0])
+	if app.screen=="review":
+		_review_bar()
+		for p in game.pilots:_stats(p,807.)
+		return
+	if live and not app.lesson and not app.fire_drill and not app.showing_ultimate:
+		for p in game.pilots:_stats(p,867.)
+	if live and game.outcome>=0:
+		var t=app.finish_age
+		var col=Color(BRASS,.32*(1.-smoothstep(.0,.198,t)) if not app.reduced else 0.)
+		draw_rect(Rect2(0,0,1600,900),col)
+		if t>.16:
+			var k=smoothstep(.16,.31,t)
+			var alpha=k*(1.-smoothstep(.68,.87,t))
+			var y=423-(1.-k)*16
+			swoosh(Rect2(565,y-66,470,132),Color(INK,.88*alpha),-.043)
+			txt("胜负已分" if game.outcome!=2 else "平局",661,y,278,48,Color(GOLD,alpha),1,CALLIG)
+	elif live:
+		_pause_icon()
+		if app.direct and app.direct.stalled() and app.modal=="":
+			_pill(Vector2(800,740),"等待手机同步",GOLD,225)
+		if app.spectator:return
+		if app.handset:
+			# Thumb controls are painted in the safe area outside this viewport.
+			if app.lesson:_lesson()
+			return
+		if app.touch_ui and app.mode!=1:
+			for i in 3:
+				var q=[Vector2(1456,748),Vector2(1467,604),Vector2(1315,778)][i]
+				var hot=region(["cast","blast","hold_fire" if app.auto_fire else "shoot"][i],Rect2(q-Vector2(60,60),Vector2(120,120)))
+				var pressed=(i==0 and not app.holds.is_empty()) or (i==2 and not app.triggers.is_empty())
+				draw_circle(q,56,Color(INK,.84 if hot else .48))
+				draw_arc(q,53,0,TAU,48,[TEAL,BRASS,P][i],4 if pressed else 2,true)
+				txt(["蓄力","大招","停射" if app.auto_fire else "射击"][i],q.x-56,q.y,112,24,P,1)
+			if app.stick>=0:
+				draw_circle(app.stick_base,68,Color(INK,.35))
+				draw_circle(app.stick_base+app.stick_vec*61,25,Color(PAPER,.8))
+		elif app.lesson:
+			txt(LOCAL_HINTS[0] if app.auto_fire else "WASD 移动    C 射击    空格 蓄力    X 大招",25,871,673,19,PAPER,1,null,2)
+		elif game.practice:
+			var cx=50 if app.fire_drill else (204 if app.showing_ultimate else 414)
+			button("prev",Rect2(cx,851,63,40),"Q",false,17)
+			txt(R.NAMES[app.left],cx+68,871,135,21,PAPER,1,brush_font,2)
+			button("next",Rect2(cx+207,851,63,40),"E",false,17)
+			if not app.fire_drill:
+				for k in 3:
+					var r=Rect2(891+139*k,851,129,40) if app.showing_ultimate else Rect2(848+85*k,851,79,40)
+					button("auto"+str(k+1),r,["1 绝技","2 破界","3 法相"][k],app.auto_tier==k+1,17)
+			if app.showing_ultimate:
+				var preview=game.pilots[0]
+				if not app.lantern_preview and preview.charging and preview.tier>0:
+					var role=preview.hero
+					var name_=[R.SKILLS[role],R.EX[role],"法相 "+R.BOSSES[role]][preview.tier-1]
+					txt(name_,500,871,346,21,BRASS,1,brush_font,2)
+				if app.lantern_preview:
+					txt("百鬼送嫁" if app.bomb_pattern else "引魂伞  ·  走马灯",500,871,346,21,GOLD,1,brush_font,2)
+				if app.bomb_pattern:
+					if app.bomb_pattern.pending:_pill(Vector2(400,792),"按 X   ·   施放大招",GOLD,253)
+					elif not game.pilots[0].guarded():
+						button("ultimate",Rect2(238,778,324,58),"F3  再放「"+R.BOMBS[app.left]+"」",true,22)
+				button("menu",Rect2(1324,851,231,40),"Esc  返回选角",false,18)
+			elif not app.fire_drill:button("dummy",Rect2(1103,851,111,40),"T 继续" if app.passive else "T 停手",app.passive,17)
+		if app.fire_drill:_fire_drill()
+		if app.lesson:_lesson()
+
+func _fire_drill():
+	var tier=app.fire_drill
+	var at=23 if app.touch_ui else 845
+	for j in 4:
+		button("auto"+str(j+1),Rect2(at+115*j,851,107,40),["1  往返","2  夹击","3  连发","4  取舍"][j],tier==j+1,18)
+	button("fire_drill",Rect2(at+460,851,116,40),"F4  重练",false,18)
+	button("menu",Rect2(at+584,851,139,40),"返回选角",false,18)
+	var hold=("按住停射" if app.touch_ui else "按住 C 停射") if app.auto_fire else "松开射击"
+	var fire=("松开停射" if app.touch_ui else "松开 C") if app.auto_fire else ("按住射击" if app.touch_ui else "按住 C")
+	if tier==4:
+		# The instruction belongs under the fight, away from the approach.
+		var next_=app.choice_rank
+		var tip=hold+"，移开让过金火" if next_==2 else fire+"，对准青白火击破"
+		var dye=GOLD if next_==2 else TEAL
+		for q in app.sim.pieces:
+			if q.kind==D.EXTRA:
+				tip=R.NAMES[q.style]+" · "+R.EX[q.style]+("   留意躲避" if q.side==0 else "")
+				dye=R.COLORS[q.style]
+			elif q.kind==D.RETURN and q.side==1:
+				tip="青白火已送到对面，准备躲避"
+		txt(tip,839 if app.touch_ui else 326,871,391 if app.touch_ui else 427,19,dye,1,null,2)
+	elif tier==1:
+		var hint="反弹三次后，谁击破就用谁的招式"
+		var hue=PAPER
+		for item in app.sim.pieces:
+			if item.kind==D.EXTRA:
+				hint=R.NAMES[item.style]+" · "+R.EX[item.style]
+				hue=R.COLORS[item.style]
+			elif item.side==0 and item.offers_finish():
+				hint="打回金火会让对手有机会追击，可"+hold
+				hue=GOLD
+			elif item.side==0 and item.can_convert():
+				hint="击破青白火，施展"+R.EX[app.left]
+				hue=TEAL
+			elif item.side==1 and item.can_convert():
+				hint="对方击破青白火，可使出"+R.EX[app.right]
+				hue=GOLD
+			elif not app.auto_fire:hint=fire+"，瞄准火球"
+		txt(hint,839 if app.touch_ui else 326,871,404 if app.touch_ui else 427,18,hue,1,null,2)
+	elif app.sim.tick<68:
+		var tip="三路合围，从空隙穿过" if tier==2 else "三枚一组，留意下个落点"
+		_pill(Vector2(400,800),tip,GOLD,483,1.-smoothstep(46.,67.,app.sim.tick))
+
+func _review_bar():
+	var track=app.tape
+	var total=track.length()
+	var tick=app.sim.tick
+	var label="暂停" if track.playing else ("重播" if tick>=total else "播放")
+	swoosh(Rect2(-175,795,1950,146),Color(DEEP,.94),.0,true)
+	draw_rect(Rect2(0,827,1600,73),Color(DEEP,.54))
+	rule(0,827,1600,Color(BRASS,.74))
+	button("review_play",Rect2(26,840,116,47),label,true,21)
+	button("review_prev",Rect2(152,840,74,47),"-1 帧",false,17)
+	button("review_next",Rect2(234,840,74,47),"+1 帧",false,17)
+	var hot=region("scrub",Rect2(320,832,765,67))
+	var now=330.+745.*tick/total
+	draw_rect(Rect2(330,854,745,4),Color(DIM,.37))
+	draw_rect(Rect2(330,854,now-330.,4),Color(TEAL,.95))
+	for event in track.events:
+		var at=330.+745.*event[0]/total
+		var s=1 if event[2] else -1
+		var cc=CRIMSON if event[1]==&"hurt" else (BRASS if event[1] in [&"summon",&"bomb"] else TEAL)
+		diamond(Vector2(at,856+s*9.),5 if event[1]!=&"cast" else 3.,cc)
+	draw_circle(Vector2(now,856),9. if hot else 7.,PAPER)
+	txt("%.2f / %.2f s"%[tick/60.,total/60.],330,882,162,16,P,0,latin)
+	txt("上排 1P  ·  下排对手",490,882,185,15,DIM)
+	for i in 3:
+		var cc=[TEAL,CRIMSON,BRASS][i]
+		var x=700.+[.0,103.,221.][i]
+		diamond(Vector2(x,882),5,cc)
+		txt(["绝技","受击","大招或法相"][i],x+15.,882,139,16,PAPER)
+	button("review_rate",Rect2(1117,840,149,47),["¼ 速","½ 速","原速"][track.speed],false,20)
+	button("review_done",Rect2(1284,840,288,47),"返回结算    Esc",false,21)
+
+func _lesson():
+	var course=app.lesson
+	var done=course.finished()
+	var step=course.current
+	var passed=course.wait>=0
+	var hints=course.hint(app.sim,app.touch_ui,app.auto_fire)
+	var color_=TEAL if passed or done else BRASS
+	var title="六式已成" if done else course.TITLES[step]
+	var num="入门练习" if done else "入门练习     %02d / 06"%[step+1]
+	_slip(Rect2(862,200,662,365))
+	var ink_color=Color("326459") if passed or done else OXIDE
+	txt(num,1052,246,243,20,ink_color,0)
+	for k in 6:
+		var yes=done or k<step or (passed and k==step)
+		var here=not done and k==step
+		if yes:sprig(Vector2(1299+33*k,248),11.,Color("326459"))
+		else:diamond(Vector2(1299+33*k,248),8,OXIDE if here else HAIRLINE,-1. if here else 1.5)
+	rule(903,287,580,HAIRLINE)
+	txt(title,904,338,570,45,SOOT,0,CALLIG)
+	txt(hints[0],904,400,584,23,ink_color)
+	txt(hints[1],904,439,584,20,SOOT)
+	if done:
+		button("school_reset",Rect2(904,480,199,55),"重新练习",false,21)
+		button("school_duel",Rect2(1123,480,360,55),"开始对决   ↵",true,23)
+	else:
+		button("school_reset",Rect2(904,480,199,55),"重练此式   R",false,19)
+		button("menu",Rect2(1123,480,180,55),"返回选角",false,19)
+		if passed:txt("已完成",1311,508,172,24,ink_color,2,CALLIG)
+		elif step in [3,5]:
+			var p=app.sim.pilots[0]
+			for k in 3:
+				var x=1342+k*56
+				circle_icon(Vector2(x,507),14,ink_color if p.tier>k else STONE)
+				if p.tier>k:diamond(Vector2(x,507),6,ink_color)
+	_lesson_targets()
+
+func _lesson_targets():
+	var course=app.lesson
+	if course.finished() or course.wait>=0.:return
+	var step=course.current
+	var color_=BRASS
+	if step in [0,1,2]:
+		var at=course.point
+		var radius=52+6*sin(4.8*time)
+		if step in [1,2]:
+			var start=Vector2(at.x,at.y+67)
+			if step==2:start.y=143.
+			draw_dashed_line(start,Vector2(at.x,784),Color(BRASS,.58),2,11)
+			at=Vector2(at.x,682)
+			var pos=app.sim.pilots[0].pos
+			if absf(pos.x-at.x)<32 and pos.y>at.y-185:color_=TEAL
+		for k in 4:draw_arc(at,radius,k*PI*.5+time,k*PI*.5+time+.97,16,color_,2.5,true)
+		var text_=["拾取","移动到下方","对准弹道"][step]
+		_pill(at+Vector2(0,83),text_,color_,162)
+
+func _telegraph(points,c,width):
+	if points.size()<2:return
+	draw_polyline(points,Color(INK,c.a*.56),width+1.9,true)
+	draw_polyline(points,c,width,true)
+	var tip=points[points.size()-1]
+	var dir=(tip-points[points.size()-2]).normalized()
+	var normal=dir.orthogonal()
+	draw_colored_polygon(PackedVector2Array([tip+dir*9.,tip-dir*6.+normal*5.,tip-dir*6.-normal*5.]),Color(c,minf(1.,c.a+.37)))
+
+# Marks share the real entry X. Keep simultaneous warnings on separate
+# rows, below the portraits and above the active flight whenever possible.
+func _place_warnings(marks:Array):
+	if marks.is_empty():return
+	var slots=[[],[],[],[]]
+	for mark in marks:
+		var pt:Vector2=mark[1]
+		var row=0
+		for bucket in slots:
+			var clear=true
+			for other in bucket:
+				if absf(pt.x-other)<43.:
+					clear=false
+					break
+			if clear:break
+			row+=1
+		row=mini(row,slots.size()-1)
+		slots[row].append(pt.x)
+		_entry_mark(mark[0],pt+Vector2(0,row*28.),mark[2])
+
+func _extra_color(item):
+	return R.COLORS[item.style].lightened(.21)
+
+# Only an unblockable follow-up receives an entry cross.
+func _entry_mark(item,at:Vector2,k:float):
+	var c=_extra_color(item)
+	var r=7.68+6.21*k
+	for d in [-1.,1.]:
+		var diagonal=Vector2(r*.55*d,r*.8)
+		draw_line(at-diagonal,at+diagonal,Color(INK,.82),5.,true)
+		draw_line(at-diagonal,at+diagonal,c,2.1,true)
+	var reach=r+4
+	for d in [-1.,1.]:
+		var a=PI*.5+PI*.5*d
+		draw_arc(at,reach,a-.57,a+.57,9,Color(c,.75),1.71,true)
+
+func _extra_track(item):
+	var points=PackedVector2Array()
+	var to=1.12 if item.style!=R.BEAST else .33
+	var start=.0
+	if item.style==R.SWORD:
+		# Start just beyond the tip. Use the same locked path as the moving sword.
+		var speed=maxf(item.velocity.length(),1.)
+		start=65./speed
+		to=clampf(item.start.distance_to(item.target)+42.,210.,710.)/speed
+	if item.style==R.SEAL:to=1.65
+	for j in 31:
+		var p=D.extra_path(item,lerpf(start,to,j/30.))
+		if p.x<4. or p.x>796. or p.y>898. or p.y<92.:break
+		points.append(p+Vector2(item.side*800,0))
+	if item.style==R.SWORD:
+		if points.size()>1:_sword_line(points[0],points[-1],smoothstep(.0,.40,item.age))
+		return
+	_telegraph(points,Color(_extra_color(item),.58),1.7)
+	draw_arc(item.pos+Vector2(item.side*800,0),item.radius+12,-PI*.5,-PI*.5+TAU*item.age/.40,26,BRASS,2.5,true)
+
+func _volley_marks(item):
+	var x=Vector2(item.side*800,0)
+	var charge=smoothstep(.0,D.WINDUP,D.WINDUP-(item.next_hit-item.age))
+	var alpha=.3+.28*charge
+	for shot in item.salvo:
+		var path=PackedVector2Array()
+		for j in 13:
+			var p=D.bolt_path(shot[0],shot[1],item.style,shot[2],j*.043)
+			if p.x<0 or p.x>800 or p.y<92.:break
+			path.append(p+x)
+		if item.style==R.SWORD:
+			if path.size()>1:_sword_line(path[0],path[-1],charge)
+			continue
+		_telegraph(path,Color("ff876b",alpha),1.65)
+		draw_arc(shot[0]+x,11.,0.,TAU,24,Color(P,alpha),1.6,true)
+
+# The incoming sword occupies its own launch mark. Leave the edge exposed
+# and trace the actual shot direction with a single tapered stroke.
+func _sword_line(base:Vector2,tip:Vector2,charge:float):
+	var dir=base.direction_to(tip)
+	var wing=dir.orthogonal()
+	var start=base+dir*minf(19.*charge,base.distance_to(tip)*.4)
+	var alpha=.37+.3*charge
+	var shade=Color("06212c",alpha*.9)
+	var jade=Color("59f6d9",alpha)
+	var pearl=Color("e0fff5",alpha*.9)
+	draw_line(start,tip,shade,3.48,true)
+	draw_line(start,tip,jade,1.58,true)
+	var head=tip+dir*8.
+	var root_=tip-dir*13.
+	draw_colored_polygon(PackedVector2Array([head,root_+wing*4.,tip-dir*6.,root_-wing*4.]),Color("66ffe3",alpha+.23))
+	draw_line(tip-dir*7.,head,pearl,1.54,true)
+	var at=start.lerp(tip,charge)
+	draw_line(at,at.lerp(start,.21),pearl,1.21,true)
+	if charge<.68:diamond(base,4.3,Color("d2fff2",1.-charge/.68))
+# The entire status display fits into the strip above the playable sky.
+# Only individual glyphs have keylines. The scenery is the background.
+const PORTRAIT_Y=32.
+const HUD_R=23.
+const HUD_FOOT=64.
+const HUD_INK=Color(.024,.067,.087,.92)
+
+func _vital(pos:Vector2,alive:bool,glow:float):
+	if app.handset:
+		app.handset.icon(self,(1 if glow>.13 else 0) if alive else 2,pos)
+		return
+	var red=Color("ec5039").lerp(Color("ffda8f"),glow)
+	if alive:
+		sprig(pos,13.3,HUD_INK,-.29)
+		sprig(pos,11.7,Color("ffdfae"),-.29)
+		sprig(pos,9.9,red,-.29)
+		draw_circle(pos,2.3,PAPER,true,-1,true)
+	else:
+		# Keep empty petals subdued even over bright sky.
+		for i in 5:
+			var u=Vector2.from_angle(i*TAU*.2-.29)
+			draw_circle(pos+u*6.2,5.2,Color(INK,.76),true,-1,true)
+		for i in 5:
+			var a=i*TAU*.2-.29
+			draw_arc(pos+Vector2.from_angle(a)*6.2,4.,a-1.9,a+1.9,10,Color(PAPER,.51),1.,true)
+
+func _talisman(pos:Vector2,turn:float,active:bool,hot=false,alpha=1.):
+	draw_set_transform(pos,turn)
+	if app.handset:
+		app.handset.icon(self,(5 if hot else 3) if active else 4,Vector2.ZERO,alpha)
+		draw_set_transform(Vector2.ZERO)
+		return
+	var outline=Color(HUD_INK,alpha*.91)
+	var rim=Color(BONE if hot else GOLD,alpha) if active else Color(DIM,alpha*.63)
+	var paper=Color("ffdc84" if hot else "ffbf55",alpha) if active else Color(INK,alpha*.53)
+	var border=PackedVector2Array([Vector2(-8,-14),Vector2(8,-14),Vector2(8,14),Vector2(0,11),Vector2(-8,14)])
+	draw_colored_polygon(border,paper)
+	border.append(border[0])
+	draw_polyline(border,outline,3.9,true)
+	draw_polyline(border,rim,1.18,true)
+	if active:
+		var cinnabar=Color("ae3324",alpha)
+		draw_line(Vector2(-5,-9),Vector2(5,-9),cinnabar,2.,true)
+		draw_polyline(PackedVector2Array([Vector2(0,-11),Vector2(0,-5),Vector2(-4,-2),Vector2(4,-2),Vector2(-2,3),Vector2(3,3),Vector2(0,8)]),cinnabar,1.85,true)
+		draw_line(Vector2(-6,-12),Vector2(6,-12),Color(BONE,alpha*.9),1.,true)
+	draw_set_transform(Vector2.ZERO)
+
+func _bomb_bounds(side:int)->Rect2:
+	return Rect2(218 if side==0 else 1274,3,108,59)
+
+func _bomb_slot(p):
+	var local_play=app.screen=="battle" and not app.spectator and app.sim.outcome<0 and (p.side==0 or (app.mode==1 and not app.direct))
+	var rc=_bomb_bounds(p.side)
+	var hover=local_play and region("bomb"+str(p.side),rc)
+	var d=1-2*p.side
+	var center=rc.get_center()
+	var hot=hover or p.blast_age<.34
+	if app.sim.practice:
+		_talisman(center-Vector2(16*d,0),.12*d,true,hot)
+		txt("∞",center.x+15*d-18,center.y-1,36,29,GOLD,1,latin,3)
+	else:
+		for j in 3:
+			var pos=center+Vector2((j-1)*24*d,1.5*absf(j-1))
+			_talisman(pos,.14*(j-1)*d,p.bombs>j,hot)
+	if hover:
+		for edge in [-1,1]:diamond(center+Vector2(edge*47,0),4,GOLD)
+		draw_line(center+Vector2(-32,22),center+Vector2(32,22),GOLD,1.6,true)
+
+func _bomb_name(p):
+	var t=p.blast_age
+	var left=p.side*800.
+	var alpha=smoothstep(.0,.14,t)*(1.-smoothstep(1.17,1.61,t))
+	# The name is a piece of the illustrated scroll. Let the pilot fly over it.
+	if alpha>.0:
+		var d=1 if p.blast_origin.x>223. else -1
+		if p.hero==R.SWORD:
+			# Leave the rising sword clear, then yield to the arc.
+			d=-1
+			alpha*=1.-smoothstep(.667,.871,t)
+		if p.hero==R.BRIDE:alpha*=1.-smoothstep(.454,.714,t)
+		var x=left+400.-304.*d
+		var y=250.
+		var dist=absf(p.pos.x+left-x)
+		alpha*=lerpf(.19,1.,smoothstep(51.,135.,dist))
+		var sw=Rect2(x-267.,y+64.,528.,173.)
+		swoosh(sw,Color("101a21",.88*alpha),PI*.5+.022,true,d<0)
+		swoosh(sw.grow(-13),Color(PIGMENTS[p.hero],.73*alpha),PI*.5-.032,false,d<0)
+		for j in 4:
+			var u=smoothstep(.04+j*.067,.19+j*.067,t)
+			var ink=alpha*u
+			var drift=0. if app.reduced else (1.-u)*29.
+			var at=Vector2(x+6.*sin(j*2.16)-drift*d,y+83.*j+drift*.62)
+			var col=GOLD if j==3 else BONE
+			txt(R.BOMBS[p.hero][j],at.x-62.,at.y,124,89,Color(col,ink),1,CALLIG)
+		if t>.32:
+			var seal_pos=Vector2(x+50*d,y+273.)
+			draw_texture_rect(SEAL,Rect2(seal_pos-Vector2(19.,33.),Vector2(38.,66.)),false,Color(OXIDE,alpha))
+			for j in 2:txt("大招"[j],seal_pos.x-18.,seal_pos.y-12.+24.*j,36,22,Color(BONE,alpha),1,CALLIG)
+
+func _gauge(p,c:Color):
+	var d=1-2*p.side
+	var start=Vector2(800.-728.*d,48.)
+	var tilt=Vector2(3.5*d,-8)
+	var run=Vector2(42*d,0.)
+	for j in 3:
+		var a=start+Vector2(47.*j*d,0)
+		var filled=clampf((p.energy-j*10.)*.1,.0,1.)
+		var col=[c,Color("ffcf74"),Color("ff664b")][j]
+		var pts=PackedVector2Array([a,a+tilt,a+tilt+run,a+run])
+		draw_colored_polygon(pts,Color(INK,.76))
+		pts.append(a)
+		draw_polyline(pts,HUD_INK,3.7,true)
+		if filled>.001:
+			var length_=run*filled
+			draw_colored_polygon(PackedVector2Array([a,a+tilt,a+tilt+length_,a+length_]),col)
+			draw_line(a+tilt*.85,a+length_+tilt*.85,Color(P,.67),1.1,true)
+		draw_polyline(pts,Color(PAPER,.94 if filled>=1. else .52),1.,true)
+		if j>0 and filled>=1.:
+			var pt=a+run*.5+tilt*.5
+			diamond(pt,5.,HUD_INK)
+			diamond(pt,3.,PAPER)
+
+func _spell_study(p):
+	# Keep the close-up and the flight lanes open above the subtitle.
+	grad(Rect2(802,682,798,218),Color(INK,0.),Color(INK,.87),true)
+	txt(R.BOMBS[p.hero],920,720,560,38,GOLD,1,CALLIG,4)
+	swoosh(Rect2(899,756,605,79),Color(DEEP,.87),-.009,true,true)
+	var spoken=p.hero==R.SWORD and app.audio.heard>=0 and p.blast_age<2.21
+	var words="「 "+app.audio.WORDS[app.audio.heard]+" 」" if spoken else R.BOMBS_DESC[p.hero]
+	txt(words,880,793,640,34 if spoken else 29,GOLD if spoken else PAPER,1,CALLIG)
+	for d in [-1,1]:
+		sprig(Vector2(1200+d*257,792),10.,BRASS,-.23*d)
+
+# The linking rings, burst and crossed blades also appear in the guide.
+func _chain_mark(pos:Vector2,tint:Color):
+	if app.handset:
+		app.handset.icon(self,6,pos)
+		return
+	for weight in [5.4,2.2]:
+		var color_=tint if weight<3. else HUD_INK
+		for j in [-1.,1.]:
+			draw_arc(pos+Vector2(5.1,-3.4)*j,6.8,0,TAU,22,color_,weight,true)
+		draw_line(pos-Vector2(4.,-2.6),pos+Vector2(4.,-2.6),color_,weight,true)
+
+func _burst_mark(pos:Vector2,tint:Color):
+	if app.handset:
+		app.handset.icon(self,8 if tint==GOLD else 7,pos)
+		return
+	var pts=PackedVector2Array()
+	for i in 16:
+		var radius=5.8 if i%2 else (13. if i%4==0 else 9.8)
+		pts.append(pos+Vector2.from_angle(TAU*i/16.)*radius)
+	draw_colored_polygon(pts,tint)
+	pts.append(pts[0])
+	draw_polyline(pts,HUD_INK,1.55,true)
+	diamond(pos,4.1,HUD_INK)
+	diamond(pos,2.2,BONE)
+
+func _blade_mark(pos:Vector2,tint:Color):
+	if app.handset:
+		app.handset.icon(self,9,pos)
+		return
+	var border=Color(HUD_INK,tint.a*.92)
+	var hilt=Color(GOLD,tint.a)
+	for d in [-1.,1.]:
+		var u=Vector2(.66*d,-.75)
+		var h=pos-u*6.
+		var n=u.orthogonal()*4.8
+		draw_line(pos-u*12.,pos+u*13.,border,5.,true)
+		draw_line(h-n,h+n,border,4.,true)
+		draw_line(pos-u*12.,h,hilt,2.,true)
+		blade(h,pos+u*14.,2.22,tint)
+		draw_line(h-n,h+n,hilt,2.,true)
+
+func _stats(p,y:float):
+	var d=1-2*p.side
+	var left=p.side==0
+	var align=0 if left else 2
+	var score_x=800-778*d
+	var chain=p.chain>1
+	var has_bonus=chain and p.streak_depth>1
+	# Scores read outwards-to-inwards on both sides. No padded zeroes.
+	if p.score>0 or not app.sim.practice:
+		txt(str(p.score),score_x-134*p.side,y-9 if has_bonus else y,134,27,PAPER,align,latin,4)
+	if not chain:return
+	if has_bonus:
+		txt("+"+str(p.streak_bonus),score_x-126*p.side,y+14,126,19,GOLD,align,latin,3)
+	var at=Vector2(800.-638*d,y)
+	var scale_=clampf(p.streak/D.STREAK_TIME,.0,1.)
+	_chain_mark(at,GOLD)
+	txt(str(p.chain),at.x+20*d-53*p.side,at.y-1,53,26,GOLD,align,latin,4)
+	var base=at+Vector2(-10*d,19)
+	draw_line(base,base+Vector2(57*d,0),HUD_INK,4.,true)
+	draw_line(base,base+Vector2(57*d*scale_,0),GOLD,2.2,true)
+	if has_bonus:
+		at.x+=90.*d
+		var tint=GOLD if p.streak_depth>=D.BLAST_CAP else TEAL
+		_burst_mark(at,tint)
+		txt(str(p.streak_depth),at.x+17*d-44*p.side,at.y,44,24,tint,align,latin,3)
+		at.x+=74.*d
+		_blade_mark(at,BONE)
+		txt(str(D.blast_damage(p.streak_depth)),at.x+18*d-35*p.side,at.y,35,24,BONE,align,latin,3)
+
+func _boss_health(item,x:float):
+	var center=Vector2(clampf(x,item.side*800+66,item.side*800+734),HUD_FOOT+6.)
+	var a=center-Vector2(53,0)
+	draw_line(a,a+Vector2(106,0),HUD_INK,6.,true)
+	draw_line(a,a+Vector2(106*item.hp/float(item.max_hp),0),Color("ff7155"),3.,true)
+	for d in [-1.,1.]:
+		var pt=center+Vector2(d*54.,0.)
+		diamond(pt,5.,HUD_INK)
+		diamond(pt,3.4,GOLD)
+
+func _danger(at:Vector2):
+	for w in [6.,3.]:
+		var shade=HUD_INK if w>3. else Color("ff8664")
+		draw_line(at-Vector2(0,9),at+Vector2(0,2),shade,w,true)
+		draw_circle(at+Vector2(0,8),w*.69,shade,true,-1,true)
+
+func _status_ring(pos:Vector2,radius:float,amount:float,col:Color):
+	draw_arc(pos,radius,.0,TAU,52,HUD_INK,4.,true)
+	draw_arc(pos,radius,-PI*.5,-PI*.5+TAU*clampf(amount,0.,1.),52,col,2.6,true)
+
+func _header():
+	var game=app.sim
+	for p in game.pilots:
+		if app.bomb_pattern and p.side==1:continue
+		var d=1-2*p.side
+		var pos=Vector2(800.-765.*d,PORTRAIT_Y)
+		if app.handset:app.handset.portrait(self,p.hero,pos,HUD_R,2)
+		else:round_portrait(p.hero,pos,HUD_R,PAPER)
+		if p.guarded():
+			_status_ring(pos,25.,1.-p.blast_age/D.BOMB_TIME,GOLD if p.blast_age<2.45 else CRIMSON)
+		if p.fever>0:
+			_status_ring(pos,28.25 if p.guarded() else 25.,p.fever/10.,TEAL)
+		var glow=(.38+.29*sin(6.*time)) if p.hp==1 and not app.reduced else .0
+		for k in 5:_vital(pos+Vector2((49+28*k)*d,-11),p.hp>k,glow)
+		_gauge(p,R.COLORS[p.hero])
+		_bomb_slot(p)
+	if game.practice:return
+	var remain=maxi(0,ceili(D.LIMIT-game.time))
+	txt("%d:%02d"%[remain/60,remain%60],735,27,130,34,Color("ff8067") if remain<=15 else BONE,1,latin,5)
+	if app.mode==2:
+		for k in 5:
+			var pt=Vector2(768.+k*16.,51.)
+			diamond(pt,5.,HUD_INK)
+			diamond(pt,3.6,GOLD if k<=app.round_no else Color(PAPER,.45))
+
+func _pause_icon():
+	var pos=Vector2(800,858)
+	var active=region("pause",Rect2(pos-Vector2(31,30),Vector2(62,60)))
+	draw_circle(pos,27,CINNABAR if active else DEEP,true,-1,true)
+	arc_ink(pos,26.,GOLD,1.08)
+	for d in [-1,1]:
+		draw_line(pos+Vector2(d*5,-9),pos+Vector2(d*5,9),PAPER,4.,true)
+
+# Short strokes below the rider. Never stretch across the lane
+# divider or collide with the controls when flying along the bottom edge.
+func _charge_meter(p,at:Vector2,ink:Color):
+	var count:int=p.limit()
+	var meter:float=p.meter()
+	var width=(56.-4.*(count-1))/count
+	var below=at.y<=745.
+	var y=roundf(at.y)+(78. if below else -84.)
+	# The rider's pommel occupies the lower right of his silhouette.
+	var side_step=34. if p.hero==R.SWORD and below else .0
+	var left=maxf(800.*p.side+9.,roundf(at.x)-28.-side_step)
+	for k in count:
+		var start=Vector2(left+k*(width+4.),y)
+		var end=start+Vector2(width,0.)
+		var fill=clampf(meter-k,.0,1.)
+		var dye=[ink,Color("ffd67c"),Color("ff8062")][k]
+		draw_line(start,end,Color("061323",.79),5.8,true)
+		draw_line(start,end,Color(PAPER,.42),1.6,true)
+		if fill<=.0:continue
+		var tip=start.lerp(end,fill)
+		draw_line(start,tip,dye,3.1,true)
+		draw_line(start+Vector2.UP,tip+Vector2.UP,Color(PAPER,.66),1.,true)
+		if p.tier>k:
+			diamond(end-Vector2(1,0),3.4,INK)
+			diamond(end-Vector2(1,0),2.6,PAPER)
+		else:
+			draw_line(tip+Vector2(-1,2.4),tip+Vector2(1,-2.4),PAPER,1.75,true)
+
+func _pilot(p):
+	var at=p.pos+Vector2(800*p.side,0)
+	var c=R.COLORS[p.hero]
+	if p.guarded():
+		var fraction=clampf(1.-p.blast_age/D.BOMB_TIME,.0,1.)
+		draw_arc(at,61.,-.5*PI,-.5*PI+TAU*fraction,62,Color(INK,.69),5.,true)
+		draw_arc(at,61.,-.5*PI,-.5*PI+TAU*fraction,62,GOLD,2.2,true)
+		diamond(at+Vector2.from_angle(-.5*PI+TAU*fraction)*61.,4.,GOLD)
+	elif p.immune>0:
+		draw_arc(at,54,-PI*.5,-PI*.5+TAU*minf(p.immune/2.5,1),36,Color(PAPER,.79),2,true)
+	if p.charging:
+		_charge_meter(p,at,c)
+	elif p.stun>0:
+		_pill(_near(p,at,89),"连按脱困",PAPER,127)
+	# The centre is the vulnerable point, independent of the model's coat or sword.
+	draw_circle(at,D.HURT_RADIUS,Color(INK,.74),true,-1,true)
+	draw_arc(at,D.HURT_RADIUS,0,TAU,30,P,1.7,true)
+	diamond(at,7,c if p.immune<=0 else BRASS)
+	diamond(at,3,P)
+
+func _near(p,at,margin):
+	return Vector2(clampf(at.x,p.side*800.+margin,p.side*800.+800.-margin),at.y+(-90 if at.y>781 else 79))
+
+func _pill(at,label,color_,width=148,opacity=1.):
+	var r=Rect2(at.x-width*.5-19,at.y-27,width+38,54)
+	swoosh(r,Color(INK,.93*opacity),-.022,true)
+	blade(at+Vector2(-width*.40,17),at+Vector2(width*.38,15),1.1,Color(color_,opacity*.7))
+	txt(label,at.x-width*.5,at.y,width,21,Color(color_,opacity),1,CALLIG)
+
+# Brush and seal are confined to the opposite bank from the caster.
+# Ink thins when a player, enemy shot, or visible pilot enters that bank.
+func _invocation(e,t:float,fade_:float):
+	var who=e.info.hero
+	var left_bank=e.bank.x<400.
+	var d=1 if left_bank else -1
+	var k=smoothstep(.0,.145,t)
+	var dim=1.
+	var anchor_=Vector2(e.lane*800.,.0)+e.bank
+	for q in app.sim.pieces:
+		if q.side!=e.lane or q.kind not in [D.BOLT,D.ORB,D.EXTRA,D.RETURN,D.FIEND,D.FOE,D.BOSS]:continue
+		var distance_=q.pos.distance_to(e.bank)
+		dim=minf(dim,lerpf(.17,1.,smoothstep(91.,177.,distance_)))
+	var dist=app.sim.pilots[e.lane].pos.distance_to(anchor_-Vector2(e.lane*800,0))
+	var alpha=fade_*smoothstep(.0,.059,t)*minf(dim,smoothstep(88.,178.,dist))
+	if alpha<.008:return
+	var j=.0 if app.reduced else 1.-k
+	var shift_=Vector2(d*(37.*j+5.*t),21.*j-7.*t)
+	var portrait=anchor_+shift_+Vector2(-27*d,18.)
+	var mark=anchor_+shift_+Vector2(62*d,-71.)
+	var c=R.COLORS[who].lerp(BONE,.21)
+	var pigment=[Color("122f31"),Color("340d20"),Color("281b32"),Color("17372c"),Color("102234"),Color("261e39")][who]
+	# Keep the full sweep, feather and portrait inside the caster’s lane.
+	var bank=e.lane*800.
+	portrait.x=clampf(portrait.x,bank+126.,bank+674.)
+	var run=Rect2(Vector2(clampf(portrait.x-143.,bank+27.,bank+485.),portrait.y-90.),Vector2(288,209))
+	swoosh(run,Color(pigment,.93*alpha),-.11*d,true,not left_bank)
+	swoosh(run.grow(-21),Color(INK,.86*alpha),-.29*d,false,not left_bank)
+	arc_ink(portrait,94.,Color(c,.61*alpha),-.67*d-.251*t)
+	var rect=Rect2(portrait-Vector2(88,126),Vector2(176,205))
+	var dyes=PackedColorArray([Color(1.,1.,1.,alpha),Color(1.,1.,1.,alpha),Color(1.,1.,1.,.0),Color(1.,1.,1.,.0)])
+	for row in 2:
+		var u=[.0,.726,1.]
+		var pt=rect.position+Vector2(.0,u[row]*rect.size.y)
+		var east=Vector2(rect.size.x,.0)
+		var down=Vector2(.0,(u[row+1]-u[row])*rect.size.y)
+		var points=PackedVector2Array([pt,pt+east,pt+east+down,pt+down])
+		var tex=PackedVector2Array([Vector2(0,u[row]),Vector2(1,u[row]),Vector2(1,u[row+1]),Vector2(0,u[row+1])])
+		draw_polygon(points,dyes if row==1 else PackedColorArray([dyes[0]]),tex,PORTRAITS[who])
+	var title=R.BOSSES[who]
+	var len_=title.length()
+	var height_=54.*len_
+	mark.y+=.5*(162.-height_)
+	var wash=Rect2(mark-Vector2(93.,43.),Vector2(height_+98.,101.))
+	wash.position=mark+Vector2(.0,.5*height_-18.)-wash.size*.5
+	swoosh(wash,Color(INK,.91*alpha),PI*.5-.05*d,true)
+	for n in len_:
+		var pen=mark+Vector2(-d*4.*n,54.*n)
+		var opacity=smoothstep(.028*n,.104+.036*n,t)
+		txt(title[n],pen.x-44.,pen.y,88,59,Color(BONE if n==0 else c,opacity*alpha),1,CALLIG,2)
+	var stamp_=mark+Vector2(18.*d,height_-1.)
+	draw_texture_rect(SEAL,Rect2(stamp_-Vector2(16.,21.),Vector2(32.,46.)),false,Color("b6231b",alpha))
+	for n in 2:txt("法相"[n],stamp_.x-18,stamp_.y+19.*n-9.,36,17,Color(BONE,alpha),1,CALLIG)
+
+func _event(e):
+	var t=(app.world.local_clock-e.at)/e.life
+	var f=1.-smoothstep(.56,1.,t)
+	var x=800*e.lane
+	var at=e.pos+Vector2(x,0)
+	var p=app.sim.pilots[e.lane]
+	match e.kind:
+		&"hurt":
+			if not app.reduced:
+				grad(Rect2(x,779,800,121),Color(CRIMSON,0),Color(CRIMSON,f*.43),true)
+			if e.info.amount<10:
+				txt("−"+str(e.info.amount),at.x-52,at.y-91-47*t,104,39,Color(P,f),1,latin,roundi(4*f))
+		&"warning":
+			var q=Vector2(at.x,96)
+			var z=6.+5.*(1.-t)
+			draw_colored_polygon(PackedVector2Array([q+Vector2(-z,-z),q+Vector2(z,-z),q+Vector2(0,z)]),Color(BRASS,f))
+		&"reflect":
+			if e.info.pursuit:
+				var hero=e.info.get("hero",p.hero)
+				var ink=R.COLORS[hero].lightened(.31)
+				var mid=clampf(at.x,x+64.,x+736.)
+				var y=maxf(89.,at.y-48-t*47)
+				txt(R.EX[hero],mid-62.,y,124.,26,Color(ink,f),1,brush_font,roundi(3.*f))
+		&"pickup":
+			_talisman(at-Vector2(0,48+t*57),.15,true,true,f)
+		&"cast":
+			if e.info.level==3 and not p.guarded():_invocation(e,t,f)
+
+func _ready_panel():
+	var a=app.intro
+	var f=smoothstep(.0,.21,a)*(1.-smoothstep(1.62,2.08,a))
+	draw_rect(Rect2(0,0,1600,900),Color(INK,f*.28))
+	for i in 2:
+		var who=app.sim.pilots[i].hero
+		var c=R.COLORS[who].lerp(PAPER,.37)
+		var dx=(1-i*2)*(smoothstep(0,.43,a)-1)*175
+		var x=800*i+dx
+		var r=Rect2(x-173 if i==0 else x-130,307,1103,265)
+		swoosh(r,Color(DEEP,.9*f),-.035,false,i==1)
+		swoosh(r.grow(-21.),Color(SOOT,.53*f),-.009,true,i==1)
+		txt(R.NAMES[who],x,418,800,76,Color(P,f),1,CALLIG)
+		var text_=R.BOMBS[who]
+		if not app.spectator and not app.touch_ui and (i==0 or app.mode==1):
+			text_=LOCAL_HINTS[i] if app.auto_fire else ["WASD 移动   C 射击   空格 蓄力   X 大招","IJKL 移动   Y 射击   U 蓄力   O 大招"][i]
+		if i==1 and app.direct:text_="手机触控    左手移动    右手蓄力、停射与大招"
+		txt(text_,x,496,800,27,Color(c,f),1,CALLIG)
+	var mid=Vector2(800,444)
+	draw_circle(mid,77.,Color(OXIDE,f),true,-1,true)
+	arc_ink(mid,86,Color(GOLD,f),-.43)
+	txt("战",722,444,156,82,Color(BONE,f),1,CALLIG)
+	txt(R.STAGES[app.live_stage],650,278,300,33,Color(BONE,f),1,CALLIG,3)
+	txt("轻触出阵" if app.handset else "回车或点击跳过",650,848,300,24 if app.handset else 18,P,1,null,3)
+	region("skip",Rect2(0,0,1600,900))
+
+func _finish():
+	var game=app.sim
+	var first=game.outcome==0
+	var even=game.outcome==2
+	var champ=app.mode==2 and first and app.round_no==4
+	var heading="平分秋色" if even else ("一号胜" if first else "二号胜") if app.mode==1 else ("五关尽破" if champ else "胜" if first else "惜败")
+	if app.direct and not even:heading="电脑胜" if first else "手机胜"
+	if app.spectator and not even:heading=R.NAMES[game.pilots[game.outcome].hero]+" 胜"
+	var accent=OXIDE if first or even or app.mode==1 or app.spectator else SOOT
+	var mid=1167.
+	if even:
+		draw_texture_rect(PLUM,Rect2(0,0,1600,900),false)
+		var pos=Vector2(479,424)
+		arc_ink(pos,258,Color(OXIDE,.5),-.53)
+		for p in game.pilots:
+			var at=pos+Vector2(149,68)*(2*p.side-1)
+			round_portrait(p.hero,at,107,GOLD)
+			arc_ink(at,117.,SOOT,.7)
+		txt("和",415,422,132,89,OXIDE,1,CALLIG)
+	else:
+		region("turn",Rect2(0,0,790,900))
+	_petals()
+	var rank="第"+N[app.round_no]+"关" if app.mode==2 else R.MODES[app.mode]
+	if app.direct:rank="手机对战"
+	if app.spectator:rank="观战"
+	var stage_name=R.STAGES[app.live_stage]+"    ·    "+rank
+	if app.mode!=1:stage_name+="    ·    "+R.DIFFICULTIES[app.level]
+	swoosh(Rect2(-122,727,815,164),Color(DEEP,.92),-.051,true)
+	txt(stage_name,52,810,550,30,BONE,0,CALLIG)
+	if not even:
+		swoosh(Rect2(-116,-23,631,170),Color(DEEP,.91),-.018,true)
+		stamp(Rect2(48,36,64,71),"终")
+		txt("斗法战报",129,66,318,59,PAPER,0,CALLIG)
+	var subtitle=("%02d:%02d" % [int(game.time)/60,int(game.time)%60])+"    ·    "+("限时判定" if game.ended_by==&"time" else "决胜一击")
+	if not even and game.ended_by==&"ko":
+		var attacker=game.pilots[game.outcome].hero
+		var final_hit=game.pilots[1-game.outcome].ko_by
+		var cause={D.FOE:"撞击",D.BOSS:R.BOSSES[attacker],D.BOLT:R.BOSSES[attacker],D.EXTRA:R.EX[attacker],D.FIEND:"死神",D.ORB:"火球",D.RETURN:"反击火球"}
+		subtitle+="  "+cause.get(final_hit,"")
+	txt(subtitle,mid-359,77,718,21,STONE,1)
+	txt(heading,mid-350,169,700,97 if heading.length()<3 else 80,accent,1,CALLIG)
+	rule(mid-343,242,686,HAIRLINE)
+	sprig(Vector2(mid,242),10,OXIDE,.05)
+	for p in game.pilots:
+		var i=p.side
+		var pos_x=mid-210+420*i
+		var won=game.outcome==i
+		var tint=OXIDE if won else SOOT
+		var at=Vector2(pos_x-64,316)
+		round_portrait(p.hero,at,38,GOLD)
+		arc_ink(at,43,tint,.71)
+		txt(R.NAMES[p.hero],pos_x-8,317,152,31,tint,0,CALLIG)
+		var stats=[p.score,p.bonus_score,p.hp,p.kills,p.best,p.best_depth,p.returns,p.casts]
+		for k in stats.size():
+			var y=383+37*k
+			if i==0:
+				if k%2==0:swoosh(Rect2(mid-394,y-26,788,52),Color(COPPER,.089),.0,true)
+				txt(["总分","连爆加分","剩余生命","击破","最高连击","最高连爆","反弹 / 转化","施法"][k],mid-91,y,182,21,STONE,1)
+			var value=str(int(stats[k]))
+			if k==1:value="+"+value
+			if k==5:value=value+" 重" if stats[k]>1 else "—"
+			if k==6:value=str(p.returns)+" / "+str(p.conversions)
+			txt(value,pos_x-106,y,212,31 if k==0 else 24,tint if k==0 else SOOT,1,typeface if k==5 else latin)
+	rule(mid-342,667,684,HAIRLINE)
+	if app.mode==2:
+		var total=app.run_score+(game.pilots[0].score if first else 0)
+		var merit="    ·    获得"+R.DIFFICULTIES[app.level]+"印" if champ and app.earned else ""
+		txt("试炼总分    "+str(total)+("    ·    已保存下一关" if first and not champ else merit),mid-359,708,718,21,OXIDE,1)
+	else:
+		var info="新的最佳战绩" if app.new_record else (R.TIPS[game.pilots[0].hero] if app.mode!=1 else "换位再战")
+		if app.direct:info="一号 · 电脑      二号 · 手机" if app.direct.available() else "手机已离开，重新连接后可再战"
+		if app.spectator and not even:info=R.TIPS[game.pilots[game.outcome].hero]
+		txt(info,mid-359,708,718,21,OXIDE,1)
+	var can_watch=app.tape and app.tape.length()>0
+	_ghost_button("menu",Rect2(mid-363,764,143 if can_watch else 231,79),"重选角色",26)
+	if can_watch:_ghost_button("review",Rect2(mid-206,764,189,79),"战局回看   R",25)
+	var label="再看一局" if app.spectator else "再来一局"
+	if app.direct and not app.direct.available():
+		txt("等待重连",mid+33,803,326,33,STONE,1,CALLIG)
+		return
+	if app.mode==2:label=("再次挑战" if champ else "进入下一关") if first else "重试本关"
+	_launch("again",Rect2(mid+(33 if can_watch else -82),755,326 if can_watch else 425,98),label)
+
+func _ghost_button(id:String,r:Rect2,caption:String,size_:int):
+	var hot=region(id,r)
+	if hot:swoosh(r,Color(OXIDE,.14),-.046)
+	txt(caption,r.position.x,r.get_center().y,r.size.x,size_,OXIDE if hot else SOOT,1,CALLIG)
+	if hot:blade(r.position+Vector2(17,r.size.y-15),r.end-Vector2(19,17),1.7,OXIDE)
+
+func _slip(r:Rect2):
+	var p=r.position
+	var edge=r.end
+	var shadow=r
+	shadow.position+=Vector2(3,7)
+	draw_rect(shadow.grow(9),Color(SOOT,.24))
+	draw_rect(shadow.grow(3),Color(INK,.34))
+	draw_rect(r.grow(2),Color("e5c895"))
+	draw_texture_rect_region(PLUM,r,Rect2(959,34,712,907))
+	draw_rect(r,Color(BONE,.32))
+	draw_rect(r.grow(-9),Color(COPPER,.68),false,1.,true)
+	# Ink plum branch crossing the upper inner border.
+	var branch=p+Vector2(0,49)
+	for path in [[Vector2(37,-6),Vector2(69,8),Vector2(103,-1),Vector2(147,5),Vector2(173,-2)],[Vector2(37,-6),Vector2(56,-19),Vector2(49,-37)],[Vector2(37,-6),Vector2(69,8),Vector2(89,25),Vector2(117,38)]]:
+		var last=branch
+		for j in path.size():
+			var at=path[j]+branch
+			blade(last,at,4.8-.84*j,Color(SOOT,.9))
+			last=at
+	for a in [Vector2(97,1),Vector2(145,6),Vector2(61,-19),Vector2(92,31),Vector2(162,-3)]:
+		sprig(branch+a,7+fmod(a.x,9.),Color(CINNABAR,.91),a.y*.1)
+	for ix in [-1,1]:
+		var q=Vector2(r.get_center().x+(r.size.x*.5-24)*ix,edge.y-24)
+		diamond(q,6.,COPPER,1.15)
+
+func _heading(title,rect:Rect2,can_back=true):
+	_slip(rect)
+	var y=rect.position.y+63
+	txt(title,rect.position.x,y,rect.size.x,47,SOOT,1,CALLIG)
+	if can_back:_ghost_button("back",Rect2(rect.end.x-129,rect.position.y+33,94,56),"返回",24)
+	rule(rect.position.x+49,rect.position.y+111,rect.size.x-98,HAIRLINE)
+
+func _lan(rejoin=false):
+	var net=app.direct
+	_heading("手机重连" if rejoin else "手机对战",Rect2(242,70,1116,760),not rejoin)
+	if not net.problem.is_empty():
+		txt(net.problem,300,402,1000,31,OXIDE,1)
+		if net.addresses.size()>1:button("lan_ip",Rect2(676,520,248,63),"切换地址重试")
+		return
+	var local=net.addresses[net.index]=="127.0.0.1"
+	draw_texture_rect(net.qr,Rect2(312,229,370,370),false)
+	draw_rect(Rect2(312,229,370,370),Color(COPPER,.52),false,1.)
+	txt(net.url,262,639,470,23,SOOT,1,latin)
+	txt("房间码",339,690,118,22,STONE,1)
+	txt(net.room.pin,455,690,196,36,OXIDE,1,latin)
+	if not rejoin and not net.room.online:
+		_ghost_button("lan_ip",Rect2(310,731,375,49),"切换地址" if net.addresses.size()>1 else "重新开房",23)
+	draw_line(Vector2(728,224),Vector2(728,778),HAIRLINE,1.0)
+	var x=774
+	txt(R.STAGES[app.stage]+"    ·    直连",x,249,507,34,SOOT,0,CALLIG)
+	round_portrait(app.left,Vector2(x+41,340),40,COPPER)
+	txt("本机" if app.handset else "电脑",x+108,321,137,19,STONE)
+	txt(R.NAMES[app.left],x+108,359,193,32,SOOT,0,CALLIG)
+	txt("一号",x+339,341,149,22,STONE,2)
+	rule(x,407,493,HAIRLINE)
+	if net.room.online or rejoin:
+		round_portrait(net.hero,Vector2(x+41,473),40,OXIDE)
+	else:
+		arc_ink(Vector2(x+41,473),39,COPPER,-.6)
+		txt("待",x,472,82,33,COPPER,1,CALLIG)
+	txt("手机",x+108,455,137,19,STONE)
+	txt(R.NAMES[net.hero] if net.room.online or rejoin else "等待加入",x+108,493,264,32,SOOT,0,CALLIG)
+	txt("二号",x+339,474,149,22,STONE,2)
+	rule(x,539,493,HAIRLINE)
+	if rejoin:
+		txt("请回到原来的手机页面。" if net.away and net.room.online else "请回到手机浏览器，或重新扫码。",x,597,515,23,OXIDE)
+		txt("对局已暂停，重连后在电脑上继续。",x,644,515,20,STONE)
+		button("menu",Rect2(x+120,705,240,58),"结束并返回选角")
+	elif net.available() and net.ready:
+		txt("双方已就位，按回车开始。",x,601,489,24,OXIDE,1)
+		_launch("lan_start",Rect2(x+63,666,363,87),"开始斗法")
+	elif net.room.online:
+		txt("等待手机选角并准备" if net.available() else "等待手机回到对战页面",x,628,489,31,OXIDE,1,CALLIG)
+		txt("电脑控制左侧，手机控制右侧。",x,697,489,20,STONE,1)
+	elif local:
+		txt("本机测试地址，手机无法访问。",x,608,515,24,OXIDE)
+		txt("请连接局域网后重新开房。",x,669,514,22,STONE)
+	else:
+		txt("同一局域网内，用手机相机扫码。",x,595,515,23,OXIDE)
+		txt("也可用浏览器输入左侧网址和房间码。",x,646,515,21,SOOT)
+		txt("安卓用 Chrome，iPhone 用 Safari。",x,700,515,20,STONE)
+		txt("请只在可信网络中开房，返回即关闭。",x,751,515,18,STONE)
+
+func _pause():
+	if app.direct and not app.direct.available():
+		_lan(true)
+		return
+	_heading("暂歇",Rect2(506,125,588,650))
+	var options=["resume","retry","help","settings","menu"]
+	var titles=["继续","重新开始","玩法说明","设置","返回选角"]
+	for i in 5:
+		var r=Rect2(598,269+i*83,404,68)
+		if i==0:_launch(options[i],r,titles[i])
+		else:
+			_ghost_button(options[i],r,titles[i],28)
+			if i<4:rule(669,r.end.y+7,262,Color(COPPER,.23))
+	var mode_label="御风试飞" if app.touring else ("入门练习" if app.lesson else R.MODES[app.mode])
+	if app.direct:mode_label="手机请求暂停" if app.direct.pause_reason=="手机请求暂停" else "手机已连接"
+	txt(R.STAGES[app.live_stage]+"    ·    "+mode_label,543,719,514,18,STONE,1)
+
+func _settings():
+	_heading("设置",Rect2(384,121,832,658))
+	for i in 3:
+		var y=270+65*i
+		var value=[app.music,app.fx,app.speech][i]
+		var key=["music","fx","speech"][i]
+		txt(["乐曲","音效","人声"][i],453,y,122,27,SOOT,0,CALLIG)
+		for sign_ in [-1,1]:
+			var m=Vector2(821+200*sign_,y)
+			var hot=region(key+("-" if sign_<0 else "+"),Rect2(m-Vector2(25,25),Vector2(50,50)))
+			arc_ink(m,19,CINNABAR if hot else SOOT,-.2)
+			draw_line(m-Vector2(10,0),m+Vector2(10,0),CINNABAR if hot else SOOT,2.,true)
+			if sign_>0:draw_line(m-Vector2(0,10),m+Vector2(0,10),CINNABAR if hot else SOOT,2.,true)
+		for j in 10:
+			var r=Rect2(661+j*32,y-25,32,50)
+			var hot=region(key+str(j+1),r)
+			var at=r.get_center()
+			blade(at+Vector2(-6,15),at+Vector2(6,-15),11.1,CINNABAR if hot else SOOT if j<value else Color(SOOT,.19))
+		txt(str(value*10)+"%",1063,y,93,24,OXIDE,1,latin)
+	rule(453,440,691,HAIRLINE)
+	for i in 2:
+		var y=482+65*i
+		var active=app.auto_fire if i==0 else app.shot_trails
+		var hint="按住 C / Y / RT 暂停普攻" if active else "一号 C    二号 Y    手柄 RT"
+		if i==1:hint="尾迹颜色随角色变化" if active else "保留原有法器与光效"
+		var state=("开" if active else "关") if i==0 else ("流光" if active else "原貌")
+		var hot=region("auto_fire" if i==0 else "shot_trails",Rect2(444,y-30,705,60))
+		txt("自动射击" if i==0 else "普攻外观",453,y,141,25,SOOT)
+		txt(hint,608,y,322,19,STONE)
+		var b=Rect2(945,y-25,182,50)
+		swoosh(b.grow(8),CINNABAR if hot else (OXIDE if active else Color(SOOT,.73)),-.027)
+		txt(state,b.position.x,y,b.size.x,25,PAPER,1,CALLIG)
+	rule(453,587,691,HAIRLINE)
+	for i in 3:
+		var x=[452,629,927][i]
+		var active=[app.full,app.reduced,app.touch_ui][i]
+		var hot=region(["fullscreen","lowfx","touch"][i],Rect2(x-10,603,[162,282,231][i],65))
+		var at=Vector2(x+17,635)
+		var ink=CINNABAR if hot else (OXIDE if active else STONE)
+		arc_ink(at,16,ink,-.36)
+		if active:
+			sprig(at,11,ink)
+			diamond(at,3,PAPER)
+		txt(["全屏","减少闪光及震动","显示虚拟摇杆"][i],x+49,635,[111,231,161][i],23,ink)
+	rule(453,685,691,HAIRLINE)
+	if app.screen=="menu":
+		txt("设置自动保存    ·    F11  切换全屏",453,730,475,18,STONE)
+		_ghost_button("listen",Rect2(939,701,191,56),"听音   M",26)
+	else:txt("设置自动保存    ·    F11  切换全屏",430,733,740,18,STONE,1)
+
+func _listen():
+	_heading("听音",Rect2(225,59,1150,782))
+	var a=app.audio
+	var labels=["选角",R.STAGES[0],R.STAGES[1],R.STAGES[2],R.STAGES[3],"演武"]
+	var quiet=a.solo or app.music==0
+	txt("场景乐曲",314,214,218,31,SOOT,0,CALLIG)
+	txt("左右键换曲",551,214,199,18,STONE,2)
+	txt("破阵大招",851,214,201,31,SOOT,0,CALLIG)
+	txt("数字键  1 – 6  试招",1071,214,220,18,STONE,2)
+	draw_line(Vector2(800,210),Vector2(800,691),HAIRLINE,1.,true)
+	for col in 2:
+		var x=304+col*537
+		for i in 6:
+			var y=288+i*70
+			var rect=Rect2(x,y-29,454,58)
+			var hot=region(("track" if col==0 else "hear")+str(i),rect)
+			var active=(a.selection==i and not quiet) if col==0 else a.preview_role==i
+			if active:
+				var tone=DEEP if col==0 else OXIDE
+				swoosh(rect.grow_individual(31,5,29,5),Color(tone,.87),-.005,true)
+				swoosh(rect.grow_individual(28,9,31,8),tone,-.012)
+			elif hot:swoosh(rect.grow(9),Color(OXIDE,.14),-.021)
+			var ink=BONE if active else (CINNABAR if hot else SOOT)
+			txt(NUMBERS[i] if col==0 else str(i+1),x+29,y,40,21,GOLD if active else COPPER,1,CALLIG if col==0 else latin)
+			txt(Score.TITLES[i] if col==0 else R.BOMBS[i],x+86,y,192,29,ink,0,CALLIG)
+			txt(labels[i] if col==0 else R.NAMES[i],x+248,y,155,19,BONE if active else STONE,2)
+			if i<5:rule(x+15,y+35,422,Color(COPPER,.23))
+			if active and col==1:
+				var progress=clampf(a.preview_age/3.45,.0,1.)
+				var at=D.CONTACT[i]*D.STEP/3.45
+				draw_line(Vector2(x+88,y+21),Vector2(x+88+progress*309,y+21),GOLD,2.,true)
+				diamond(Vector2(x+88+at*309,y+21),4.,GOLD)
+	rule(282,691,1036,HAIRLINE)
+	var status="独听招式" if a.solo else "正在播放    "+Score.TITLES[a.selection]
+	var muted=PackedStringArray()
+	if app.music==0:muted.append("乐曲")
+	if app.fx==0:muted.append("音效")
+	if app.speech==0:muted.append("人声")
+	if not muted.is_empty():status="、".join(muted)+"已静音"
+	if not quiet:
+		var pair=a.score.music
+		var length=Score.SONGS[Score.PLAYLIST[a.selection]].get_length()
+		var t=pair.players[pair.current].get_playback_position() if pair.selected()==Score.PLAYLIST[a.selection] else 0.
+		var tone=OXIDE if region("position",Rect2(311,757,440,43)) else COPPER
+		var x=319+clampf(t/length,.0,1.)*423.
+		txt(status,315,735,510,21,SOOT)
+		txt("%d:%02d  /  %d:%02d"%[int(t)/60,int(t)%60,int(length)/60,int(length)%60],573,735,168,18,STONE,2,latin)
+		rule(319,778,423,HAIRLINE)
+		draw_line(Vector2(319,778),Vector2(x,778),tone,2.,true)
+		diamond(Vector2(x,778),6.,tone)
+	else:txt(status,315,756,622,23,SOOT)
+	var speaking=a.preview_role==R.SWORD and a.heard>=0 and app.speech>0
+	if speaking:txt("「 "+a.WORDS[a.heard]+" 」",838,726,458,24,OXIDE,1,CALLIG)
+	_ghost_button("solo",Rect2(884,750 if speaking else 724,365,55),"空格    "+("恢复乐曲" if a.solo else "单听招式"),25)
+
+func _guide():
+	_heading("斗法要诀",Rect2(233,57,1134,786))
+	for i in 3:
+		var x=295+339*i
+		var r=Rect2(x,192,322,61)
+		var label=["身法与操作","连击与反击","灵气与绝技"][i]
+		if i==app.page:
+			var hot=region("page"+str(i),r)
+			swoosh(r.grow(13),CINNABAR if hot else OXIDE,-.016)
+			txt(label,x,222,322,27,PAPER,1,CALLIG)
+		else:_ghost_button("page"+str(i),r,label,26)
+	var entries=[
+		[
+			["一人一境","守住自己这半边，以连锁爆炸把火球送到对面。五朵梅花是生命，耗尽即败。"],
+			["自动射击" if app.auto_fire else "手动射击","按住 C、二号 Y、手柄 RT 或触屏「停射」可暂时停火，松开恢复。角色中心的菱形是受击点。" if app.auto_fire else "短按蓄力键也能普攻。C、二号 Y、手柄 RT 或触屏「射击」按住连射。中心菱形是受击点。"],
+			["一号玩家","WASD 或方向键移动。按住空格或 Z 蓄力，松开发招。按 X 或点击上方金符开大。"],
+			["二号玩家","同屏双人时，IJKL 移动，U 蓄力，O 施放大招。也可分别使用两个手柄。"],
+			["脱困与暂停","受创后连按方向键脱困。Esc 暂停，回车确认。演武场资源无限。"],
+		],[
+			["连爆","星芒是最高重数，双剑是对应伤害。首爆伤害 3，每多一重，伤害加 1，每只多奖 50 分。五重封顶，伤害 7，额外 200 分。"],
+			["连击送火","双环计连击，细线走完前再击破即可续连。四连起，每逢偶数送火。月轮破碎后头像亮青环，十秒内每击必发。"],
+			["反击","火球依次变为碧火、金火、青白火。谁击破青白火，谁施展专属追击。带交叉预警的追击无法反弹。"],
+			["避让","撞上小怪失去一点生命。火球、法相和追击造成三点伤害。开大可清除己方场上的危险，立即无敌三秒。"],
+			["最后时刻","死神能穿透受伤保护。开大可挡，连锁爆炸可把它送走。两分钟后先比剩余生命，再比得分。"]
+		],[
+			["聚气","梅花下三段灵气条，每段十点。击破小怪获得两点。菱形亮起时能多蓄一档。"],
+			["壹 · 绝技","身旁的短条显示蓄力进度。第一段蓄满即可松开，不消耗灵气。"],
+			["贰 · 破界","拥有二十点灵气可蓄至第二档。消耗二十点灵气，在绝技外追加两次追击和两枚火球。"],
+			["叁 · 法相","三十点灵气时按住蓄力，第三档亮起再松开。召来法相并送出两次追击。"],
+			["独立大招","亮金符计次数，开局两张。按 X 清场，无敌三秒。头像外的金环耗完时护体结束。选角按 F3 试放。"]
+		]
+	][app.page]
+	for i in 5:
+		var y=313+91*i
+		sprig(Vector2(310,y),7,OXIDE,.38)
+		txt(entries[i][0],334,y,195,27,OXIDE,0,CALLIG)
+		if app.page==0 and i==0:_vital(Vector2(482,y),true,0.)
+		if (app.page==0 and i==2) or (app.page==2 and i==4):_talisman(Vector2(482,y),.14,true)
+		if app.page==1:
+			if i==0:
+				_burst_mark(Vector2(441,y),GOLD)
+				_blade_mark(Vector2(482,y),BONE)
+			if i==1:_chain_mark(Vector2(482,y),GOLD)
+		var line_=entries[i][1]
+		var n=0
+		for j in line_.length():
+			if typeface.get_string_size(line_.left(j+1),HORIZONTAL_ALIGNMENT_LEFT,-1,21).x>756:break
+			n+=1
+		var two=n<line_.length()
+		txt(line_.left(n),529,y-(14 if two else 0),769,21,SOOT)
+		if two:txt(line_.substr(n),529,y+16,769,21,SOOT)
+		if i<4:rule(309,y+45,976,HAIRLINE)
+	if app.sim:
+		_launch("back",Rect2(639,731,322,77),"返回")
+	else:
+		button("lesson",Rect2(297,742,224,65),"入门练习  F1",true,23)
+		button("showcase",Rect2(545,742,251,65),"飞剑与火球  F2",false,22)
+		button("fire_drill",Rect2(820,742,239,65),"火球对练  F4",false,23)
+		button("practice",Rect2(1083,742,219,65),"自由演武",false,23)
+
+func _quit_prompt():
+	_slip(Rect2(495,285,610,329))
+	txt("退出裂隙斗法？",512,397,576,43,SOOT,1,CALLIG)
+	_ghost_button("back",Rect2(558,467,190,75),"取消",26)
+	button("confirm",Rect2(773,465,268,81),"退出游戏",true,27)
+
+func _study():
+	var s=app.world
+	var who=s.hero
+	var c=R.COLORS[who]
+	region("turn",Rect2(0,0,1600,900))
+	if s.clean:
+		if app.handset or (cursor.x>1390. and cursor.y<125.):button("clean",Rect2(1420,42,139,49),"显示界面",false,18)
+		return
+	grad(Rect2(0,0,1600,158),Color(INK,.86),Color(INK,.0),true)
+	grad(Rect2(0,704,1600,196),Color(INK,0.),Color(INK,.91),true)
+	swoosh(Rect2(-67,-8,458,154),Color(DEEP,.81),-.018,true)
+	badge(49,49,"招")
+	txt(R.NAMES[who],114,62,284,47,PAPER,0,CALLIG,2)
+	var art=R.BOMBS[who] if s.take==3 else R.SKILLS[who]
+	if who==R.BRIDE and s.take<2:art="朱伞引路"
+	txt(art,118,107,319,23,c,0,CALLIG,3)
+	button("clean",Rect2(1246,42,151,49),"隐藏界面" if app.handset else "隐藏界面  H",false,18)
+	button("close_study",Rect2(1412,42,139,49),"返回选角",false,19)
+	swoosh(Rect2(-240,363,688,184),Color(DEEP,.71),PI*.5,true)
+	for i in 6:
+		var center=Vector2(104,229+i*90)
+		var hot=region("show"+str(i),Rect2(center-Vector2(41,41),Vector2(82,82)))
+		round_portrait(i,center,37 if who==i else 32,BRASS if who==i or hot else Color(DIM,.63))
+		if who==i or hot:
+			arc_ink(center,42. if who==i else 37.,GOLD,.12)
+			sprig(center+Vector2(43,0),7.,CINNABAR,.31)
+	swoosh(Rect2(1182,268,528,276),Color(DEEP,.89),PI*.502,true)
+	if who==R.BRIDE:button("parasol_lens",Rect2(1364,153,165,48),"引魂伞  P",s.view==s.RELIC,20)
+	txt("镜头",1343,235,206,26,GOLD,1,CALLIG)
+	var lens_step=40 if s.lens_count()==6 else (48 if s.lens_count()>4 else 58)
+	for i in s.lens_count():
+		var lens_title=s.ANGLES[i]
+		if i==s.HANDS:
+			match who:
+				R.BRIDE:lens_title="指间"
+				R.SEAL:lens_title="执笔"
+				R.BEAST:lens_title="听铃"
+		button("lens"+str(i),Rect2(1364,275+i*lens_step,165,lens_step-5 if lens_step<=48 else 45),lens_title,s.view==i,22)
+	rule(1365,517,161)
+	button("smaller",Rect2(1365,540,44,45),"−",false,23)
+	txt(str(roundi(s.zoom*100.))+"%",1412,562,66,17,BRASS,1,latin)
+	button("larger",Rect2(1483,540,44,45),"+",false,20)
+	button("study_bomb",Rect2(1364,603,165,41),"实战大招" if app.handset else "实战大招  F3",false,18)
+	txt("拖动旋转" if app.handset else "拖动旋转  ·  滚轮缩放",1244,673,305,18,PAPER,2,null,3)
+	for i in s.ACTIONS.size():
+		button("take"+str(i),Rect2(399+i*136,36,128,51),s.ACTIONS[i],s.take==i,21)
+	swoosh(Rect2(23,708,1554,196),Color(DEEP,.94),-.004,true)
+	swoosh(Rect2(5,713,1584,187),Color(INK,.53),.006)
+	button("play",Rect2(205,777,107,65),"暂停" if s.playing else "播放",true,21)
+	var pg=clampf(s.time/s.duration,0.,1.)
+	var x=343.
+	var w=632.
+	var at=x+w*pg
+	var hot=region("timeline",Rect2(x-10,775,w+20,66))
+	draw_rect(Rect2(x,795,w,4),Color(P,.22))
+	draw_rect(Rect2(x,795,w*pg,4),c)
+	for j in 41:
+		var h=8 if j%5==0 else 3
+		var a=x+j*w/40.
+		draw_line(Vector2(a,795-h),Vector2(a,794),Color(P,.48),1,true)
+	if s.marker>=0:
+		var mx=x+w*s.marker/s.duration
+		diamond(Vector2(mx,797),7,BRASS)
+		var label="出手" if s.take!=4 else "受击"
+		if who==R.QIN and s.take==2:
+			for k in [1,2]:diamond(Vector2(mx+w*k*D.QIN_INTERVAL/s.duration,797),5,BRASS)
+			label="三叠"
+			mx+=w*D.QIN_INTERVAL/s.duration
+		if who==R.BRIDE and s.take==3:
+			label="起手"
+			var sweep=mx+w*D.CONTACT[who]*D.STEP/s.duration
+			diamond(Vector2(sweep,797),7,GOLD)
+			txt("清场",sweep-36,828,72,16,GOLD,1)
+		if who==R.QIN and s.take==3:
+			label="引弦"
+			var sweep=mx+w*D.CONTACT[who]*D.STEP/s.duration
+			diamond(Vector2(sweep,797),7,GOLD)
+			txt("横扫",sweep-39,828,78,16,GOLD,1)
+		txt(label,mx-39,754 if mx<544. else 828,78,16,BRASS,1)
+	elif who==R.BRIDE and s.take==0:
+		for event in [.74,1.56,1.87,3.04,3.58]:
+			diamond(Vector2(x+w*event/s.duration,797),4,BRASS)
+	elif who==R.QIN and s.take==0:
+		for beat in s.actor.qin_player.IDLE_NOTES:
+			diamond(Vector2(x+w*beat/s.duration,797),5,BRASS)
+	draw_circle(Vector2(at,797),9 if hot else 7,P)
+	txt("%.2f  /  %.2f s"%[s.time,s.duration],341,829,172,18,PAPER,0,latin)
+	txt("空格暂停   ·   ← →  逐帧",749,829,232,16,DIM,2)
+	for i in 3:
+		button("speed"+str(i),Rect2(1009+95*i,782,89,52),["¼ 速","½ 速","原速"][i],s.rate==i,20)
+	button("rewind",Rect2(1301,782,94,52),"重播",false,19)

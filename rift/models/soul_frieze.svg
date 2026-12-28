@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+<!-- Four impressions are printed around the silk. The three inks are
+     channel masks for the spirit key, moving paper theatre and gold leaf. -->
+<rect width="1024" height="768" fill="black"/>
+<g fill="none" stroke="#ff0000" stroke-width="7" stroke-linecap="square">
+<path transform="translate(0 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+<path transform="translate(128 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+<path transform="translate(256 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+<path transform="translate(384 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+<path transform="translate(512 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+<path transform="translate(640 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+<path transform="translate(768 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+<path transform="translate(896 576)" d="M0 15 H13 V0 H106 V80 H38 V27 H79 V54 H60 M0 107 H128 M0 40 H11 V93 H118 V15 H128"/>
+</g>
+<g fill="#0000ff" stroke="none">
+<g transform="translate(56.888888888888886 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(170.66666666666666 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(284.44444444444446 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(398.22222222222223 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(512 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(625.7777777777778 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(739.5555555555555 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(853.3333333333334 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+<g transform="translate(967.1111111111111 100)">
+<path fill-rule="evenodd" d="M0 198 C-8 163 -68 123 -45 65 L-33 81 Q-38 34 0 -8 Q38 34 33 81 L45 65 C68 123 8 163 0 198 Z M0 160 Q-30 118 -21 67 L-3 99 L-5 48 L0 16 Q32 61 18 120 Z"/>
+<path d="M0 630 L-13 613 L0 602 L13 613 Z M0 235 L-11 213 L0 201 L11 213 Z"/>
+</g>
+</g>
+<g fill="#00ff00" stroke="none">
+<!-- A small sedan with a pair of lanterns in front and two bearers. -->
+<path d="M398 386 L417 377 Q479 374 509 344 Q557 374 611 377 L627 371
+ Q620 393 600 395 L600 486 H429 L428 397 Q407 399 398 386 Z
+ M454 404 L455 460 Q474 446 496 408 Z M533 409 Q559 449 575 461 L574 404 Z"
+ fill-rule="evenodd"/>
+<path d="M415 481 L606 481 L619 492 L400 492 Z M504 350 Q490 339 505 332 L510 321 L516 335 Q525 344 514 350 Z
+ M285 444 Q480 456 737 444 L737 452 Q514 464 289 452 Z"/>
+<path d="M431 408 L440 412 Q441 468 423 486 Q433 454 431 408 Z M596 405 L588 406 Q585 470 602 488 Z"/>
+<g transform="translate(246 442) scale(0.8)">
+<path d="M-13 -25 L25 -27 L11 -21 L10 -7 L4 -7 L6 0 Q24 8 25 41 L58 69 L11 60 L-14 65 L-7 23 L-32 50 L-19 13 Q-16 0 -2 -1 L-6 -11 L-8 -18 Z"/>
+<path d="M-22 -24 L0 -43 L28 -29 L17 -24 Z M-10 53 L4 52 L-21 84 L-34 83 L-23 76 Z M7 54 L20 55 L34 78 L22 80 L23 73 Z M0 8 L35 -12 L37 -6 L0 21 Z M11 0 Q41 -5 70 31 L37 15 L51 31 Z"/>
+</g>
+<g transform="translate(339 446) scale(1)">
+<path d="M-13 -25 L25 -27 L11 -21 L10 -7 L4 -7 L6 0 Q24 8 25 41 L58 69 L11 60 L-14 65 L-7 23 L-32 50 L-19 13 Q-16 0 -2 -1 L-6 -11 L-8 -18 Z"/>
+<path d="M-22 -24 L0 -43 L28 -29 L17 -24 Z M-10 53 L4 52 L-21 84 L-34 83 L-23 76 Z M7 54 L20 55 L34 78 L22 80 L23 73 Z M0 8 L35 -12 L37 -6 L0 21 Z M11 0 Q41 -5 70 31 L37 15 L51 31 Z"/>
+</g>
+<g transform="translate(689 445) scale(0.99)">
+<path d="M-13 -25 L25 -27 L11 -21 L10 -7 L4 -7 L6 0 Q24 8 25 41 L58 69 L11 60 L-14 65 L-7 23 L-32 50 L-19 13 Q-16 0 -2 -1 L-6 -11 L-8 -18 Z"/>
+<path d="M-22 -24 L0 -43 L28 -29 L17 -24 Z M-10 53 L4 52 L-21 84 L-34 83 L-23 76 Z M7 54 L20 55 L34 78 L22 80 L23 73 Z M0 8 L35 -12 L37 -6 L0 21 Z M11 0 Q41 -5 70 31 L37 15 L51 31 Z"/>
+</g>
+<g transform="translate(875 436) scale(0.79)">
+<path d="M-13 -25 L25 -27 L11 -21 L10 -7 L4 -7 L6 0 Q24 8 25 41 L58 69 L11 60 L-14 65 L-7 23 L-32 50 L-19 13 Q-16 0 -2 -1 L-6 -11 L-8 -18 Z"/>
+<path d="M-22 -24 L0 -43 L28 -29 L17 -24 Z M-10 53 L4 52 L-21 84 L-34 83 L-23 76 Z M7 54 L20 55 L34 78 L22 80 L23 73 Z M0 8 L35 -12 L37 -6 L0 21 Z M11 0 Q41 -5 70 31 L37 15 L51 31 Z"/>
+</g>
+<!-- Wind-blown banners at the front and back of the cortege. -->
+<path d="M133 479 L91 320 L100 316 L144 476 Z M97 328 Q146 317 219 341 L193 348 L221 356
+ Q164 341 111 356 Q162 346 216 367 Q151 349 113 372 Z
+ M812 470 L778 346 L785 343 L821 470 Z M779 349 Q813 330 883 360 L842 357 L867 365
+ Q816 364 784 377 Z"/>
+<path d="M947 442 L938 362 L945 362 L953 442 Z M905 366 L978 366 L966 375 L918 375 Z
+ M916 386 Q945 365 967 389 L957 416 H925 Z M936 416 L943 416 L940 437 Z"/>
+</g>
+<g stroke="#0000ff" fill="none" stroke-width="6">
+<path d="M0 559 H1024 M0 699 H1024 M0 729 H1024 M0 210 H1024" />
+</g>
+</svg>

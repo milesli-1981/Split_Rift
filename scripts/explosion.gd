@@ -8,14 +8,19 @@ var source_player_id: int = 0
 var combo_count: int = 0
 
 func _ready():
-	# Visual effect removed as requested (only damage remains)
-	visible = false
+	# Update particle visual scale
+	var particles = get_node_or_null("ExplosionParticles")
+	if particles:
+		particles.process_material = particles.process_material.duplicate()
+		particles.process_material.scale_min *= (explosion_scale * 0.5)
+		particles.process_material.scale_max *= (explosion_scale * 0.5)
+		particles.emitting = true
 	
 	# Match the collision shape radius * scale for immediate check
 	_apply_damage()
 
-	# Self-destruct after a very short time (just enough to process collisions)
-	get_tree().create_timer(0.1).timeout.connect(queue_free)
+	# Self-destruct after the particles finish
+	get_tree().create_timer(0.5).timeout.connect(queue_free)
 
 func _apply_damage():
 	# Use a circle query to be more reliable than get_overlapping_areas

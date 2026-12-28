@@ -38,6 +38,10 @@
                 </div>
                 <div class="divider"></div>
                 <div class="controls">
+                    <button id="aiRemoveBgBtn" class="btn tool" style="background: #6200ea; color: white;">AI 一键去底</button>
+                </div>
+                <div class="divider"></div>
+                <div class="controls">
                     <button id="sliceBtn" class="btn primary" disabled>切片并加入 Collection</button>
                 </div>
                 <div class="divider"></div>
@@ -130,6 +134,11 @@
         <div id="composerView" class="tab-content">
             <div class="toolbar">
                 <div class="controls">
+                    <label>画布尺寸: </label>
+                    <input type="number" id="canvasWidthInput" value="1024" min="64" max="8192" class="numeric-input" style="width: 60px;">
+                    <span>x</span>
+                    <input type="number" id="canvasHeightInput" value="1024" min="64" max="8192" class="numeric-input" style="width: 60px;">
+                    <div class="divider"></div>
                     <label><input type="checkbox" id="gridToggle" checked> 显示网格</label>
                     <div class="divider"></div>
                     <label>对齐行列: </label>
@@ -191,6 +200,42 @@
             </div>
         </div>
     </div>
+
+    <!-- Refine Modal -->
+    <div id="refineModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>精修帧素材</h2>
+                <span class="close-modal" id="closeRefineModal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="modal-toolbar">
+                    <div class="controls">
+                        <label>容差: </label>
+                        <input type="range" id="modalTolerance" value="0" min="0" max="150" style="width: 100px;">
+                        <span id="modalToleranceVal">0</span>
+                    </div>
+                    <div class="divider"></div>
+                    <div class="controls">
+                        <button id="modalEraserBtn" class="btn tool">橡皮擦</button>
+                        <label>大小: </label>
+                        <input type="range" id="modalBrushSize" min="1" max="50" value="10" style="width: 60px;">
+                    </div>
+                    <div class="divider"></div>
+                    <div class="controls">
+                        <button id="modalResetBtn" class="btn secondary">重置</button>
+                    </div>
+                </div>
+                <div class="modal-canvas-container">
+                    <canvas id="modalCanvas"></canvas>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="modalSaveBtn" class="btn success">应用并保存</button>
+            </div>
+        </div>
+    </div>
+
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>

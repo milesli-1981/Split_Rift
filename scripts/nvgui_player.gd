@@ -61,6 +61,6 @@ func _update_charge_visuals(delta):
 func _execute_charge_shoot(_level: int):
 	var main = get_tree().root.find_child("Main", true, false)
 	if main and main.has_method("spawn_charge_attack"):
-		# 女鬼使用 LASER
-		var charge_type = "LASER"
-		_spawn_charge_wave(main, charge_type)
+		# 女鬼使用 UMBRELLA (飞伞)，只发射一把
+		var charge_type = "UMBRELLA"
+		main.spawn_charge_attack(player_id, charge_type, global_position, self)

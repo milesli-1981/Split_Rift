@@ -1,0 +1,2953 @@
+{
+  "models": [
+    {
+      "generator": "Tripo",
+      "triangles": 10473,
+      "mesh_count": 1,
+      "primitives": [
+        {
+          "mesh": "tripo_mesh_3293d120-82cc-4deb-9386-7d24af2048a8",
+          "mode": 4,
+          "triangles": 10473,
+          "attributes": [
+            "POSITION",
+            "NORMAL",
+            "TEXCOORD_0",
+            "JOINTS_0",
+            "WEIGHTS_0"
+          ],
+          "material": 0
+        }
+      ],
+      "skin_joint_counts": [
+        65
+      ],
+      "animations": [
+        {
+          "name": "fall.001",
+          "channels": 195,
+          "end_time": 3.0416666666666665
+        },
+        {
+          "name": "dance_01.001",
+          "channels": 195,
+          "end_time": 23.208333333333332
+        },
+        {
+          "name": "dance_04.001",
+          "channels": 195,
+          "end_time": 10.833333333333334
+        },
+        {
+          "name": "dance_03.001",
+          "channels": 195,
+          "end_time": 12.833333333333334
+        },
+        {
+          "name": "dive.001",
+          "channels": 195,
+          "end_time": 2.75
+        },
+        {
+          "name": "angry_02.001",
+          "channels": 195,
+          "end_time": 2.2083333333333335
+        },
+        {
+          "name": "afraid.001",
+          "channels": 195,
+          "end_time": 2.625
+        },
+        {
+          "name": "agree.001",
+          "channels": 195,
+          "end_time": 4.041666666666667
+        },
+        {
+          "name": "slash.001",
+          "channels": 195,
+          "end_time": 6.625
+        }
+      ],
+      "materials": [
+        {
+          "name": "tripo_mat_3293d120-82cc-4deb-9386-7d24af2048a8",
+          "alphaMode": "OPAQUE",
+          "doubleSided": true,
+          "has_base_color_texture": true,
+          "has_normal_texture": false,
+          "has_metallic_roughness_texture": false
+        }
+      ],
+      "images": [
+        {
+          "name": "tripo_rgb_fd421d66-441b-4e5d-af81-d1305fc03731",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "uri": null
+        }
+      ],
+      "extensions_required": [],
+      "node_names": [
+        "mixamorig:LeftToe_End",
+        "mixamorig:LeftToeBase",
+        "mixamorig:LeftFoot",
+        "mixamorig:LeftLeg",
+        "mixamorig:LeftUpLeg",
+        "mixamorig:RightToe_End",
+        "mixamorig:RightToeBase",
+        "mixamorig:RightFoot",
+        "mixamorig:RightLeg",
+        "mixamorig:RightUpLeg",
+        "mixamorig:LeftHandIndex4",
+        "mixamorig:LeftHandIndex3",
+        "mixamorig:LeftHandIndex2",
+        "mixamorig:LeftHandIndex1",
+        "mixamorig:LeftHandMiddle4",
+        "mixamorig:LeftHandMiddle3",
+        "mixamorig:LeftHandMiddle2",
+        "mixamorig:LeftHandMiddle1",
+        "mixamorig:LeftHandPinky4",
+        "mixamorig:LeftHandPinky3",
+        "mixamorig:LeftHandPinky2",
+        "mixamorig:LeftHandPinky1",
+        "mixamorig:LeftHandRing4",
+        "mixamorig:LeftHandRing3",
+        "mixamorig:LeftHandRing2",
+        "mixamorig:LeftHandRing1",
+        "mixamorig:LeftHandThumb4",
+        "mixamorig:LeftHandThumb3",
+        "mixamorig:LeftHandThumb2",
+        "mixamorig:LeftHandThumb1",
+        "mixamorig:LeftHand",
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftArm",
+        "mixamorig:LeftShoulder",
+        "mixamorig:HeadTop_End",
+        "mixamorig:Head",
+        "mixamorig:Neck",
+        "mixamorig:RightHandIndex4",
+        "mixamorig:RightHandIndex3",
+        "mixamorig:RightHandIndex2",
+        "mixamorig:RightHandIndex1",
+        "mixamorig:RightHandMiddle4",
+        "mixamorig:RightHandMiddle3",
+        "mixamorig:RightHandMiddle2",
+        "mixamorig:RightHandMiddle1",
+        "mixamorig:RightHandPinky4",
+        "mixamorig:RightHandPinky3",
+        "mixamorig:RightHandPinky2",
+        "mixamorig:RightHandPinky1",
+        "mixamorig:RightHandRing4",
+        "mixamorig:RightHandRing3",
+        "mixamorig:RightHandRing2",
+        "mixamorig:RightHandRing1",
+        "mixamorig:RightHandThumb4",
+        "mixamorig:RightHandThumb3",
+        "mixamorig:RightHandThumb2",
+        "mixamorig:RightHandThumb1",
+        "mixamorig:RightHand",
+        "mixamorig:RightForeArm",
+        "mixamorig:RightArm",
+        "mixamorig:RightShoulder",
+        "mixamorig:Spine2",
+        "mixamorig:Spine1",
+        "mixamorig:Spine",
+        "mixamorig:Hips",
+        "tripo_node_3293d120-82cc-4deb-9386-7d24af2048a8",
+        "Armature"
+      ],
+      "bounds_blender_xyz": {
+        "min": [
+          -0.49975571036338806,
+          -0.2722167670726776,
+          4.055735303154506e-08
+        ],
+        "max": [
+          0.4997560977935791,
+          0.2722167670726776,
+          0.6909180879592896
+        ],
+        "dimensions": [
+          0.9995118379592896,
+          0.5444335341453552,
+          0.6909180283546448
+        ]
+      },
+      "meshes_blender": [
+        {
+          "name": "tripo_node_3293d120-82cc-4deb-9386-7d24af2048a8",
+          "vertices": 13159,
+          "polygons": 10473,
+          "faces_by_corners": {
+            "3": 10473
+          },
+          "uv_layers": [
+            "UVMap"
+          ],
+          "vertex_groups": 65,
+          "unweighted_vertices": 0,
+          "max_weights_per_vertex": 4,
+          "loose_vertices": 0,
+          "connected_components": 1679,
+          "largest_components_vertices": [
+            85,
+            78,
+            70,
+            68,
+            61,
+            53,
+            49,
+            49,
+            47,
+            47,
+            47,
+            46
+          ],
+          "welded_topology": {
+            "unique_positions_1e6": 5543,
+            "components": 39,
+            "largest_components": [
+              {
+                "faces": 5705,
+                "min": [
+                  -0.40795889496803284,
+                  -0.2517091929912567,
+                  4.055735303154506e-08
+                ],
+                "max": [
+                  0.40795910358428955,
+                  0.2722167670726776,
+                  0.6469727754592896
+                ]
+              },
+              {
+                "faces": 550,
+                "min": [
+                  -0.49975571036338806,
+                  -0.07250993698835373,
+                  0.46777331829071045
+                ],
+                "max": [
+                  -0.35229477286338806,
+                  0.014404162764549255,
+                  0.5097655653953552
+                ]
+              },
+              {
+                "faces": 550,
+                "min": [
+                  0.35229501128196716,
+                  -0.07250966131687164,
+                  0.46777328848838806
+                ],
+                "max": [
+                  0.4997560977935791,
+                  0.014404388144612312,
+                  0.509765625
+                ]
+              },
+              {
+                "faces": 525,
+                "min": [
+                  -0.07836908847093582,
+                  -0.08129885792732239,
+                  0.5830079317092896
+                ],
+                "max": [
+                  0.015869218856096268,
+                  0.05883784592151642,
+                  0.6865235567092896
+                ]
+              },
+              {
+                "faces": 438,
+                "min": [
+                  0.12719716131687164,
+                  -0.1643052101135254,
+                  0.10546858608722687
+                ],
+                "max": [
+                  0.2316892445087433,
+                  -0.09838798642158508,
+                  0.37304678559303284
+                ]
+              },
+              {
+                "faces": 257,
+                "min": [
+                  0.14379867911338806,
+                  -0.13256707787513733,
+                  0.24902325868606567
+                ],
+                "max": [
+                  0.1901853084564209,
+                  -0.10082923620939255,
+                  0.34912094473838806
+                ]
+              },
+              {
+                "faces": 236,
+                "min": [
+                  0.1799314171075821,
+                  -0.1423325091600418,
+                  0.2104490101337433
+                ],
+                "max": [
+                  0.2189939022064209,
+                  -0.10229381173849106,
+                  0.2558591961860657
+                ]
+              },
+              {
+                "faces": 178,
+                "min": [
+                  -0.017333896830677986,
+                  -0.2395019382238388,
+                  0.3110352158546448
+                ],
+                "max": [
+                  0.002685633022338152,
+                  -0.2077636569738388,
+                  0.3867188096046448
+                ]
+              },
+              {
+                "faces": 161,
+                "min": [
+                  -0.01977529563009739,
+                  -0.2229003757238388,
+                  0.380859375
+                ],
+                "max": [
+                  0.01196297537535429,
+                  -0.1877441257238388,
+                  0.4028320908546448
+                ]
+              },
+              {
+                "faces": 160,
+                "min": [
+                  0.0017090694746002555,
+                  -0.2531737983226776,
+                  0.3046875596046448
+                ],
+                "max": [
+                  0.04760749638080597,
+                  -0.208251953125,
+                  0.3486328721046448
+                ]
+              },
+              {
+                "faces": 146,
+                "min": [
+                  0.020752038806676865,
+                  -0.2263183444738388,
+                  0.3452149033546448
+                ],
+                "max": [
+                  0.045166097581386566,
+                  -0.2004394233226776,
+                  0.3959961235523224
+                ]
+              },
+              {
+                "faces": 132,
+                "min": [
+                  -0.028076091781258583,
+                  -0.2722167670726776,
+                  0.21826176345348358
+                ],
+                "max": [
+                  0.01147468388080597,
+                  -0.2321777194738388,
+                  0.3125000596046448
+                ]
+              }
+            ],
+            "boundary_edges": 590,
+            "nonmanifold_edges": 9,
+            "degenerate_faces": 0
+          },
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "shape_keys": [],
+          "armature_modifiers": [
+            "Armature"
+          ]
+        }
+      ],
+      "armatures": [
+        {
+          "name": "Armature",
+          "bone_count": 65,
+          "bones": [
+            "mixamorig:Hips",
+            "mixamorig:LeftUpLeg",
+            "mixamorig:LeftLeg",
+            "mixamorig:LeftFoot",
+            "mixamorig:LeftToeBase",
+            "mixamorig:LeftToe_End",
+            "mixamorig:RightUpLeg",
+            "mixamorig:RightLeg",
+            "mixamorig:RightFoot",
+            "mixamorig:RightToeBase",
+            "mixamorig:RightToe_End",
+            "mixamorig:Spine",
+            "mixamorig:Spine1",
+            "mixamorig:Spine2",
+            "mixamorig:LeftShoulder",
+            "mixamorig:LeftArm",
+            "mixamorig:LeftForeArm",
+            "mixamorig:LeftHand",
+            "mixamorig:LeftHandIndex1",
+            "mixamorig:LeftHandIndex2",
+            "mixamorig:LeftHandIndex3",
+            "mixamorig:LeftHandIndex4",
+            "mixamorig:LeftHandMiddle1",
+            "mixamorig:LeftHandMiddle2",
+            "mixamorig:LeftHandMiddle3",
+            "mixamorig:LeftHandMiddle4",
+            "mixamorig:LeftHandPinky1",
+            "mixamorig:LeftHandPinky2",
+            "mixamorig:LeftHandPinky3",
+            "mixamorig:LeftHandPinky4",
+            "mixamorig:LeftHandRing1",
+            "mixamorig:LeftHandRing2",
+            "mixamorig:LeftHandRing3",
+            "mixamorig:LeftHandRing4",
+            "mixamorig:LeftHandThumb1",
+            "mixamorig:LeftHandThumb2",
+            "mixamorig:LeftHandThumb3",
+            "mixamorig:LeftHandThumb4",
+            "mixamorig:Neck",
+            "mixamorig:Head",
+            "mixamorig:HeadTop_End",
+            "mixamorig:RightShoulder",
+            "mixamorig:RightArm",
+            "mixamorig:RightForeArm",
+            "mixamorig:RightHand",
+            "mixamorig:RightHandIndex1",
+            "mixamorig:RightHandIndex2",
+            "mixamorig:RightHandIndex3",
+            "mixamorig:RightHandIndex4",
+            "mixamorig:RightHandMiddle1",
+            "mixamorig:RightHandMiddle2",
+            "mixamorig:RightHandMiddle3",
+            "mixamorig:RightHandMiddle4",
+            "mixamorig:RightHandPinky1",
+            "mixamorig:RightHandPinky2",
+            "mixamorig:RightHandPinky3",
+            "mixamorig:RightHandPinky4",
+            "mixamorig:RightHandRing1",
+            "mixamorig:RightHandRing2",
+            "mixamorig:RightHandRing3",
+            "mixamorig:RightHandRing4",
+            "mixamorig:RightHandThumb1",
+            "mixamorig:RightHandThumb2",
+            "mixamorig:RightHandThumb3",
+            "mixamorig:RightHandThumb4"
+          ]
+        }
+      ],
+      "loaded_images": [
+        {
+          "name": "tripo_rgb_fd421d66-441b-4e5d-af81-d1305fc03731",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "packed": true
+        }
+      ],
+      "file": "御兽师.glb",
+      "bytes": 8027600,
+      "preview_index": 1,
+      "preview": "model_01.png"
+    },
+    {
+      "generator": "Tripo",
+      "triangles": 10780,
+      "mesh_count": 1,
+      "primitives": [
+        {
+          "mesh": "tripo_94b96d8d_aabb_40d2_9f02_a68e53d49eb6",
+          "mode": 4,
+          "triangles": 10780,
+          "attributes": [
+            "POSITION",
+            "NORMAL",
+            "TEXCOORD_0",
+            "JOINTS_0",
+            "WEIGHTS_0"
+          ],
+          "material": 0
+        }
+      ],
+      "skin_joint_counts": [
+        65
+      ],
+      "animations": [],
+      "materials": [
+        {
+          "name": "tripo_94b96d8d_aabb_40d2_9f02_a68e53d49eb6",
+          "alphaMode": "OPAQUE",
+          "doubleSided": false,
+          "has_base_color_texture": true,
+          "has_normal_texture": false,
+          "has_metallic_roughness_texture": false
+        }
+      ],
+      "images": [
+        {
+          "name": "robe-clad_warrior_3d_model_basecolor.jpg",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "uri": null
+        }
+      ],
+      "extensions_required": [],
+      "node_names": [
+        null,
+        "node_0",
+        "RootNode",
+        "Armature",
+        "mixamorig:Hips",
+        "mixamorig:LeftUpLeg",
+        "mixamorig:LeftLeg",
+        "mixamorig:LeftFoot",
+        "mixamorig:LeftToeBase",
+        "mixamorig:LeftToe_End",
+        "mixamorig:RightUpLeg",
+        "mixamorig:RightLeg",
+        "mixamorig:RightFoot",
+        "mixamorig:RightToeBase",
+        "mixamorig:RightToe_End",
+        "mixamorig:Spine",
+        "mixamorig:Spine1",
+        "mixamorig:Spine2",
+        "mixamorig:LeftShoulder",
+        "mixamorig:LeftArm",
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftHand",
+        "mixamorig:LeftHandIndex1",
+        "mixamorig:LeftHandIndex2",
+        "mixamorig:LeftHandIndex3",
+        "mixamorig:LeftHandIndex4",
+        "mixamorig:LeftHandMiddle1",
+        "mixamorig:LeftHandMiddle2",
+        "mixamorig:LeftHandMiddle3",
+        "mixamorig:LeftHandMiddle4",
+        "mixamorig:LeftHandPinky1",
+        "mixamorig:LeftHandPinky2",
+        "mixamorig:LeftHandPinky3",
+        "mixamorig:LeftHandPinky4",
+        "mixamorig:LeftHandRing1",
+        "mixamorig:LeftHandRing2",
+        "mixamorig:LeftHandRing3",
+        "mixamorig:LeftHandRing4",
+        "mixamorig:LeftHandThumb1",
+        "mixamorig:LeftHandThumb2",
+        "mixamorig:LeftHandThumb3",
+        "mixamorig:LeftHandThumb4",
+        "mixamorig:Neck",
+        "mixamorig:Head",
+        "mixamorig:HeadTop_End",
+        "mixamorig:RightShoulder",
+        "mixamorig:RightArm",
+        "mixamorig:RightForeArm",
+        "mixamorig:RightHand",
+        "mixamorig:RightHandIndex1",
+        "mixamorig:RightHandIndex2",
+        "mixamorig:RightHandIndex3",
+        "mixamorig:RightHandIndex4",
+        "mixamorig:RightHandMiddle1",
+        "mixamorig:RightHandMiddle2",
+        "mixamorig:RightHandMiddle3",
+        "mixamorig:RightHandMiddle4",
+        "mixamorig:RightHandPinky1",
+        "mixamorig:RightHandPinky2",
+        "mixamorig:RightHandPinky3",
+        "mixamorig:RightHandPinky4",
+        "mixamorig:RightHandRing1",
+        "mixamorig:RightHandRing2",
+        "mixamorig:RightHandRing3",
+        "mixamorig:RightHandRing4",
+        "mixamorig:RightHandThumb1",
+        "mixamorig:RightHandThumb2",
+        "mixamorig:RightHandThumb3",
+        "mixamorig:RightHandThumb4",
+        "tripo_94b96d8d_aabb_40d2_9f02_a68e53d49eb6"
+      ],
+      "bounds_blender_xyz": {
+        "min": [
+          -0.49975571036338806,
+          -0.1491699069738388,
+          5.898957322614251e-09
+        ],
+        "max": [
+          0.4997560381889343,
+          0.1491699069738388,
+          0.7211915850639343
+        ],
+        "dimensions": [
+          0.99951171875,
+          0.2983398139476776,
+          0.7211915850639343
+        ]
+      },
+      "meshes_blender": [
+        {
+          "name": "tripo_94b96d8d_aabb_40d2_9f02_a68e53d49eb6",
+          "vertices": 23342,
+          "polygons": 10780,
+          "faces_by_corners": {
+            "3": 10780
+          },
+          "uv_layers": [
+            "UVMap"
+          ],
+          "vertex_groups": 65,
+          "unweighted_vertices": 0,
+          "max_weights_per_vertex": 4,
+          "loose_vertices": 0,
+          "connected_components": 6281,
+          "largest_components_vertices": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "welded_topology": {
+            "unique_positions_1e6": 5796,
+            "components": 81,
+            "largest_components": [
+              {
+                "faces": 5759,
+                "min": [
+                  -0.149169921875,
+                  -0.7041015625,
+                  -0.4206542372703552
+                ],
+                "max": [
+                  0.1491699069738388,
+                  -0.10302734375,
+                  0.4206543266773224
+                ]
+              },
+              {
+                "faces": 523,
+                "min": [
+                  -0.07495112717151642,
+                  -0.23583988845348358,
+                  0.00805662851780653
+                ],
+                "max": [
+                  0.07348628342151642,
+                  0.0,
+                  0.1047363206744194
+                ]
+              },
+              {
+                "faces": 521,
+                "min": [
+                  -0.07495113462209702,
+                  -0.2358398288488388,
+                  -0.1047363206744194
+                ],
+                "max": [
+                  0.07348627597093582,
+                  1.1920928955078125e-07,
+                  -0.008056651800870895
+                ]
+              },
+              {
+                "faces": 484,
+                "min": [
+                  0.050537146627902985,
+                  -0.572265625,
+                  0.40747079253196716
+                ],
+                "max": [
+                  0.10571295022964478,
+                  -0.478515625,
+                  0.499755859375
+                ]
+              },
+              {
+                "faces": 482,
+                "min": [
+                  0.050537142902612686,
+                  -0.572265625,
+                  -0.4997558891773224
+                ],
+                "max": [
+                  0.10571291297674179,
+                  -0.47851571440696716,
+                  -0.4074706435203552
+                ]
+              },
+              {
+                "faces": 339,
+                "min": [
+                  -0.072509765625,
+                  -0.72119140625,
+                  -0.01538084540516138
+                ],
+                "max": [
+                  -0.02612302638590336,
+                  -0.6630859375,
+                  0.02954103797674179
+                ]
+              },
+              {
+                "faces": 128,
+                "min": [
+                  -0.12573234736919403,
+                  -0.2978515625,
+                  -0.1203613206744194
+                ],
+                "max": [
+                  -0.10864251852035522,
+                  -0.2177734225988388,
+                  -0.0939941257238388
+                ]
+              },
+              {
+                "faces": 98,
+                "min": [
+                  0.031005846336483955,
+                  -0.3271484375,
+                  -0.156982421875
+                ],
+                "max": [
+                  0.05639645829796791,
+                  -0.2407226413488388,
+                  -0.1159667819738388
+                ]
+              },
+              {
+                "faces": 94,
+                "min": [
+                  0.03588864952325821,
+                  -0.3500976860523224,
+                  0.1071777269244194
+                ],
+                "max": [
+                  0.06030270457267761,
+                  -0.24316412210464478,
+                  0.1545409858226776
+                ]
+              },
+              {
+                "faces": 92,
+                "min": [
+                  -0.010009764693677425,
+                  -0.11132806539535522,
+                  -0.0773925706744194
+                ],
+                "max": [
+                  0.0021972584072500467,
+                  -0.09667962789535522,
+                  -0.0417480543255806
+                ]
+              },
+              {
+                "faces": 92,
+                "min": [
+                  -0.010009765625,
+                  -0.11132816970348358,
+                  0.0417480394244194
+                ],
+                "max": [
+                  0.0021972605027258396,
+                  -0.09667974710464478,
+                  0.0773925706744194
+                ]
+              },
+              {
+                "faces": 89,
+                "min": [
+                  -0.033935531973838806,
+                  -0.693359375,
+                  -0.030517568811774254
+                ],
+                "max": [
+                  -0.011474590748548508,
+                  -0.67333984375,
+                  0.006591813638806343
+                ]
+              }
+            ],
+            "boundary_edges": 698,
+            "nonmanifold_edges": 14,
+            "degenerate_faces": 0
+          },
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "shape_keys": [],
+          "armature_modifiers": [
+            "Armature"
+          ]
+        }
+      ],
+      "armatures": [
+        {
+          "name": "Armature",
+          "bone_count": 65,
+          "bones": [
+            "mixamorig:Hips",
+            "mixamorig:LeftUpLeg",
+            "mixamorig:LeftLeg",
+            "mixamorig:LeftFoot",
+            "mixamorig:LeftToeBase",
+            "mixamorig:LeftToe_End",
+            "mixamorig:RightUpLeg",
+            "mixamorig:RightLeg",
+            "mixamorig:RightFoot",
+            "mixamorig:RightToeBase",
+            "mixamorig:RightToe_End",
+            "mixamorig:Spine",
+            "mixamorig:Spine1",
+            "mixamorig:Spine2",
+            "mixamorig:LeftShoulder",
+            "mixamorig:LeftArm",
+            "mixamorig:LeftForeArm",
+            "mixamorig:LeftHand",
+            "mixamorig:LeftHandIndex1",
+            "mixamorig:LeftHandIndex2",
+            "mixamorig:LeftHandIndex3",
+            "mixamorig:LeftHandIndex4",
+            "mixamorig:LeftHandMiddle1",
+            "mixamorig:LeftHandMiddle2",
+            "mixamorig:LeftHandMiddle3",
+            "mixamorig:LeftHandMiddle4",
+            "mixamorig:LeftHandPinky1",
+            "mixamorig:LeftHandPinky2",
+            "mixamorig:LeftHandPinky3",
+            "mixamorig:LeftHandPinky4",
+            "mixamorig:LeftHandRing1",
+            "mixamorig:LeftHandRing2",
+            "mixamorig:LeftHandRing3",
+            "mixamorig:LeftHandRing4",
+            "mixamorig:LeftHandThumb1",
+            "mixamorig:LeftHandThumb2",
+            "mixamorig:LeftHandThumb3",
+            "mixamorig:LeftHandThumb4",
+            "mixamorig:Neck",
+            "mixamorig:Head",
+            "mixamorig:HeadTop_End",
+            "mixamorig:RightShoulder",
+            "mixamorig:RightArm",
+            "mixamorig:RightForeArm",
+            "mixamorig:RightHand",
+            "mixamorig:RightHandIndex1",
+            "mixamorig:RightHandIndex2",
+            "mixamorig:RightHandIndex3",
+            "mixamorig:RightHandIndex4",
+            "mixamorig:RightHandMiddle1",
+            "mixamorig:RightHandMiddle2",
+            "mixamorig:RightHandMiddle3",
+            "mixamorig:RightHandMiddle4",
+            "mixamorig:RightHandPinky1",
+            "mixamorig:RightHandPinky2",
+            "mixamorig:RightHandPinky3",
+            "mixamorig:RightHandPinky4",
+            "mixamorig:RightHandRing1",
+            "mixamorig:RightHandRing2",
+            "mixamorig:RightHandRing3",
+            "mixamorig:RightHandRing4",
+            "mixamorig:RightHandThumb1",
+            "mixamorig:RightHandThumb2",
+            "mixamorig:RightHandThumb3",
+            "mixamorig:RightHandThumb4"
+          ]
+        }
+      ],
+      "loaded_images": [
+        {
+          "name": "robe-clad_warrior_3d_model_basecolor.jpg",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "packed": true
+        }
+      ],
+      "file": "炼器师.glb",
+      "bytes": 6893120,
+      "preview_index": 2,
+      "preview": "model_02.png"
+    },
+    {
+      "generator": "Tripo",
+      "triangles": 10063,
+      "mesh_count": 1,
+      "primitives": [
+        {
+          "mesh": "tripo_mesh_7b24b327-cbac-4383-ac01-72149407988d",
+          "mode": 4,
+          "triangles": 10063,
+          "attributes": [
+            "POSITION",
+            "NORMAL",
+            "TEXCOORD_0",
+            "JOINTS_0",
+            "WEIGHTS_0"
+          ],
+          "material": 0
+        }
+      ],
+      "skin_joint_counts": [
+        65
+      ],
+      "animations": [
+        {
+          "name": "angry_02.001",
+          "channels": 195,
+          "end_time": 2.2083333333333335
+        },
+        {
+          "name": "agree.001",
+          "channels": 195,
+          "end_time": 4.041666666666667
+        },
+        {
+          "name": "cheer.001",
+          "channels": 195,
+          "end_time": 12.125
+        },
+        {
+          "name": "crossover_dribble.001",
+          "channels": 195,
+          "end_time": 9.833333333333334
+        },
+        {
+          "name": "box_01.001",
+          "channels": 195,
+          "end_time": 2.25
+        },
+        {
+          "name": "basketball_shot.001",
+          "channels": 195,
+          "end_time": 6.625
+        }
+      ],
+      "materials": [
+        {
+          "name": "tripo_mat_7b24b327-cbac-4383-ac01-72149407988d",
+          "alphaMode": "OPAQUE",
+          "doubleSided": true,
+          "has_base_color_texture": true,
+          "has_normal_texture": false,
+          "has_metallic_roughness_texture": false
+        }
+      ],
+      "images": [
+        {
+          "name": "tripo_rgb_d18fec27-5580-4d03-97f1-4d247be154d1",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "uri": null
+        }
+      ],
+      "extensions_required": [],
+      "node_names": [
+        "mixamorig:LeftToe_End",
+        "mixamorig:LeftToeBase",
+        "mixamorig:LeftFoot",
+        "mixamorig:LeftLeg",
+        "mixamorig:LeftUpLeg",
+        "mixamorig:RightToe_End",
+        "mixamorig:RightToeBase",
+        "mixamorig:RightFoot",
+        "mixamorig:RightLeg",
+        "mixamorig:RightUpLeg",
+        "mixamorig:LeftHandIndex4",
+        "mixamorig:LeftHandIndex3",
+        "mixamorig:LeftHandIndex2",
+        "mixamorig:LeftHandIndex1",
+        "mixamorig:LeftHandMiddle4",
+        "mixamorig:LeftHandMiddle3",
+        "mixamorig:LeftHandMiddle2",
+        "mixamorig:LeftHandMiddle1",
+        "mixamorig:LeftHandPinky4",
+        "mixamorig:LeftHandPinky3",
+        "mixamorig:LeftHandPinky2",
+        "mixamorig:LeftHandPinky1",
+        "mixamorig:LeftHandRing4",
+        "mixamorig:LeftHandRing3",
+        "mixamorig:LeftHandRing2",
+        "mixamorig:LeftHandRing1",
+        "mixamorig:LeftHandThumb4",
+        "mixamorig:LeftHandThumb3",
+        "mixamorig:LeftHandThumb2",
+        "mixamorig:LeftHandThumb1",
+        "mixamorig:LeftHand",
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftArm",
+        "mixamorig:LeftShoulder",
+        "mixamorig:HeadTop_End",
+        "mixamorig:Head",
+        "mixamorig:Neck",
+        "mixamorig:RightHandIndex4",
+        "mixamorig:RightHandIndex3",
+        "mixamorig:RightHandIndex2",
+        "mixamorig:RightHandIndex1",
+        "mixamorig:RightHandMiddle4",
+        "mixamorig:RightHandMiddle3",
+        "mixamorig:RightHandMiddle2",
+        "mixamorig:RightHandMiddle1",
+        "mixamorig:RightHandPinky4",
+        "mixamorig:RightHandPinky3",
+        "mixamorig:RightHandPinky2",
+        "mixamorig:RightHandPinky1",
+        "mixamorig:RightHandRing4",
+        "mixamorig:RightHandRing3",
+        "mixamorig:RightHandRing2",
+        "mixamorig:RightHandRing1",
+        "mixamorig:RightHandThumb4",
+        "mixamorig:RightHandThumb3",
+        "mixamorig:RightHandThumb2",
+        "mixamorig:RightHandThumb1",
+        "mixamorig:RightHand",
+        "mixamorig:RightForeArm",
+        "mixamorig:RightArm",
+        "mixamorig:RightShoulder",
+        "mixamorig:Spine2",
+        "mixamorig:Spine1",
+        "mixamorig:Spine",
+        "mixamorig:Hips",
+        "tripo_node_7b24b327-cbac-4383-ac01-72149407988d",
+        "Armature"
+      ],
+      "bounds_blender_xyz": {
+        "min": [
+          -0.49975574016571045,
+          -0.19165028631687164,
+          9.391822430870889e-08
+        ],
+        "max": [
+          0.4997559189796448,
+          0.1916504204273224,
+          0.90771484375
+        ],
+        "dimensions": [
+          0.9995116591453552,
+          0.3833007216453552,
+          0.9077147245407104
+        ]
+      },
+      "meshes_blender": [
+        {
+          "name": "tripo_node_7b24b327-cbac-4383-ac01-72149407988d",
+          "vertices": 13324,
+          "polygons": 10063,
+          "faces_by_corners": {
+            "3": 10063
+          },
+          "uv_layers": [
+            "UVMap"
+          ],
+          "vertex_groups": 65,
+          "unweighted_vertices": 0,
+          "max_weights_per_vertex": 4,
+          "loose_vertices": 0,
+          "connected_components": 1889,
+          "largest_components_vertices": [
+            74,
+            73,
+            63,
+            59,
+            58,
+            55,
+            47,
+            46,
+            46,
+            44,
+            44,
+            43
+          ],
+          "welded_topology": {
+            "unique_positions_1e6": 5537,
+            "components": 91,
+            "largest_components": [
+              {
+                "faces": 3799,
+                "min": [
+                  -0.37963852286338806,
+                  -0.18969716131687164,
+                  0.10791026800870895
+                ],
+                "max": [
+                  0.37963882088661194,
+                  0.17602543532848358,
+                  0.9033203125
+                ]
+              },
+              {
+                "faces": 612,
+                "min": [
+                  -0.19067387282848358,
+                  -0.09399411082267761,
+                  0.10253918170928955
+                ],
+                "max": [
+                  0.19067420065402985,
+                  0.1115722507238388,
+                  0.43457046151161194
+                ]
+              },
+              {
+                "faces": 411,
+                "min": [
+                  0.08764655143022537,
+                  -0.07348626852035522,
+                  9.391822430870889e-08
+                ],
+                "max": [
+                  0.19751012325286865,
+                  0.06127931922674179,
+                  0.12353527545928955
+                ]
+              },
+              {
+                "faces": 410,
+                "min": [
+                  -0.19750984013080597,
+                  -0.0734863430261612,
+                  1.676589818089269e-07
+                ],
+                "max": [
+                  -0.08764636516571045,
+                  0.06127924099564552,
+                  0.12353531271219254
+                ]
+              },
+              {
+                "faces": 401,
+                "min": [
+                  -0.49975574016571045,
+                  -0.08032234758138657,
+                  0.61279296875
+                ],
+                "max": [
+                  -0.38940414786338806,
+                  0.02172842249274254,
+                  0.6582031846046448
+                ]
+              },
+              {
+                "faces": 401,
+                "min": [
+                  0.38940441608428955,
+                  -0.08032211661338806,
+                  0.6123047471046448
+                ],
+                "max": [
+                  0.4997559189796448,
+                  0.021728647872805595,
+                  0.6582031846046448
+                ]
+              },
+              {
+                "faces": 183,
+                "min": [
+                  -0.18676741421222687,
+                  -0.093017578125,
+                  0.5087890625
+                ],
+                "max": [
+                  -0.09741194546222687,
+                  0.13891606032848358,
+                  0.7167969346046448
+                ]
+              },
+              {
+                "faces": 158,
+                "min": [
+                  0.027588069438934326,
+                  -0.15551753342151642,
+                  0.44726574420928955
+                ],
+                "max": [
+                  0.08422870188951492,
+                  -0.11499016731977463,
+                  0.5043946504592896
+                ]
+              },
+              {
+                "faces": 156,
+                "min": [
+                  0.08618182688951492,
+                  -0.16577139496803284,
+                  0.37060561776161194
+                ],
+                "max": [
+                  0.1638186275959015,
+                  -0.09887687116861343,
+                  0.47802746295928955
+                ]
+              },
+              {
+                "faces": 154,
+                "min": [
+                  0.12768582999706268,
+                  -0.11547842621803284,
+                  0.31250014901161194
+                ],
+                "max": [
+                  0.185303196310997,
+                  -0.05297845974564552,
+                  0.4799806475639343
+                ]
+              },
+              {
+                "faces": 152,
+                "min": [
+                  -0.42407211661338806,
+                  -0.04663090780377388,
+                  0.5791016817092896
+                ],
+                "max": [
+                  -0.3156736493110657,
+                  0.05639639496803284,
+                  0.6752931475639343
+                ]
+              },
+              {
+                "faces": 152,
+                "min": [
+                  0.31567394733428955,
+                  -0.04663072153925896,
+                  0.5791015028953552
+                ],
+                "max": [
+                  0.42407241463661194,
+                  0.05639658495783806,
+                  0.6752929091453552
+                ]
+              }
+            ],
+            "boundary_edges": 832,
+            "nonmanifold_edges": 19,
+            "degenerate_faces": 0
+          },
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "shape_keys": [],
+          "armature_modifiers": [
+            "Armature"
+          ]
+        }
+      ],
+      "armatures": [
+        {
+          "name": "Armature",
+          "bone_count": 65,
+          "bones": [
+            "mixamorig:Hips",
+            "mixamorig:LeftUpLeg",
+            "mixamorig:LeftLeg",
+            "mixamorig:LeftFoot",
+            "mixamorig:LeftToeBase",
+            "mixamorig:LeftToe_End",
+            "mixamorig:RightUpLeg",
+            "mixamorig:RightLeg",
+            "mixamorig:RightFoot",
+            "mixamorig:RightToeBase",
+            "mixamorig:RightToe_End",
+            "mixamorig:Spine",
+            "mixamorig:Spine1",
+            "mixamorig:Spine2",
+            "mixamorig:LeftShoulder",
+            "mixamorig:LeftArm",
+            "mixamorig:LeftForeArm",
+            "mixamorig:LeftHand",
+            "mixamorig:LeftHandIndex1",
+            "mixamorig:LeftHandIndex2",
+            "mixamorig:LeftHandIndex3",
+            "mixamorig:LeftHandIndex4",
+            "mixamorig:LeftHandMiddle1",
+            "mixamorig:LeftHandMiddle2",
+            "mixamorig:LeftHandMiddle3",
+            "mixamorig:LeftHandMiddle4",
+            "mixamorig:LeftHandPinky1",
+            "mixamorig:LeftHandPinky2",
+            "mixamorig:LeftHandPinky3",
+            "mixamorig:LeftHandPinky4",
+            "mixamorig:LeftHandRing1",
+            "mixamorig:LeftHandRing2",
+            "mixamorig:LeftHandRing3",
+            "mixamorig:LeftHandRing4",
+            "mixamorig:LeftHandThumb1",
+            "mixamorig:LeftHandThumb2",
+            "mixamorig:LeftHandThumb3",
+            "mixamorig:LeftHandThumb4",
+            "mixamorig:Neck",
+            "mixamorig:Head",
+            "mixamorig:HeadTop_End",
+            "mixamorig:RightShoulder",
+            "mixamorig:RightArm",
+            "mixamorig:RightForeArm",
+            "mixamorig:RightHand",
+            "mixamorig:RightHandIndex1",
+            "mixamorig:RightHandIndex2",
+            "mixamorig:RightHandIndex3",
+            "mixamorig:RightHandIndex4",
+            "mixamorig:RightHandMiddle1",
+            "mixamorig:RightHandMiddle2",
+            "mixamorig:RightHandMiddle3",
+            "mixamorig:RightHandMiddle4",
+            "mixamorig:RightHandPinky1",
+            "mixamorig:RightHandPinky2",
+            "mixamorig:RightHandPinky3",
+            "mixamorig:RightHandPinky4",
+            "mixamorig:RightHandRing1",
+            "mixamorig:RightHandRing2",
+            "mixamorig:RightHandRing3",
+            "mixamorig:RightHandRing4",
+            "mixamorig:RightHandThumb1",
+            "mixamorig:RightHandThumb2",
+            "mixamorig:RightHandThumb3",
+            "mixamorig:RightHandThumb4"
+          ]
+        }
+      ],
+      "loaded_images": [
+        {
+          "name": "tripo_rgb_d18fec27-5580-4d03-97f1-4d247be154d1",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "packed": true
+        }
+      ],
+      "file": "符师.glb",
+      "bytes": 7140536,
+      "preview_index": 3,
+      "preview": "model_03.png"
+    },
+    {
+      "generator": "Tripo",
+      "triangles": 10971,
+      "mesh_count": 1,
+      "primitives": [
+        {
+          "mesh": "tripo_mesh_25d34c24-a8fe-42b4-8182-37611d883235",
+          "mode": 4,
+          "triangles": 10971,
+          "attributes": [
+            "POSITION",
+            "NORMAL",
+            "TEXCOORD_0",
+            "JOINTS_0",
+            "WEIGHTS_0"
+          ],
+          "material": 0
+        }
+      ],
+      "skin_joint_counts": [
+        65
+      ],
+      "animations": [
+        {
+          "name": "wave_goodbye_01.001",
+          "channels": 195,
+          "end_time": 6.625
+        },
+        {
+          "name": "make_a_call_01.001",
+          "channels": 195,
+          "end_time": 17.625
+        },
+        {
+          "name": "basketball_shot.001",
+          "channels": 195,
+          "end_time": 6.625
+        },
+        {
+          "name": "jump_down.001",
+          "channels": 195,
+          "end_time": 3.75
+        },
+        {
+          "name": "greet_04.001",
+          "channels": 195,
+          "end_time": 2.8333333333333335
+        },
+        {
+          "name": "run.001",
+          "channels": 195,
+          "end_time": 1.2916666666666667
+        },
+        {
+          "name": "dance_03.001",
+          "channels": 195,
+          "end_time": 12.833333333333334
+        },
+        {
+          "name": "idle.001",
+          "channels": 195,
+          "end_time": 15.375
+        },
+        {
+          "name": "dig.001",
+          "channels": 195,
+          "end_time": 16.416666666666668
+        },
+        {
+          "name": "freaky.001",
+          "channels": 195,
+          "end_time": 0.8333333333333334
+        },
+        {
+          "name": "fold_arms.001",
+          "channels": 195,
+          "end_time": 17.125
+        },
+        {
+          "name": "fall.001",
+          "channels": 195,
+          "end_time": 3.0416666666666665
+        },
+        {
+          "name": "warm_up.001",
+          "channels": 195,
+          "end_time": 18.333333333333332
+        },
+        {
+          "name": "pitch_baseball.001",
+          "channels": 195,
+          "end_time": 3.8333333333333335
+        }
+      ],
+      "materials": [
+        {
+          "name": "tripo_mat_25d34c24-a8fe-42b4-8182-37611d883235",
+          "alphaMode": "OPAQUE",
+          "doubleSided": true,
+          "has_base_color_texture": true,
+          "has_normal_texture": false,
+          "has_metallic_roughness_texture": false
+        }
+      ],
+      "images": [
+        {
+          "name": "tripo_rgb_f35d36a9-07a0-4499-b4a9-c78676aacbc4",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "uri": null
+        }
+      ],
+      "extensions_required": [],
+      "node_names": [
+        "mixamorig:LeftToe_End",
+        "mixamorig:LeftToeBase",
+        "mixamorig:LeftFoot",
+        "mixamorig:LeftLeg",
+        "mixamorig:LeftUpLeg",
+        "mixamorig:RightToe_End",
+        "mixamorig:RightToeBase",
+        "mixamorig:RightFoot",
+        "mixamorig:RightLeg",
+        "mixamorig:RightUpLeg",
+        "mixamorig:LeftHandIndex4",
+        "mixamorig:LeftHandIndex3",
+        "mixamorig:LeftHandIndex2",
+        "mixamorig:LeftHandIndex1",
+        "mixamorig:LeftHandMiddle4",
+        "mixamorig:LeftHandMiddle3",
+        "mixamorig:LeftHandMiddle2",
+        "mixamorig:LeftHandMiddle1",
+        "mixamorig:LeftHandPinky4",
+        "mixamorig:LeftHandPinky3",
+        "mixamorig:LeftHandPinky2",
+        "mixamorig:LeftHandPinky1",
+        "mixamorig:LeftHandRing4",
+        "mixamorig:LeftHandRing3",
+        "mixamorig:LeftHandRing2",
+        "mixamorig:LeftHandRing1",
+        "mixamorig:LeftHandThumb4",
+        "mixamorig:LeftHandThumb3",
+        "mixamorig:LeftHandThumb2",
+        "mixamorig:LeftHandThumb1",
+        "mixamorig:LeftHand",
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftArm",
+        "mixamorig:LeftShoulder",
+        "mixamorig:HeadTop_End",
+        "mixamorig:Head",
+        "mixamorig:Neck",
+        "mixamorig:RightHandIndex4",
+        "mixamorig:RightHandIndex3",
+        "mixamorig:RightHandIndex2",
+        "mixamorig:RightHandIndex1",
+        "mixamorig:RightHandMiddle4",
+        "mixamorig:RightHandMiddle3",
+        "mixamorig:RightHandMiddle2",
+        "mixamorig:RightHandMiddle1",
+        "mixamorig:RightHandPinky4",
+        "mixamorig:RightHandPinky3",
+        "mixamorig:RightHandPinky2",
+        "mixamorig:RightHandPinky1",
+        "mixamorig:RightHandRing4",
+        "mixamorig:RightHandRing3",
+        "mixamorig:RightHandRing2",
+        "mixamorig:RightHandRing1",
+        "mixamorig:RightHandThumb4",
+        "mixamorig:RightHandThumb3",
+        "mixamorig:RightHandThumb2",
+        "mixamorig:RightHandThumb1",
+        "mixamorig:RightHand",
+        "mixamorig:RightForeArm",
+        "mixamorig:RightArm",
+        "mixamorig:RightShoulder",
+        "mixamorig:Spine2",
+        "mixamorig:Spine1",
+        "mixamorig:Spine",
+        "mixamorig:Hips",
+        "tripo_node_25d34c24-a8fe-42b4-8182-37611d883235",
+        "Armature"
+      ],
+      "bounds_blender_xyz": {
+        "min": [
+          -0.4489748775959015,
+          -0.0959472805261612,
+          -1.1129089472206033e-07
+        ],
+        "max": [
+          0.4489745795726776,
+          0.09594735503196716,
+          0.9995117783546448
+        ],
+        "dimensions": [
+          0.8979494571685791,
+          0.19189463555812836,
+          0.9995118975639343
+        ]
+      },
+      "meshes_blender": [
+        {
+          "name": "tripo_node_25d34c24-a8fe-42b4-8182-37611d883235",
+          "vertices": 12803,
+          "polygons": 10971,
+          "faces_by_corners": {
+            "3": 10971
+          },
+          "uv_layers": [
+            "UVMap"
+          ],
+          "vertex_groups": 65,
+          "unweighted_vertices": 0,
+          "max_weights_per_vertex": 4,
+          "loose_vertices": 0,
+          "connected_components": 1359,
+          "largest_components_vertices": [
+            110,
+            107,
+            92,
+            87,
+            81,
+            81,
+            81,
+            76,
+            76,
+            66,
+            63,
+            52
+          ],
+          "welded_topology": {
+            "unique_positions_1e6": 5569,
+            "components": 22,
+            "largest_components": [
+              {
+                "faces": 4781,
+                "min": [
+                  -0.22631843388080597,
+                  -0.09057614952325821,
+                  0.3857421576976776
+                ],
+                "max": [
+                  0.2263183444738388,
+                  0.09594735503196716,
+                  0.9965820908546448
+                ]
+              },
+              {
+                "faces": 2500,
+                "min": [
+                  -0.1257331669330597,
+                  -0.0944831371307373,
+                  -1.1129089472206033e-07
+                ],
+                "max": [
+                  0.12573161721229553,
+                  0.07739263772964478,
+                  0.5463866591453552
+                ]
+              },
+              {
+                "faces": 794,
+                "min": [
+                  0.1560058742761612,
+                  -0.06665027141571045,
+                  0.6948241591453552
+                ],
+                "max": [
+                  0.4489745795726776,
+                  0.017334137111902237,
+                  0.7377929091453552
+                ]
+              },
+              {
+                "faces": 790,
+                "min": [
+                  -0.4489748775959015,
+                  -0.06665050238370895,
+                  0.6948240995407104
+                ],
+                "max": [
+                  -0.1560058891773224,
+                  0.017333859577775,
+                  0.7377929091453552
+                ]
+              },
+              {
+                "faces": 264,
+                "min": [
+                  -0.0021972290705889463,
+                  0.005615253932774067,
+                  0.8959961533546448
+                ],
+                "max": [
+                  0.0627441555261612,
+                  0.03930666670203209,
+                  0.9594727158546448
+                ]
+              },
+              {
+                "faces": 216,
+                "min": [
+                  0.03198239952325821,
+                  -0.06274399161338806,
+                  0.5048826932907104
+                ],
+                "max": [
+                  0.07397449761629105,
+                  -0.029052630066871643,
+                  0.6005859375
+                ]
+              },
+              {
+                "faces": 212,
+                "min": [
+                  -0.029540972784161568,
+                  -0.055419910699129105,
+                  0.8710938096046448
+                ],
+                "max": [
+                  -0.0031737834215164185,
+                  -0.029052723199129105,
+                  0.8979492783546448
+                ]
+              },
+              {
+                "faces": 208,
+                "min": [
+                  0.002685590647161007,
+                  -0.05541989952325821,
+                  0.8691406846046448
+                ],
+                "max": [
+                  0.031005898490548134,
+                  -0.02709958888590336,
+                  0.8974609971046448
+                ]
+              },
+              {
+                "faces": 200,
+                "min": [
+                  -0.0441894456744194,
+                  -0.0705566331744194,
+                  0.552734375
+                ],
+                "max": [
+                  -0.010986316949129105,
+                  -0.0505371019244194,
+                  0.59423828125
+                ]
+              },
+              {
+                "faces": 178,
+                "min": [
+                  -0.020751938223838806,
+                  -0.06811521202325821,
+                  0.58056640625
+                ],
+                "max": [
+                  0.001708995783701539,
+                  -0.044677723199129105,
+                  0.60595703125
+                ]
+              },
+              {
+                "faces": 115,
+                "min": [
+                  -0.01440426055341959,
+                  0.017333997413516045,
+                  0.9394531846046448
+                ],
+                "max": [
+                  0.03149416297674179,
+                  0.06372073292732239,
+                  0.9995117783546448
+                ]
+              },
+              {
+                "faces": 102,
+                "min": [
+                  0.017822301015257835,
+                  0.01684572920203209,
+                  0.9619141221046448
+                ],
+                "max": [
+                  0.04418947547674179,
+                  0.06030276045203209,
+                  0.9858399033546448
+                ]
+              }
+            ],
+            "boundary_edges": 138,
+            "nonmanifold_edges": 11,
+            "degenerate_faces": 0
+          },
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "shape_keys": [],
+          "armature_modifiers": [
+            "Armature"
+          ]
+        }
+      ],
+      "armatures": [
+        {
+          "name": "Armature",
+          "bone_count": 65,
+          "bones": [
+            "mixamorig:Hips",
+            "mixamorig:LeftUpLeg",
+            "mixamorig:LeftLeg",
+            "mixamorig:LeftFoot",
+            "mixamorig:LeftToeBase",
+            "mixamorig:LeftToe_End",
+            "mixamorig:RightUpLeg",
+            "mixamorig:RightLeg",
+            "mixamorig:RightFoot",
+            "mixamorig:RightToeBase",
+            "mixamorig:RightToe_End",
+            "mixamorig:Spine",
+            "mixamorig:Spine1",
+            "mixamorig:Spine2",
+            "mixamorig:LeftShoulder",
+            "mixamorig:LeftArm",
+            "mixamorig:LeftForeArm",
+            "mixamorig:LeftHand",
+            "mixamorig:LeftHandIndex1",
+            "mixamorig:LeftHandIndex2",
+            "mixamorig:LeftHandIndex3",
+            "mixamorig:LeftHandIndex4",
+            "mixamorig:LeftHandMiddle1",
+            "mixamorig:LeftHandMiddle2",
+            "mixamorig:LeftHandMiddle3",
+            "mixamorig:LeftHandMiddle4",
+            "mixamorig:LeftHandPinky1",
+            "mixamorig:LeftHandPinky2",
+            "mixamorig:LeftHandPinky3",
+            "mixamorig:LeftHandPinky4",
+            "mixamorig:LeftHandRing1",
+            "mixamorig:LeftHandRing2",
+            "mixamorig:LeftHandRing3",
+            "mixamorig:LeftHandRing4",
+            "mixamorig:LeftHandThumb1",
+            "mixamorig:LeftHandThumb2",
+            "mixamorig:LeftHandThumb3",
+            "mixamorig:LeftHandThumb4",
+            "mixamorig:Neck",
+            "mixamorig:Head",
+            "mixamorig:HeadTop_End",
+            "mixamorig:RightShoulder",
+            "mixamorig:RightArm",
+            "mixamorig:RightForeArm",
+            "mixamorig:RightHand",
+            "mixamorig:RightHandIndex1",
+            "mixamorig:RightHandIndex2",
+            "mixamorig:RightHandIndex3",
+            "mixamorig:RightHandIndex4",
+            "mixamorig:RightHandMiddle1",
+            "mixamorig:RightHandMiddle2",
+            "mixamorig:RightHandMiddle3",
+            "mixamorig:RightHandMiddle4",
+            "mixamorig:RightHandPinky1",
+            "mixamorig:RightHandPinky2",
+            "mixamorig:RightHandPinky3",
+            "mixamorig:RightHandPinky4",
+            "mixamorig:RightHandRing1",
+            "mixamorig:RightHandRing2",
+            "mixamorig:RightHandRing3",
+            "mixamorig:RightHandRing4",
+            "mixamorig:RightHandThumb1",
+            "mixamorig:RightHandThumb2",
+            "mixamorig:RightHandThumb3",
+            "mixamorig:RightHandThumb4"
+          ]
+        }
+      ],
+      "loaded_images": [
+        {
+          "name": "tripo_rgb_f35d36a9-07a0-4499-b4a9-c78676aacbc4",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "packed": true
+        }
+      ],
+      "file": "老剑修.glb",
+      "bytes": 7607024,
+      "preview_index": 4,
+      "preview": "model_04.png"
+    },
+    {
+      "generator": "Tripo",
+      "triangles": 9035,
+      "mesh_count": 1,
+      "primitives": [
+        {
+          "mesh": "tripo_62d9ad64_a5a4_439c_a8ba_0a828c392275",
+          "mode": 4,
+          "triangles": 9035,
+          "attributes": [
+            "POSITION",
+            "NORMAL",
+            "TEXCOORD_0"
+          ],
+          "material": 0
+        }
+      ],
+      "skin_joint_counts": [],
+      "animations": [],
+      "materials": [
+        {
+          "name": "tripo_62d9ad64_a5a4_439c_a8ba_0a828c392275",
+          "alphaMode": "OPAQUE",
+          "doubleSided": false,
+          "has_base_color_texture": true,
+          "has_normal_texture": false,
+          "has_metallic_roughness_texture": false
+        }
+      ],
+      "images": [
+        {
+          "name": "fantasy_elf_wizard_3d_model_basecolor.jpg",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "uri": null
+        }
+      ],
+      "extensions_required": [],
+      "node_names": [
+        "RootNode",
+        "tripo_62d9ad64_a5a4_439c_a8ba_0a828c392275"
+      ],
+      "bounds_blender_xyz": {
+        "min": [
+          -0.363525390625,
+          -0.087158203125,
+          0.0
+        ],
+        "max": [
+          0.363525390625,
+          0.087158203125,
+          0.99951171875
+        ],
+        "dimensions": [
+          0.72705078125,
+          0.17431640625,
+          0.99951171875
+        ]
+      },
+      "meshes_blender": [
+        {
+          "name": "tripo_62d9ad64_a5a4_439c_a8ba_0a828c392275",
+          "vertices": 11520,
+          "polygons": 9035,
+          "faces_by_corners": {
+            "3": 9035
+          },
+          "uv_layers": [
+            "UVMap"
+          ],
+          "vertex_groups": 0,
+          "unweighted_vertices": null,
+          "max_weights_per_vertex": 0,
+          "loose_vertices": 0,
+          "connected_components": 1491,
+          "largest_components_vertices": [
+            79,
+            71,
+            69,
+            64,
+            63,
+            60,
+            58,
+            57,
+            56,
+            55,
+            54,
+            53
+          ],
+          "welded_topology": {
+            "unique_positions_1e6": 5293,
+            "components": 51,
+            "largest_components": [
+              {
+                "faces": 4237,
+                "min": [
+                  -0.265869140625,
+                  -0.05737306550145149,
+                  0.2275390625
+                ],
+                "max": [
+                  0.265869140625,
+                  0.0798339918255806,
+                  0.98095703125
+                ]
+              },
+              {
+                "faces": 641,
+                "min": [
+                  -0.0910644382238388,
+                  -0.087158203125,
+                  0.06201171875
+                ],
+                "max": [
+                  0.0905761867761612,
+                  0.087158203125,
+                  0.65673828125
+                ]
+              },
+              {
+                "faces": 385,
+                "min": [
+                  0.011962911114096642,
+                  -0.06616208702325821,
+                  0.4062499701976776
+                ],
+                "max": [
+                  0.06323244422674179,
+                  -0.03344723954796791,
+                  0.66455078125
+                ]
+              },
+              {
+                "faces": 356,
+                "min": [
+                  -0.363525390625,
+                  -0.035888686776161194,
+                  0.7724609375
+                ],
+                "max": [
+                  -0.1882324069738388,
+                  0.04174802824854851,
+                  0.79833984375
+                ]
+              },
+              {
+                "faces": 356,
+                "min": [
+                  0.1882324367761612,
+                  -0.03442376106977463,
+                  0.7734375
+                ],
+                "max": [
+                  0.363525390625,
+                  0.04321296140551567,
+                  0.7998046875
+                ]
+              },
+              {
+                "faces": 316,
+                "min": [
+                  -0.05834959074854851,
+                  -0.056396499276161194,
+                  0.0
+                ],
+                "max": [
+                  -0.007568350527435541,
+                  0.049072254449129105,
+                  0.4775390326976776
+                ]
+              },
+              {
+                "faces": 316,
+                "min": [
+                  0.008056649938225746,
+                  -0.056396484375,
+                  0.0
+                ],
+                "max": [
+                  0.05883790925145149,
+                  0.0490722618997097,
+                  0.4775390326976776
+                ]
+              },
+              {
+                "faces": 225,
+                "min": [
+                  -0.09887693077325821,
+                  -0.03637692704796791,
+                  0.94091796875
+                ],
+                "max": [
+                  -0.016845691949129105,
+                  0.016845738515257835,
+                  0.98193359375
+                ]
+              },
+              {
+                "faces": 175,
+                "min": [
+                  -0.06030271202325821,
+                  -0.0627441331744194,
+                  0.3164062201976776
+                ],
+                "max": [
+                  -0.009521465748548508,
+                  -0.03295896202325821,
+                  0.66064453125
+                ]
+              },
+              {
+                "faces": 173,
+                "min": [
+                  -0.1550292819738388,
+                  -0.021728498861193657,
+                  0.7197265625
+                ],
+                "max": [
+                  -0.0476074144244194,
+                  0.0676269680261612,
+                  0.8212890625
+                ]
+              },
+              {
+                "faces": 170,
+                "min": [
+                  0.0476074293255806,
+                  -0.021240195259451866,
+                  0.72021484375
+                ],
+                "max": [
+                  0.1550293117761612,
+                  0.06811526417732239,
+                  0.8212890625
+                ]
+              },
+              {
+                "faces": 147,
+                "min": [
+                  -0.05395505577325821,
+                  -0.06127926707267761,
+                  0.951171875
+                ],
+                "max": [
+                  -0.015380846336483955,
+                  0.013916049152612686,
+                  0.99951171875
+                ]
+              }
+            ],
+            "boundary_edges": 1677,
+            "nonmanifold_edges": 136,
+            "degenerate_faces": 0
+          },
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "shape_keys": [],
+          "armature_modifiers": []
+        }
+      ],
+      "armatures": [],
+      "loaded_images": [
+        {
+          "name": "fantasy_elf_wizard_3d_model_basecolor.jpg",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "packed": true
+        }
+      ],
+      "file": "老琴师-2.glb",
+      "bytes": 4497388,
+      "preview_index": 5,
+      "preview": "model_05.png"
+    },
+    {
+      "generator": "Tripo",
+      "triangles": 9760,
+      "mesh_count": 1,
+      "primitives": [
+        {
+          "mesh": "b1a2c7a9_1a31_43be_b899_0e46e32145c3",
+          "mode": 4,
+          "triangles": 9760,
+          "attributes": [
+            "POSITION",
+            "NORMAL",
+            "TEXCOORD_0",
+            "JOINTS_0",
+            "WEIGHTS_0"
+          ],
+          "material": 0
+        }
+      ],
+      "skin_joint_counts": [
+        65
+      ],
+      "animations": [],
+      "materials": [
+        {
+          "name": "b1a2c7a9_1a31_43be_b899_0e46e32145c3",
+          "alphaMode": "OPAQUE",
+          "doubleSided": false,
+          "has_base_color_texture": true,
+          "has_normal_texture": false,
+          "has_metallic_roughness_texture": false
+        }
+      ],
+      "images": [
+        {
+          "name": "fantasy_elf_3d_model_basecolor.jpg",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "uri": null
+        }
+      ],
+      "extensions_required": [],
+      "node_names": [
+        "RootNode",
+        "Armature",
+        "mixamorig:Hips",
+        "mixamorig:LeftUpLeg",
+        "mixamorig:LeftLeg",
+        "mixamorig:LeftFoot",
+        "mixamorig:LeftToeBase",
+        "mixamorig:LeftToe_End",
+        "mixamorig:RightUpLeg",
+        "mixamorig:RightLeg",
+        "mixamorig:RightFoot",
+        "mixamorig:RightToeBase",
+        "mixamorig:RightToe_End",
+        "mixamorig:Spine",
+        "mixamorig:Spine1",
+        "mixamorig:Spine2",
+        "mixamorig:LeftShoulder",
+        "mixamorig:LeftArm",
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftHand",
+        "mixamorig:LeftHandIndex1",
+        "mixamorig:LeftHandIndex2",
+        "mixamorig:LeftHandIndex3",
+        "mixamorig:LeftHandIndex4",
+        "mixamorig:LeftHandMiddle1",
+        "mixamorig:LeftHandMiddle2",
+        "mixamorig:LeftHandMiddle3",
+        "mixamorig:LeftHandMiddle4",
+        "mixamorig:LeftHandPinky1",
+        "mixamorig:LeftHandPinky2",
+        "mixamorig:LeftHandPinky3",
+        "mixamorig:LeftHandPinky4",
+        "mixamorig:LeftHandRing1",
+        "mixamorig:LeftHandRing2",
+        "mixamorig:LeftHandRing3",
+        "mixamorig:LeftHandRing4",
+        "mixamorig:LeftHandThumb1",
+        "mixamorig:LeftHandThumb2",
+        "mixamorig:LeftHandThumb3",
+        "mixamorig:LeftHandThumb4",
+        "mixamorig:Neck",
+        "mixamorig:Head",
+        "mixamorig:HeadTop_End",
+        "mixamorig:RightShoulder",
+        "mixamorig:RightArm",
+        "mixamorig:RightForeArm",
+        "mixamorig:RightHand",
+        "mixamorig:RightHandIndex1",
+        "mixamorig:RightHandIndex2",
+        "mixamorig:RightHandIndex3",
+        "mixamorig:RightHandIndex4",
+        "mixamorig:RightHandMiddle1",
+        "mixamorig:RightHandMiddle2",
+        "mixamorig:RightHandMiddle3",
+        "mixamorig:RightHandMiddle4",
+        "mixamorig:RightHandPinky1",
+        "mixamorig:RightHandPinky2",
+        "mixamorig:RightHandPinky3",
+        "mixamorig:RightHandPinky4",
+        "mixamorig:RightHandRing1",
+        "mixamorig:RightHandRing2",
+        "mixamorig:RightHandRing3",
+        "mixamorig:RightHandRing4",
+        "mixamorig:RightHandThumb1",
+        "mixamorig:RightHandThumb2",
+        "mixamorig:RightHandThumb3",
+        "mixamorig:RightHandThumb4",
+        "b1a2c7a9_1a31_43be_b899_0e46e32145c3"
+      ],
+      "bounds_blender_xyz": {
+        "min": [
+          -0.34236210584640503,
+          -0.0019521762151271105,
+          -0.1637384444475174
+        ],
+        "max": [
+          0.36969244480133057,
+          0.9970717430114746,
+          0.0036602765321731567
+        ],
+        "dimensions": [
+          0.7120545506477356,
+          0.9990239143371582,
+          0.16739872097969055
+        ]
+      },
+      "meshes_blender": [
+        {
+          "name": "b1a2c7a9_1a31_43be_b899_0e46e32145c3",
+          "vertices": 12683,
+          "polygons": 9760,
+          "faces_by_corners": {
+            "3": 9760
+          },
+          "uv_layers": [
+            "UVMap"
+          ],
+          "vertex_groups": 65,
+          "unweighted_vertices": 0,
+          "max_weights_per_vertex": 4,
+          "loose_vertices": 0,
+          "connected_components": 1665,
+          "largest_components_vertices": [
+            120,
+            91,
+            85,
+            78,
+            77,
+            76,
+            74,
+            74,
+            67,
+            65,
+            64,
+            62
+          ],
+          "welded_topology": {
+            "unique_positions_1e6": 5604,
+            "components": 52,
+            "largest_components": [
+              {
+                "faces": 4731,
+                "min": [
+                  -0.2223036140203476,
+                  0.050756484270095825,
+                  -0.1637384444475174
+                ],
+                "max": [
+                  0.24963392317295074,
+                  0.9799901843070984,
+                  0.0036602765321731567
+                ]
+              },
+              {
+                "faces": 566,
+                "min": [
+                  -0.08028305321931839,
+                  0.9306978583335876,
+                  -0.11395812034606934
+                ],
+                "max": [
+                  0.009516827762126923,
+                  0.9970717430114746,
+                  -0.06222556531429291
+                ]
+              },
+              {
+                "faces": 524,
+                "min": [
+                  -0.34236210584640503,
+                  0.758906900882721,
+                  -0.11005406081676483
+                ],
+                "max": [
+                  -0.1861884742975235,
+                  0.7833095192909241,
+                  -0.03782378137111664
+                ]
+              },
+              {
+                "faces": 524,
+                "min": [
+                  0.21351876854896545,
+                  0.7589067220687866,
+                  -0.11005384474992752
+                ],
+                "max": [
+                  0.36969244480133057,
+                  0.7833089232444763,
+                  -0.03782351687550545
+                ]
+              },
+              {
+                "faces": 353,
+                "min": [
+                  -0.0427037738263607,
+                  -0.0019521501380950212,
+                  -0.13640804588794708
+                ],
+                "max": [
+                  0.006588562857359648,
+                  0.38848212361335754,
+                  -0.032942939549684525
+                ]
+              },
+              {
+                "faces": 351,
+                "min": [
+                  0.020741811022162437,
+                  -0.0019521762151271105,
+                  -0.1364080309867859
+                ],
+                "max": [
+                  0.07003414630889893,
+                  0.38848212361335754,
+                  -0.03294283524155617
+                ]
+              },
+              {
+                "faces": 198,
+                "min": [
+                  0.047584157437086105,
+                  0.7320642471313477,
+                  -0.15495377779006958
+                ],
+                "max": [
+                  0.07345043122768402,
+                  0.8330892324447632,
+                  -0.06564192473888397
+                ]
+              },
+              {
+                "faces": 197,
+                "min": [
+                  -0.04612015187740326,
+                  0.7320644855499268,
+                  -0.1549539417028427
+                ],
+                "max": [
+                  -0.020253892987966537,
+                  0.8330894112586975,
+                  -0.0656420886516571
+                ]
+              },
+              {
+                "faces": 169,
+                "min": [
+                  -0.1857004016637802,
+                  0.22254768013954163,
+                  -0.1305517852306366
+                ],
+                "max": [
+                  -0.07003428041934967,
+                  0.6983895301818848,
+                  -0.08955606818199158
+                ]
+              },
+              {
+                "faces": 169,
+                "min": [
+                  0.09736452996730804,
+                  0.22254754602909088,
+                  -0.13055160641670227
+                ],
+                "max": [
+                  0.21303069591522217,
+                  0.6983893513679504,
+                  -0.08955596387386322
+                ]
+              },
+              {
+                "faces": 151,
+                "min": [
+                  -0.05636896193027496,
+                  0.3084430396556854,
+                  -0.06564182788133621
+                ],
+                "max": [
+                  0.00024401675909757614,
+                  0.6549534201622009,
+                  -0.023182056844234467
+                ]
+              },
+              {
+                "faces": 148,
+                "min": [
+                  -0.05490482598543167,
+                  0.8775011897087097,
+                  -0.08077119290828705
+                ],
+                "max": [
+                  -0.04026353731751442,
+                  0.9619325995445251,
+                  -0.06808207184076309
+                ]
+              }
+            ],
+            "boundary_edges": 1450,
+            "nonmanifold_edges": 73,
+            "degenerate_faces": 0
+          },
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "shape_keys": [],
+          "armature_modifiers": [
+            "Armature"
+          ]
+        }
+      ],
+      "armatures": [
+        {
+          "name": "Armature",
+          "bone_count": 65,
+          "bones": [
+            "mixamorig:Hips",
+            "mixamorig:LeftUpLeg",
+            "mixamorig:LeftLeg",
+            "mixamorig:LeftFoot",
+            "mixamorig:LeftToeBase",
+            "mixamorig:LeftToe_End",
+            "mixamorig:RightUpLeg",
+            "mixamorig:RightLeg",
+            "mixamorig:RightFoot",
+            "mixamorig:RightToeBase",
+            "mixamorig:RightToe_End",
+            "mixamorig:Spine",
+            "mixamorig:Spine1",
+            "mixamorig:Spine2",
+            "mixamorig:LeftShoulder",
+            "mixamorig:LeftArm",
+            "mixamorig:LeftForeArm",
+            "mixamorig:LeftHand",
+            "mixamorig:LeftHandIndex1",
+            "mixamorig:LeftHandIndex2",
+            "mixamorig:LeftHandIndex3",
+            "mixamorig:LeftHandIndex4",
+            "mixamorig:LeftHandMiddle1",
+            "mixamorig:LeftHandMiddle2",
+            "mixamorig:LeftHandMiddle3",
+            "mixamorig:LeftHandMiddle4",
+            "mixamorig:LeftHandPinky1",
+            "mixamorig:LeftHandPinky2",
+            "mixamorig:LeftHandPinky3",
+            "mixamorig:LeftHandPinky4",
+            "mixamorig:LeftHandRing1",
+            "mixamorig:LeftHandRing2",
+            "mixamorig:LeftHandRing3",
+            "mixamorig:LeftHandRing4",
+            "mixamorig:LeftHandThumb1",
+            "mixamorig:LeftHandThumb2",
+            "mixamorig:LeftHandThumb3",
+            "mixamorig:LeftHandThumb4",
+            "mixamorig:Neck",
+            "mixamorig:Head",
+            "mixamorig:HeadTop_End",
+            "mixamorig:RightShoulder",
+            "mixamorig:RightArm",
+            "mixamorig:RightForeArm",
+            "mixamorig:RightHand",
+            "mixamorig:RightHandIndex1",
+            "mixamorig:RightHandIndex2",
+            "mixamorig:RightHandIndex3",
+            "mixamorig:RightHandIndex4",
+            "mixamorig:RightHandMiddle1",
+            "mixamorig:RightHandMiddle2",
+            "mixamorig:RightHandMiddle3",
+            "mixamorig:RightHandMiddle4",
+            "mixamorig:RightHandPinky1",
+            "mixamorig:RightHandPinky2",
+            "mixamorig:RightHandPinky3",
+            "mixamorig:RightHandPinky4",
+            "mixamorig:RightHandRing1",
+            "mixamorig:RightHandRing2",
+            "mixamorig:RightHandRing3",
+            "mixamorig:RightHandRing4",
+            "mixamorig:RightHandThumb1",
+            "mixamorig:RightHandThumb2",
+            "mixamorig:RightHandThumb3",
+            "mixamorig:RightHandThumb4"
+          ]
+        }
+      ],
+      "loaded_images": [
+        {
+          "name": "fantasy_elf_3d_model_basecolor.jpg",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "packed": true
+        }
+      ],
+      "file": "老琴师.glb",
+      "bytes": 4826332,
+      "preview_index": 6,
+      "preview": "model_06.png"
+    },
+    {
+      "generator": "Tripo",
+      "triangles": 20408,
+      "mesh_count": 1,
+      "primitives": [
+        {
+          "mesh": "tripo_6078cce7_198f_4cc6_a02c_a45af81943e0",
+          "mode": 4,
+          "triangles": 20408,
+          "attributes": [
+            "POSITION",
+            "NORMAL",
+            "TEXCOORD_0"
+          ],
+          "material": 0
+        }
+      ],
+      "skin_joint_counts": [],
+      "animations": [],
+      "materials": [
+        {
+          "name": "tripo_6078cce7_198f_4cc6_a02c_a45af81943e0",
+          "alphaMode": "OPAQUE",
+          "doubleSided": false,
+          "has_base_color_texture": true,
+          "has_normal_texture": false,
+          "has_metallic_roughness_texture": false
+        }
+      ],
+      "images": [
+        {
+          "name": "道具_basecolor.jpg",
+          "mimeType": "image/jpeg",
+          "embedded": true,
+          "uri": null
+        }
+      ],
+      "extensions_required": [],
+      "node_names": [
+        "RootNode",
+        "tripo_6078cce7_198f_4cc6_a02c_a45af81943e0"
+      ],
+      "bounds_blender_xyz": {
+        "min": [
+          -0.499755859375,
+          -0.178466796875,
+          0.0
+        ],
+        "max": [
+          0.499755859375,
+          0.178466796875,
+          0.45458984375
+        ],
+        "dimensions": [
+          0.99951171875,
+          0.35693359375,
+          0.45458984375
+        ]
+      },
+      "meshes_blender": [
+        {
+          "name": "tripo_6078cce7_198f_4cc6_a02c_a45af81943e0",
+          "vertices": 24890,
+          "polygons": 20408,
+          "faces_by_corners": {
+            "3": 20408
+          },
+          "uv_layers": [
+            "UVMap"
+          ],
+          "vertex_groups": 0,
+          "unweighted_vertices": null,
+          "max_weights_per_vertex": 0,
+          "loose_vertices": 0,
+          "connected_components": 3015,
+          "largest_components_vertices": [
+            165,
+            83,
+            75,
+            64,
+            59,
+            56,
+            52,
+            52,
+            51,
+            51,
+            50,
+            50
+          ],
+          "welded_topology": {
+            "unique_positions_1e6": 10841,
+            "components": 60,
+            "largest_components": [
+              {
+                "faces": 3420,
+                "min": [
+                  0.220458984375,
+                  -0.08374013751745224,
+                  0.14208984375
+                ],
+                "max": [
+                  0.499755859375,
+                  0.08374033123254776,
+                  0.30859375
+                ]
+              },
+              {
+                "faces": 2352,
+                "min": [
+                  -0.048583984375,
+                  -0.10913082212209702,
+                  0.01123046875
+                ],
+                "max": [
+                  0.191650390625,
+                  0.10375981032848358,
+                  0.15380859375
+                ]
+              },
+              {
+                "faces": 1370,
+                "min": [
+                  0.075439453125,
+                  -0.02563471719622612,
+                  0.20751953125
+                ],
+                "max": [
+                  0.199951171875,
+                  0.02416997216641903,
+                  0.3251953125
+                ]
+              },
+              {
+                "faces": 1088,
+                "min": [
+                  -0.0178222618997097,
+                  -0.058349546045064926,
+                  0.35205078125
+                ],
+                "max": [
+                  0.136962890625,
+                  -0.004150329157710075,
+                  0.40673828125
+                ]
+              },
+              {
+                "faces": 1059,
+                "min": [
+                  0.213134765625,
+                  -0.05737295746803284,
+                  0.001953125
+                ],
+                "max": [
+                  0.499267578125,
+                  0.05102545768022537,
+                  0.125
+                ]
+              },
+              {
+                "faces": 1005,
+                "min": [
+                  -0.119873046875,
+                  -0.02954099327325821,
+                  0.18408203125
+                ],
+                "max": [
+                  -0.061767578125,
+                  0.02954103983938694,
+                  0.41650390625
+                ]
+              },
+              {
+                "faces": 616,
+                "min": [
+                  0.215576171875,
+                  -0.013915957883000374,
+                  0.00732421875
+                ],
+                "max": [
+                  0.238037109375,
+                  0.008056698366999626,
+                  0.0751953125
+                ]
+              },
+              {
+                "faces": 546,
+                "min": [
+                  0.177978515625,
+                  -0.017822198569774628,
+                  0.30029296875
+                ],
+                "max": [
+                  0.217041015625,
+                  0.017822332680225372,
+                  0.3369140625
+                ]
+              },
+              {
+                "faces": 396,
+                "min": [
+                  0.0329589881002903,
+                  -0.02709956094622612,
+                  0.36181640625
+                ],
+                "max": [
+                  0.0427246131002903,
+                  -0.01098627969622612,
+                  0.37744140625
+                ]
+              },
+              {
+                "faces": 394,
+                "min": [
+                  -0.333251953125,
+                  -0.011962905526161194,
+                  0.0
+                ],
+                "max": [
+                  -0.309814453125,
+                  0.011962875723838806,
+                  0.0703125
+                ]
+              },
+              {
+                "faces": 351,
+                "min": [
+                  -0.335205078125,
+                  -0.01391601748764515,
+                  0.3134765625
+                ],
+                "max": [
+                  -0.307861328125,
+                  0.013916014693677425,
+                  0.32275390625
+                ]
+              },
+              {
+                "faces": 350,
+                "min": [
+                  0.036865234375,
+                  -0.015380811877548695,
+                  0.3291015625
+                ],
+                "max": [
+                  0.073974609375,
+                  0.01684575527906418,
+                  0.36669921875
+                ]
+              }
+            ],
+            "boundary_edges": 1339,
+            "nonmanifold_edges": 104,
+            "degenerate_faces": 6
+          },
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "shape_keys": [],
+          "armature_modifiers": []
+        }
+      ],
+      "armatures": [],
+      "loaded_images": [
+        {
+          "name": "道具_basecolor.jpg",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "packed": true
+        }
+      ],
+      "file": "道具.glb",
+      "bytes": 6229952,
+      "preview_index": 7,
+      "preview": "model_07.png"
+    }
+  ],
+  "pngs": [
+    {
+      "file": "resources\\1.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 7412560
+    },
+    {
+      "file": "resources\\4.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 7500491
+    },
+    {
+      "file": "resources\\ChatGPT 图像 2026年10月27日 23_38_38.png",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 1677724
+    },
+    {
+      "file": "resources\\ChatGPT 图像 2026年10月28日 08_53_37.png",
+      "width": 1312,
+      "height": 1199,
+      "bytes": 2078314
+    },
+    {
+      "file": "resources\\ChatGPT 图像 2026年10月28日 09_52_20.png",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 1990012
+    },
+    {
+      "file": "resources\\ChatGPT 图像 2026年10月28日 10_38_26.png",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 1958830
+    },
+    {
+      "file": "resources\\ChatGPT 图像 2026年10月28日 10_41_10.png",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 2022138
+    },
+    {
+      "file": "resources\\ChatGPT 图像 2026年10月28日 13_04_51.png",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 1898801
+    },
+    {
+      "file": "resources\\ChatGPT 图像 2026年10月28日 18_34_02.png",
+      "width": 1813,
+      "height": 868,
+      "bytes": 2033150
+    },
+    {
+      "file": "resources\\image_0.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 6806217
+    },
+    {
+      "file": "resources\\image_01.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 7304345
+    },
+    {
+      "file": "resources\\image_1.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 6835356
+    },
+    {
+      "file": "resources\\image_2.png",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 1698935
+    },
+    {
+      "file": "resources\\image_3.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 6514196
+    },
+    {
+      "file": "resources\\image_a.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 7412560
+    },
+    {
+      "file": "resources\\云海仙山\\image_0.png",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 1932643
+    },
+    {
+      "file": "resources\\云海仙山\\image_1.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 7631892
+    },
+    {
+      "file": "resources\\云海仙山\\image_2.png",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 1949880
+    },
+    {
+      "file": "resources\\云海仙山\\image_3.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 7764767
+    }
+  ],
+  "duplicate_groups": [
+    [
+      "resources\\1.png",
+      "resources\\image_a.png"
+    ]
+  ]
+}

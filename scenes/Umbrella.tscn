@@ -1,0 +1,86 @@
+[gd_scene load_steps=11 format=3 uid="uid://d3u2n6n8y8v8y"]
+
+[ext_resource type="Script" uid="uid://ltve7xvtulns" path="res://scripts/umbrella_attack.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://d2rvjauwwofi4" path="res://assets/refs/umbrella.png" id="2_uj4lg"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_umb"]
+radius = 30.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uj4lg"]
+atlas = ExtResource("2_uj4lg")
+region = Rect2(682, 0, 341, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_maexk"]
+atlas = ExtResource("2_uj4lg")
+region = Rect2(0, 512, 341, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u223b"]
+atlas = ExtResource("2_uj4lg")
+region = Rect2(341, 512, 341, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_btteu"]
+atlas = ExtResource("2_uj4lg")
+region = Rect2(0, 0, 341, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fgwf8"]
+atlas = ExtResource("2_uj4lg")
+region = Rect2(341, 0, 341, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sw8hd"]
+atlas = ExtResource("2_uj4lg")
+region = Rect2(682, 0, 341, 512)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_wlr7g"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uj4lg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_maexk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_u223b")
+}],
+"loop": false,
+"name": &"boom",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_btteu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fgwf8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_btteu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fgwf8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sw8hd")
+}],
+"loop": false,
+"name": &"move",
+"speed": 6.0
+}]
+
+[node name="Umbrella" type="Area2D" groups=["charge_attacks"]]
+script = ExtResource("1_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_umb")
+
+[node name="Polygon2D" type="Polygon2D" parent="."]
+visible = false
+polygon = PackedVector2Array(-30, 0, -21, -21, 0, -30, 21, -21, 30, 0, 21, 21, 0, 30, -21, 21)
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+visible = false
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+rotation = -1.5707964
+sprite_frames = SubResource("SpriteFrames_wlr7g")
+animation = &"move"

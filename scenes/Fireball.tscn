@@ -1,93 +1,113 @@
-[gd_scene load_steps=13 format=3 uid="uid://wfuha7dvtdbg"]
+[gd_scene load_steps=15 format=3 uid="uid://wfuha7dvtdbg"]
 
 [ext_resource type="Script" uid="uid://b6ro8uds4ijye" path="res://scripts/fireball.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://bpj8sie7daj3m" path="res://assets/effects/fireball.png" id="2_6se3a"]
+[ext_resource type="Shader" uid="uid://bex73sk6fugac" path="res://assets/shaders/fireball_core.gdshader" id="2_shader"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_noise"]
+noise_type = 2
+frequency = 0.05
+fractal_type = 0
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_fire"]
+seamless = true
+noise = SubResource("FastNoiseLite_noise")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fireball"]
+shader = ExtResource("2_shader")
+shader_parameter/base_color = Color(1, 0.4, 0.1, 1)
+shader_parameter/inner_color = Color(1, 0.9, 0.2, 1)
+shader_parameter/speed = 1.5
+shader_parameter/noise_img = SubResource("NoiseTexture2D_fire")
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_particles"]
+blend_mode = 1
+
+[sub_resource type="Curve" id="Curve_size"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), -2.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_size"]
+curve = SubResource("Curve_size")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_fire"]
+particle_flag_disable_z = true
+emission_shape = 1
+emission_sphere_radius = 15.0
+direction = Vector3(-1, 0, 0)
+spread = 15.0
+initial_velocity_min = 150.0
+initial_velocity_max = 300.0
+gravity = Vector3(0, 0, 0)
+scale_min = 5.0
+scale_max = 15.0
+scale_curve = SubResource("CurveTexture_size")
+color = Color(1, 0.6, 0.2, 1)
+turbulence_enabled = true
+turbulence_noise_strength = 2.0
+turbulence_noise_scale = 3.0
+
+[sub_resource type="Gradient" id="Gradient_sparks"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 0.5, 1, 1, 0.5, 0, 1, 0.5, 0, 0, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_sparks"]
+gradient = SubResource("Gradient_sparks")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_sparks"]
+particle_flag_disable_z = true
+emission_shape = 1
+emission_sphere_radius = 10.0
+direction = Vector3(-1, 0, 0)
+spread = 45.0
+initial_velocity_min = 200.0
+initial_velocity_max = 500.0
+gravity = Vector3(0, 0, 0)
+scale_min = 1.0
+scale_max = 3.0
+color_ramp = SubResource("GradientTexture1D_sparks")
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_fireball"]
 radius = 34.234486
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_6se3a"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(0, 0, 192, 240)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_2map7"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(192, 0, 192, 240)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_arubn"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(384, 0, 192, 240)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_v6c2k"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(576, 0, 192, 240)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_rfmch"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(768, 0, 192, 240)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_bl534"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(960, 0, 192, 240)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_j1r2c"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(1152, 0, 192, 240)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_4ws6w"]
-atlas = ExtResource("2_6se3a")
-region = Rect2(1344, 0, 192, 240)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_bl534"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_6se3a")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_2map7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_arubn")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v6c2k")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_rfmch")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_bl534")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_j1r2c")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_4ws6w")
-}],
-"loop": true,
-"name": &"default",
-"speed": 14.0
-}]
-
 [node name="Fireball" type="Area2D"]
 script = ExtResource("1_script")
+
+[node name="TrailParticles" type="GPUParticles2D" parent="."]
+material = SubResource("CanvasItemMaterial_particles")
+amount = 50
+process_material = SubResource("ParticleProcessMaterial_fire")
+lifetime = 0.5
+preprocess = 0.1
+randomness = 0.5
+fixed_fps = 60
+
+[node name="Sparks" type="GPUParticles2D" parent="."]
+material = SubResource("CanvasItemMaterial_particles")
+amount = 20
+process_material = SubResource("ParticleProcessMaterial_sparks")
+lifetime = 0.3
+preprocess = 0.1
+explosiveness = 0.1
+
+[node name="FireCore" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_fireball")
+offset_left = -40.0
+offset_top = -40.0
+offset_right = 40.0
+offset_bottom = 40.0
+pivot_offset = Vector2(40, 40)
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
 
 [node name="Shadow" type="Polygon2D" parent="."]
 modulate = Color(0, 0, 0, 0.235294)
 z_index = -1
-position = Vector2(11.929999, -25)
-scale = Vector2(0.6, 0.5)
+position = Vector2(0, 40)
+scale = Vector2(0.6, 0.3)
 antialiased = true
 polygon = PackedVector2Array(-30, -15, -21.21, -21.21, 0, -30, 21.21, -21.21, 30, -15, 36.21, 0, 30, 15, 21.21, 21.21, 0, 30, -21.21, 21.21, -30, 15, -36.21, 0)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_fireball")
-
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-position = Vector2(-11, -1)
-scale = Vector2(0.55711067, 0.512031)
-sprite_frames = SubResource("SpriteFrames_bl534")
-frame_progress = 0.0056976373
 
 [connection signal="body_entered" from="." to="." method="_on_body_entered"]

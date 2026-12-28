@@ -61,3 +61,7 @@ position = Vector2(-0.37499738, -0.6249884)
 scale = Vector2(0.47968757, 0.41943362)
 sprite_frames = SubResource("SpriteFrames_u4a8y")
 frame = 4
+
+[node name="Polygon2D" type="Polygon2D" parent="."]
+visible = false
+polygon = PackedVector2Array(-20, 0, 20, 0, 0, -40)

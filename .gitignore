@@ -1,6 +1,55 @@
-# Godot-specific ignores
+# Godot cache and local build outputs. The source packager reads two files here.
 .godot/
+/.rift-work/
+/build/*
+!/build/.gdignore
+!/build/Godot-LICENSE.txt
 *.translation
+export_credentials.cfg
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.dpapi
+*.key
+.env
+.env.*
+!.env.example
+
+# Locally installed motion capture, rigging and image tools
+/tools/ComfyUI-master/
+/tools/toyxyz_RGBMocap/
+/tools/toyxyz_RGBMocap-main/
+/tools/unirig-env/
+/tools/unirig-wheels/
+/tools/blender_addons/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+/tools/web_editor/temp_uploads/
+/tools/web_editor/static/uploads/
+
+# Local concept work and intermediate renders. Keep the actual model inputs.
+/assets/art_sources/
+/assets/refs/dt/
+/assets/refs/*.mp4
+/assets/animation_work/*
+!/assets/animation_work/.gdignore
+!/assets/animation_work/bride_sleeve_clearance_v46.blend
+!/assets/animation_work/老剑修_V5_比例修正.blend
+/resources/*
+!/resources/.gdignore
+!/resources/*.glb
+*.blend[0-9]*
+/docs/art_direction/prop_refs/
+/docs/art_direction/character_refs/*
+!/docs/art_direction/character_refs/beast_tamer_gourd_single_bell_v8.png
+!/docs/art_direction/character_refs/beast_tamer_spirit_fox_tripo_v1.png
+!/docs/art_direction/character_refs/beast_tamer_spirit_fox_tripo_v1.md
 
 # OS-specific ignores
 .DS_Store

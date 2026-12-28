@@ -20,6 +20,35 @@ def save_mask():
         return jsonify({'success': True, 'message': 'Image received on server'})
     return jsonify({'success': False})
 
+@app.route('/remove_bg_single', methods=['POST'])
+def remove_bg_single():
+    data = request.json
+    image_data = data.get('image') # base64 data url
+    if not image_data:
+        return jsonify({'success': False, 'error': 'No image data'})
+
+    try:
+        from rembg import remove
+        from PIL import Image
+        import io
+
+        # Extract base64
+        header, encoded = image_data.split(",", 1)
+        data = base64.b64decode(encoded)
+
+        # Process
+        input_pil = Image.open(io.BytesIO(data)).convert("RGBA")
+        output_pil = remove(input_pil)
+
+        # Convert back to base64
+        buffered = io.BytesIO()
+        output_pil.save(buffered, format="PNG")
+        img_str = base64.b64encode(buffered.getvalue()).decode('utf-8')
+
+        return jsonify({'success': True, 'image': f"data:image/png;base64,{img_str}"})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
 @app.route('/process_video', methods=['POST'])
 def process_video():
     if 'video' not in request.files:

@@ -12,6 +12,7 @@ const toleranceInput = document.getElementById('tolerance');
 const toleranceVal = document.getElementById('toleranceVal');
 const eraserBtn = document.getElementById('eraserBtn');
 const selectBtn = document.getElementById('selectBtn');
+const aiRemoveBgBtn = document.getElementById('aiRemoveBgBtn');
 const undoBtn = document.getElementById('undoBtn');
 const brushSizeInput = document.getElementById('brushSize');
 const sliceBtn = document.getElementById('sliceBtn');
@@ -21,6 +22,8 @@ const downloadEditorBtn = document.getElementById('downloadEditorBtn');
 const applyChangesBtn = document.getElementById('applyChangesBtn');
 
 // Composer Toolbar
+const canvasWidthInput = document.getElementById('canvasWidthInput');
+const canvasHeightInput = document.getElementById('canvasHeightInput');
 const gridToggle = document.getElementById('gridToggle');
 const gridColsInput = document.getElementById('gridColsInput');
 const gridRowsInput = document.getElementById('gridRowsInput');
@@ -37,6 +40,18 @@ const applyGlobalScaleBtn = document.getElementById('applyGlobalScaleBtn');
 const framePropsPanel = document.getElementById('framePropsPanel');
 const noFrameSelectedHint = document.getElementById('noFrameSelectedHint');
 const composerFrameList = document.getElementById('composerFrameList');
+
+// Refine Modal
+const refineModal = document.getElementById('refineModal');
+const closeRefineModal = document.getElementById('closeRefineModal');
+const modalCanvas = document.getElementById('modalCanvas');
+const modCtx = modalCanvas.getContext('2d');
+const modalTolerance = document.getElementById('modalTolerance');
+const modalToleranceVal = document.getElementById('modalToleranceVal');
+const modalEraserBtn = document.getElementById('modalEraserBtn');
+const modalBrushSize = document.getElementById('modalBrushSize');
+const modalResetBtn = document.getElementById('modalResetBtn');
+const modalSaveBtn = document.getElementById('modalSaveBtn');
 
 // Video elements
 const videoFileInput = document.getElementById('videoFileInput');
@@ -57,6 +72,14 @@ const eraserCanvas = document.createElement('canvas'); // Persistent manual eras
 const erCtx = eraserCanvas.getContext('2d');
 const displayCanvas = document.createElement('canvas'); // Temp buffer for clean + eraser
 const dsCtx = displayCanvas.getContext('2d');
+
+// Refine Modal State
+let modalOriginalCanvas = document.createElement('canvas'); // Backup of the frame's original pixels
+let modalEraserCanvas = document.createElement('canvas'); // Current erasures in modal
+let modErCtx = modalEraserCanvas.getContext('2d');
+let isModalDrawing = false;
+let modalTool = 'none';
+let currentRefineIndex = -1;
 
 let frames = []; // { canvas, x, y, w, h, scale, anchorX, anchorY }
 let selectedFrameIndex = -1;
@@ -224,6 +247,48 @@ toleranceInput.addEventListener('input', renderAll);
 // When slider release, save undo state
 toleranceInput.addEventListener('change', saveUndoState);
 
+aiRemoveBgBtn.onclick = async () => {
+    if (!baseImage.src) return;
+
+    aiRemoveBgBtn.disabled = true;
+    aiRemoveBgBtn.textContent = '处理中...';
+
+    try {
+        const response = await fetch('/remove_bg_single', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: baseImage.src })
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            saveUndoState();
+            loadToEditor(data.image);
+
+            // Auto update collection if we are editing a collection item
+            if (selectedFrameIndex !== -1) {
+                const tempImg = new Image();
+                tempImg.onload = () => {
+                    const frameCanvas = document.createElement('canvas');
+                    frameCanvas.width = tempImg.width;
+                    frameCanvas.height = tempImg.height;
+                    frameCanvas.getContext('2d').drawImage(tempImg, 0, 0);
+                    frames[selectedFrameIndex].canvas = frameCanvas;
+                    updateCollectionUI();
+                };
+                tempImg.src = data.image;
+            }
+        } else {
+            alert('AI 去底失败: ' + data.error);
+        }
+    } catch (e) {
+        alert('请求出错: ' + e);
+    } finally {
+        aiRemoveBgBtn.disabled = false;
+        aiRemoveBgBtn.textContent = 'AI 一键去底';
+    }
+};
+
 // Tool Selection
 eraserBtn.onclick = () => { currentTool = currentTool === 'eraser' ? 'none' : 'eraser'; updateToolUI(); };
 selectBtn.onclick = () => { currentTool = currentTool === 'select' ? 'none' : 'select'; updateToolUI(); };
@@ -340,6 +405,19 @@ function updateCollectionUI() {
             updateCollectionUI();
             document.querySelector('.tab-btn[data-tab="editor"]').click();
         };
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.innerHTML = '×';
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.onclick = (e) => {
+            e.stopPropagation();
+            frames.splice(i, 1);
+            if (selectedFrameIndex === i) selectedFrameIndex = -1;
+            else if (selectedFrameIndex > i) selectedFrameIndex--;
+            updateCollectionUI();
+        };
+        li.appendChild(deleteBtn);
+
         collectionList.appendChild(li);
     });
 }
@@ -355,14 +433,20 @@ function updateComposerFrameListUI() {
         const imgHtml = `<img src="${f.canvas.toDataURL()}">`;
         const infoHtml = `<div class="info">帧 ${i+1}</div>`;
         const eyeHtml = `<button class="eye-btn" title="预览显示/隐藏">${f.visible ? '👁️' : '🚫'}</button>`;
+        const refineHtml = `<button class="refine-btn">精修</button>`;
         
-        li.innerHTML = imgHtml + infoHtml + eyeHtml;
+        li.innerHTML = imgHtml + infoHtml + eyeHtml + refineHtml;
         
         li.querySelector('.eye-btn').onclick = (e) => {
             e.stopPropagation();
             f.visible = !f.visible;
             updateComposerFrameListUI();
             renderComposer();
+        };
+
+        li.querySelector('.refine-btn').onclick = (e) => {
+            e.stopPropagation();
+            openRefineModal(i);
         };
 
         li.onclick = () => {
@@ -372,6 +456,148 @@ function updateComposerFrameListUI() {
         };
         composerFrameList.appendChild(li);
     });
+}
+
+// --- Refine Modal Logic ---
+
+function openRefineModal(index) {
+    currentRefineIndex = index;
+    const frame = frames[index];
+
+    // Setup canvases
+    modalCanvas.width = frame.w;
+    modalCanvas.height = frame.h;
+    modalOriginalCanvas.width = frame.w;
+    modalOriginalCanvas.height = frame.h;
+    modalEraserCanvas.width = frame.w;
+    modalEraserCanvas.height = frame.h;
+
+    // Copy original image
+    modalOriginalCanvas.getContext('2d').drawImage(frame.canvas, 0, 0);
+    modErCtx.clearRect(0, 0, frame.w, frame.h);
+
+    // Reset controls
+    modalTolerance.value = 0;
+    modalToleranceVal.textContent = '0';
+    modalTool = 'none';
+    updateModalToolUI();
+
+    renderModal();
+    refineModal.style.display = 'block';
+}
+
+function renderModal() {
+    const w = modalCanvas.width;
+    const h = modalCanvas.height;
+
+    modCtx.clearRect(0, 0, w, h);
+
+    // 1. Draw base with tolerance removal if any
+    const tolerance = parseInt(modalTolerance.value);
+    if (tolerance > 0) {
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+        const tempCtx = tempCanvas.getContext('2d');
+        tempCtx.drawImage(modalOriginalCanvas, 0, 0);
+
+        const imgData = tempCtx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const targetR = data[0], targetG = data[1], targetB = data[2];
+
+        for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i+1], b = data[i+2];
+            const diff = Math.abs(r - targetR) + Math.abs(g - targetG) + Math.abs(b - targetB);
+            if (diff < tolerance) data[i+3] = 0;
+        }
+        tempCtx.putImageData(imgData, 0, 0);
+        modCtx.drawImage(tempCanvas, 0, 0);
+    } else {
+        modCtx.drawImage(modalOriginalCanvas, 0, 0);
+    }
+
+    // 2. Apply manual eraser
+    modCtx.save();
+    modCtx.globalCompositeOperation = 'destination-out';
+    modCtx.drawImage(modalEraserCanvas, 0, 0);
+    modCtx.restore();
+}
+
+function updateModalToolUI() {
+    modalEraserBtn.classList.toggle('active', modalTool === 'eraser');
+}
+
+modalTolerance.oninput = () => {
+    modalToleranceVal.textContent = modalTolerance.value;
+    renderModal();
+};
+
+modalEraserBtn.onclick = () => {
+    modalTool = modalTool === 'eraser' ? 'none' : 'eraser';
+    updateModalToolUI();
+};
+
+modalResetBtn.onclick = () => {
+    modErCtx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+    modalTolerance.value = 0;
+    modalToleranceVal.textContent = '0';
+    renderModal();
+};
+
+modalSaveBtn.onclick = () => {
+    if (currentRefineIndex === -1) return;
+
+    // Create new canvas for the frame
+    const newCanvas = document.createElement('canvas');
+    newCanvas.width = modalCanvas.width;
+    newCanvas.height = modalCanvas.height;
+    newCanvas.getContext('2d').drawImage(modalCanvas, 0, 0);
+
+    frames[currentRefineIndex].canvas = newCanvas;
+
+    refineModal.style.display = 'none';
+    updateComposerFrameListUI();
+    renderComposer();
+};
+
+closeRefineModal.onclick = () => {
+    refineModal.style.display = 'none';
+};
+
+window.onclick = (event) => {
+    if (event.target == refineModal) {
+        refineModal.style.display = 'none';
+    }
+};
+
+// Modal drawing
+modalCanvas.addEventListener('mousedown', (e) => {
+    if (modalTool !== 'eraser') return;
+    isModalDrawing = true;
+    drawOnModal(e);
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (!isModalDrawing) return;
+    drawOnModal(e);
+});
+
+window.addEventListener('mouseup', () => {
+    isModalDrawing = false;
+});
+
+function drawOnModal(e) {
+    const rect = modalCanvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (modalCanvas.width / rect.width);
+    const y = (e.clientY - rect.top) * (modalCanvas.height / rect.height);
+
+    const size = parseInt(modalBrushSize.value);
+
+    modErCtx.fillStyle = 'black';
+    modErCtx.beginPath();
+    modErCtx.arc(x, y, size, 0, Math.PI * 2);
+    modErCtx.fill();
+    renderModal();
 }
 
 clearCollectionBtn.onclick = () => { frames = []; selectedFrameIndex = -1; updateCollectionUI(); if(document.querySelector('.tab-btn[data-tab="composer"]').classList.contains('active')) renderComposer(); };
@@ -493,12 +719,16 @@ extractVideoFramesBtn.onclick = async () => {
 // --- Composer Logic ---
 
 function renderComposer(forExport = false) {
-    compCtx.clearRect(0, 0, 1024, 1024);
+    // 设置画布尺寸
+    composerCanvas.width = parseInt(canvasWidthInput.value) || 1024;
+    composerCanvas.height = parseInt(canvasHeightInput.value) || 1024;
+
+    compCtx.clearRect(0, 0, composerCanvas.width, composerCanvas.height);
     if (gridToggle.checked && !forExport) {
         const cols = parseInt(gridColsInput.value) || 1;
         const rows = parseInt(gridRowsInput.value) || 1;
-        const cellW = 1024 / cols;
-        const cellH = 1024 / rows;
+        const cellW = composerCanvas.width / cols;
+        const cellH = composerCanvas.height / rows;
 
         compCtx.strokeStyle = '#333';
         compCtx.lineWidth = 1;
@@ -506,12 +736,12 @@ function renderComposer(forExport = false) {
         // Draw columns
         for (let i = 0; i <= cols; i++) {
             const x = i * cellW;
-            compCtx.beginPath(); compCtx.moveTo(x, 0); compCtx.lineTo(x, 1024); compCtx.stroke();
+            compCtx.beginPath(); compCtx.moveTo(x, 0); compCtx.lineTo(x, composerCanvas.height); compCtx.stroke();
         }
         // Draw rows
         for (let i = 0; i <= rows; i++) {
             const y = i * cellH;
-            compCtx.beginPath(); compCtx.moveTo(0, y); compCtx.lineTo(1024, y); compCtx.stroke();
+            compCtx.beginPath(); compCtx.moveTo(0, y); compCtx.lineTo(composerCanvas.width, y); compCtx.stroke();
         }
     }
 
@@ -552,6 +782,10 @@ function renderComposer(forExport = false) {
         deleteFrameBtn.disabled = true;
     }
 }
+
+// Update canvas size on input change
+canvasWidthInput.addEventListener('change', renderComposer);
+canvasHeightInput.addEventListener('change', renderComposer);
 
 composerCanvas.addEventListener('mousedown', (e) => {
     const rect = composerCanvas.getBoundingClientRect();
@@ -690,15 +924,11 @@ requestAnimationFrame(animate);
 fpsSlider.oninput = () => fpsVal.textContent = fpsSlider.value;
 
 downloadSheetBtn.onclick = () => {
-    // 1. Render the "Clean" version for export (this will hide grid, anchors, and selection)
-    renderComposer(true);
-    
-    // 2. Download
+    if (frames.length === 0) return;
+    renderComposer(true); // Render without grid and selections
     const link = document.createElement('a');
-    link.download = 'spritesheet_master.png';
+    link.download = 'spritesheet.png';
     link.href = composerCanvas.toDataURL();
     link.click();
-    
-    // 3. Restore UI state
-    renderComposer(false);
+    renderComposer(); // Restore grid
 };

@@ -1,15 +1,52 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=10 format=3 uid="uid://bxwq410lthjb4"]
 
-[ext_resource type="Script" path="res://scripts/bullet.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/characters/jianxiu/bullet.png" id="2_p1sfj"]
+[ext_resource type="Script" uid="uid://cfn4r8tohtyxh" path="res://scripts/bullet.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://5doyy7mb775t" path="res://assets/characters/jianxiu/bullet.png" id="2_p1sfj"]
+[ext_resource type="Texture2D" uid="uid://ccybt4tp08ab1" path="res://assets/characters/nvgui/bullet.png" id="3_4utqk"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_bullet"]
 size = Vector2(42.75, 112.75)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_51h0o"]
+atlas = ExtResource("3_4utqk")
+region = Rect2(0, 0, 256, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4m4t0"]
+atlas = ExtResource("3_4utqk")
+region = Rect2(256, 0, 256, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_o3y3k"]
+atlas = ExtResource("3_4utqk")
+region = Rect2(512, 0, 256, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_adu8d"]
+atlas = ExtResource("3_4utqk")
+region = Rect2(768, 0, 256, 1024)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_snae7"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_51h0o")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4m4t0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_o3y3k")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_adu8d")
+}],
+"loop": true,
+"name": &"default",
+"speed": 8.0
+}]
+
 [node name="Bullet" type="Area2D"]
 script = ExtResource("1_script")
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
+[node name="jx" type="Sprite2D" parent="."]
 position = Vector2(-0.1875, -2.0781288)
 scale = Vector2(0.22692871, 0.11312867)
 texture = ExtResource("2_p1sfj")
@@ -18,5 +55,11 @@ texture = ExtResource("2_p1sfj")
 position = Vector2(-0.375, -0.625)
 shape = SubResource("RectangleShape2D_bullet")
 
-[connection signal="area_entered" from="." to="." method="_on_area_entered"]
+[node name="ng" type="AnimatedSprite2D" parent="."]
+position = Vector2(-0.5000044, -34.499996)
+scale = Vector2(0.17578128, 0.16308595)
+sprite_frames = SubResource("SpriteFrames_snae7")
+frame = 3
+frame_progress = 1.0
 
+[connection signal="area_entered" from="." to="." method="_on_area_entered"]

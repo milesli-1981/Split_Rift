@@ -1,0 +1,28 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/enemy_death_particles.gdshader" id="1_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_death"]
+shader = ExtResource("1_shader")
+shader_parameter/emission_box_extents = 30.0
+shader_parameter/velocity_multiplier = 1.0
+
+[sub_resource type="GDScript" id="GDScript_cleanup"]
+script/source = "extends GPUParticles2D
+
+func _ready():
+	emitting = true
+	await get_tree().create_timer(lifetime).timeout
+	queue_free()
+"
+
+[node name="EnemyDeathVFX" type="GPUParticles2D"]
+emitting = false
+amount = 200
+process_material = SubResource("ShaderMaterial_death")
+lifetime = 1.0
+one_shot = true
+explosiveness = 0.9
+fixed_fps = 60
+interpolate = false
+script = SubResource("GDScript_cleanup")

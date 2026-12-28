@@ -26,21 +26,61 @@ func _ready():
 	update_visuals()
 
 func update_visuals():
-	# 绉婚櫎鎵€鏈?modulate 棰滆壊鐗规晥浠ｇ爜锛岀伀鐞冪幇鍦ㄤ娇鐢ㄥ師濮嬪姩鐢婚鑹?
-	var anim = get_node_or_null("AnimatedSprite2D")
-	if anim:
-		if anim.sprite_frames and anim.sprite_frames.has_animation("default"):
-			anim.sprite_frames.set_animation_loop("default", true)
-		anim.play("default")
+	var core = get_node_or_null("FireCore")
+	var trail = get_node_or_null("TrailParticles")
+	var sparks = get_node_or_null("Sparks")
 
-	# 鍒濆澶у皬涓嶇缉鏀?(Level 1 = 1.0)锛屼箣鍚庢瘡绾у鍔?15%
+	var base_col = Color(1, 0.4, 0.1) # Default Orange/Yellow
+	var inner_col = Color(1, 0.9, 0.2)
+
+	# According to design doc: 1P Yellow, 2P Purple
+	if sender_player_id == 1:
+		base_col = Color(1, 0.7, 0.1)
+		inner_col = Color(1, 1, 0.5)
+	else:
+		base_col = Color(0.7, 0.2, 1)
+		inner_col = Color(0.9, 0.7, 1)
+
+	if fireball_type == FireballType.REVERSE:
+		# Reverse is faster and green-ish
+		base_col = Color(0.1, 1, 0.4)
+		inner_col = Color(0.6, 1, 0.8)
+	elif fireball_type == FireballType.EXTRA:
+		base_col = Color(1, 0.1, 0.1)
+		inner_col = Color(1, 0.5, 0.5)
+	elif fireball_type == FireballType.BOSS:
+		base_col = Color(0.2, 0.2, 0.2)
+		inner_col = Color(1, 0, 0)
+
+	if core and core.material is ShaderMaterial:
+		core.material = core.material.duplicate()
+		core.material.set_shader_parameter("base_color", base_col)
+		core.material.set_shader_parameter("inner_color", inner_col)
+
+	if trail and trail is GPUParticles2D:
+		trail.process_material = trail.process_material.duplicate()
+		trail.process_material.color = inner_col
+
+	if sparks and sparks is GPUParticles2D:
+		sparks.process_material = sparks.process_material.duplicate()
+		var gradient_tex = sparks.process_material.color_ramp as GradientTexture1D
+		if gradient_tex:
+			var gradient = gradient_tex.gradient.duplicate()
+			gradient.set_color(0, inner_col)
+			gradient.set_color(1, base_col)
+			var faded = base_col
+			faded.a = 0
+			gradient.set_color(2, faded)
+
+			var new_tex = GradientTexture1D.new()
+			new_tex.gradient = gradient
+			sparks.process_material.color_ramp = new_tex
+
+	# Level scaling
 	var level_scale = 1.0 + (level - 1) * 0.15
 	scale = Vector2.ONE * level_scale
 
-	health = 3 # 3 hits to reflect as requested
-	match fireball_type:
-		FireballType.REVERSE:
-			speed *= 1.3 # Faster
+	health = 3
 
 func launch_parabolic(start: Vector2, target: Vector2, height: float, duration: float):
 	start_point = start

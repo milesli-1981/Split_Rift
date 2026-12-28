@@ -5,22 +5,37 @@ extends Area2D
 var player_id: int = 1
 var bullet_index: int = 0
 
+var bullet_type: String = "jx"
+
 func _ready():
 	_setup_shadow()
-	if has_node("Sprite2D"):
-		var sprite = $Sprite2D
-		# 如果编辑器中没有设置纹理，才加载默认子弹图集
-		if sprite.texture == null:
-			sprite.texture = load("res://assets/characters/jianxiu/bullet.png")
-			sprite.hframes = 8
-			sprite.vframes = 4
-			sprite.frame = bullet_index
-		
-		# 涓嶅啀寮哄埗閲嶇疆 scale 涓?1.0锛屽皧閲嶇紪杈戝櫒涓殑璁剧疆
-		# 涓嶅啀寮哄埗璁剧疆 frame锛岄櫎闈炴槸浣跨敤浜嗛粯璁ゅ浘闆?
+	_init_visuals()
 
-	# 缁熶竴瀛愬脊鏍硅妭鐐圭缉鏀句负 1.0
+	# 统一子弹根节点缩放为 1.0
 	scale = Vector2(1.0, 1.0)
+
+func _init_visuals():
+	# 隐藏所有视觉节点
+	if has_node("jx"): $jx.visible = false
+	if has_node("ng"): $ng.visible = false
+
+	# 根据 bullet_type 显示对应的节点
+	if has_node(bullet_type):
+		var node = get_node(bullet_type)
+		node.visible = true
+		if node is AnimatedSprite2D:
+			node.play("default")
+		elif node is Sprite2D and bullet_type == "jx":
+			# 保持原来的 jx 子弹逻辑，如果需要的话
+			if node.texture == null:
+				node.texture = load("res://assets/characters/jianxiu/bullet.png")
+				node.hframes = 8
+				node.vframes = 4
+				node.frame = bullet_index
+	else:
+		# 兜底显示 jx
+		if has_node("jx"):
+			$jx.visible = true
 
 func _process(delta):
 	position.y -= speed * delta

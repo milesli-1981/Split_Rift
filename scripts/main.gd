@@ -23,6 +23,7 @@ const COMBO_RESET_TIME: float = 1.5
 @export var extra_attack_scene: PackedScene = preload("res://scenes/ExtraAttack.tscn")
 @export var charge_attack_scene: PackedScene = preload("res://scenes/ChargeAttack.tscn")
 @export var void_rift_scene: PackedScene = preload("res://scenes/VoidRift.tscn")
+@export var umbrella_scene: PackedScene = preload("res://scenes/Umbrella.tscn")
 
 func _ready():
 	# Share the world between viewports
@@ -291,6 +292,13 @@ func send_opponent_attack(target_id: int, type_str: String, source_pos: Vector2,
 		world.add_child(ex)
 
 func spawn_charge_attack(player_id: int, type_str: String, pos: Vector2, sender_player: Node2D):
+	if type_str == "UMBRELLA" and umbrella_scene:
+		var umb = umbrella_scene.instantiate()
+		umb.sender_player_id = player_id
+		umb.global_position = pos
+		world.add_child(umb)
+		return umb
+
 	if not charge_attack_scene: return null
 	
 	var charge = charge_attack_scene.instantiate()
@@ -302,7 +310,7 @@ func spawn_charge_attack(player_id: int, type_str: String, pos: Vector2, sender_
 	# Map string to enum
 	var type_map = {
 		"WAVE": 0, "LASER": 1, "MINE": 2, "SPIRAL": 3, 
-		"SWARM": 4, "PIG": 5, "PLANE": 6, "RABBIT": 7, "GROW": 8
+		"SWARM": 4, "PIG": 5, "PLANE": 6, "RABBIT": 7, "GROW": 8, "UMBRELLA": 9
 	}
 	charge.type = type_map.get(type_str, 0)
 	

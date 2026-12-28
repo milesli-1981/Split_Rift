@@ -1,6 +1,27 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/explosion.gd" id="1_script"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[sub_resource type="Curve" id="Curve_exp"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), -2.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_exp"]
+curve = SubResource("Curve_exp")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_exp"]
+particle_flag_disable_z = true
+spread = 180.0
+initial_velocity_min = 200.0
+initial_velocity_max = 400.0
+gravity = Vector3(0, 0, 0)
+scale_min = 10.0
+scale_max = 30.0
+scale_curve = SubResource("CurveTexture_exp")
+color = Color(1, 0.6, 0.2, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_explosion"]
 radius = 60.0
@@ -8,13 +29,14 @@ radius = 60.0
 [node name="Explosion" type="Area2D"]
 script = ExtResource("1_script")
 
-[node name="ColorRect" type="ColorRect" parent="."]
-offset_left = -20.0
-offset_top = -20.0
-offset_right = 20.0
-offset_bottom = 20.0
-pivot_offset = Vector2(20, 20)
-color = Color(1, 0.6, 0, 1)
+[node name="ExplosionParticles" type="GPUParticles2D" parent="."]
+material = SubResource("CanvasItemMaterial_add")
+emitting = false
+amount = 40
+process_material = SubResource("ParticleProcessMaterial_exp")
+lifetime = 0.5
+one_shot = true
+explosiveness = 0.9
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_explosion")

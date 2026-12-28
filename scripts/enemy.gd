@@ -8,6 +8,8 @@ enum MovementType { STRAIGHT, SINE, ZIGZAG, CIRCLE, RAVEN }
 @export var amplitude: float = 120.0
 @export var frequency: float = 4.0
 @export var explosion_scene: PackedScene = preload("res://scenes/Explosion.tscn")
+@export var death_vfx_scene: PackedScene = preload("res://scenes/EnemyDeathVFX.tscn")
+@export var shield_scene: PackedScene = preload("res://shield/shield.tscn")
 
 var time_passed: float = 0.0
 var spawn_offset: float = 0.0
@@ -32,6 +34,9 @@ var is_death: bool = false # NEW: Is the Grim Reaper
 var is_dying: bool = false # NEW: Is playing destroy animation
 var death_source_player_id: int = 0
 var death_current_combo: int = 0
+
+var has_shield: bool = false
+var shield_instance: Node2D = null
 
 func _ready():
 	add_to_group("enemies")
@@ -66,6 +71,49 @@ func _ready():
 
 	# Determine lane based on position
 	player_lane = 1 if position.x < 800 else 2
+
+	# Randomly give shield to some enemies (e.g., 20% chance)
+	if randf() < 0.2:
+		apply_shield()
+
+func apply_shield():
+	if not shield_scene or has_shield: return
+
+	has_shield = true
+	shield_instance = shield_scene.instantiate()
+	add_child(shield_instance)
+
+	# Adjust shield size to match enemy
+	var sprite = _get_active_sprite()
+	if sprite:
+		# Calculate the size of the sprite
+		var sprite_size = Vector2.ZERO
+		if sprite is AnimatedSprite2D:
+			var frames = sprite.sprite_frames
+			if frames:
+				var tex = frames.get_frame_texture(sprite.animation, sprite.frame)
+				if tex:
+					sprite_size = tex.get_size() * sprite.scale
+		elif sprite is Sprite2D:
+			if sprite.texture:
+				sprite_size = sprite.texture.get_size() * sprite.scale
+
+		if sprite_size != Vector2.ZERO:
+			# Shield.tscn seems to be around 256x256 or based on a texture
+			# We want the shield to be slightly larger than the sprite
+			var max_dim = max(sprite_size.x, sprite_size.y)
+			# Assuming the shield's visual part is roughly 256 pixels in its own scene
+			var target_shield_scale = (max_dim * 1.2) / 256.0
+			shield_instance.scale = Vector2.ONE * target_shield_scale
+
+			# Center the shield on the sprite's position
+			shield_instance.position = sprite.position
+		else:
+			shield_instance.scale = Vector2.ONE * 0.5
+	else:
+		shield_instance.scale = Vector2.ONE * 0.5
+
+	shield_instance.z_index = 1 # Show in front of enemy
 
 func _update_raven_target():
 	var main = get_tree().root.find_child("Main", true, false)
@@ -263,8 +311,9 @@ func update_visuals():
 	elif is_fever_ball:
 		sprite.modulate = Color(0, 0.5, 1)
 
-	# Visual feedback: scale down based on health
-	var scale_factor = 0.5 + (float(health) / 5.0) * 0.5
+	# Visual feedback: scale down based on health (clamped to 0)
+	var health_ratio = clamp(float(health) / float(max_health), 0.0, 1.0)
+	var scale_factor = 0.5 + health_ratio * 0.5
 	var final_scale = initial_scale * scale_factor
 	
 	if is_bubble:
@@ -292,6 +341,23 @@ func take_damage(amount, source_player_id: int = 0, current_combo: int = 0):
 		# Flash bubble pop
 		var pop_tween = create_tween()
 		pop_tween.tween_property(self, "modulate:a", 1.0, 0.1)
+		return
+
+	if has_shield:
+		# Shield absorbs one hit
+		has_shield = false
+		if shield_instance:
+			# Play a small "shatter" effect or just fade out
+			var shield_tween = create_tween()
+			shield_tween.tween_property(shield_instance, "modulate:a", 0.0, 0.2)
+			shield_tween.tween_callback(shield_instance.queue_free)
+
+		# Optional: small flash on enemy but no health reduction
+		var sprite = _get_active_sprite()
+		if sprite:
+			var flash_tween = create_tween()
+			flash_tween.tween_property(sprite, "modulate", Color(2.0, 2.0, 5.0), 0.1) # Blue-ish flash
+			flash_tween.chain().tween_callback(update_visuals)
 		return
 
 	health -= amount
@@ -372,8 +438,36 @@ func _finalize_death(source_player_id: int = 0, current_combo: int = 0):
 	if main and main.has_method("update_player_combo"):
 		main.update_player_combo(source_player_id, current_combo + 1, global_position)
 
+	_spawn_death_vfx()
 	explode(source_player_id, current_combo + 1)
 	queue_free()
+
+func _spawn_death_vfx():
+	if not death_vfx_scene: return
+
+	var vfx = death_vfx_scene.instantiate()
+	vfx.global_position = global_position
+
+	# Try to get the texture from active sprite to pass to particles
+	var sprite = _get_active_sprite()
+	if sprite:
+		var tex: Texture2D = null
+		if sprite is AnimatedSprite2D:
+			var frames = sprite.sprite_frames
+			if frames:
+				tex = frames.get_frame_texture(sprite.animation, sprite.frame)
+		elif sprite is Sprite2D:
+			tex = sprite.texture
+
+		if tex and vfx.process_material is ShaderMaterial:
+			vfx.process_material.set_shader_parameter("sprite_texture", tex)
+			# Scale emission box by sprite scale
+			var base_size = 30.0
+			if tex:
+				base_size = max(tex.get_width(), tex.get_height()) * 0.2
+			vfx.process_material.set_shader_parameter("emission_box_extents", base_size * scale.x)
+
+	get_parent().add_child(vfx)
 
 func explode(source_player_id: int, combo_count: int):
 	if explosion_scene:

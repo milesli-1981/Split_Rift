@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#102c30">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>裂隙斗法 · 手机对战</title>
+  <link rel="icon" href="/p1.png">
+  <link rel="stylesheet" href="/mobile.css">
+  <script type="module" src="/game.js"></script>
+</head>
+<body>
+  <main>
+    <section id="pair" class="page">
+      <div class="paper login">
+        <div class="kicker">S P L I T　R I F T</div>
+        <h1>裂隙斗法</h1>
+        <div class="rule">手机对战</div>
+        <p id="notice" role="status">请输入电脑显示的六位房间码</p>
+        <form id="join">
+          <input id="pin" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="房间码" aria-label="房间码" autocomplete="off">
+          <button class="primary">加入对局</button>
+        </form>
+        <p id="networkNote" class="note">请让手机和电脑接入同一个局域网。</p>
+      </div>
+    </section>
+
+    <section id="lobby" class="page" hidden>
+      <div class="paper choose">
+        <div class="cap"><div class="kicker">裂 隙 斗 法</div><button class="link" id="leave">离开</button></div>
+        <h1>择一人出战</h1>
+        <div id="match" class="rule"></div>
+        <div id="heroes" aria-label="手机选角"></div>
+        <div id="skill"></div>
+        <p id="desc"></p>
+        <button id="ready" class="primary">准备出战</button>
+        <p id="hint" class="note" role="status">左手移动，右手蓄力或施放大招，默认自动射击。</p>
+      </div>
+    </section>
+
+    <section id="battle" hidden>
+      <header>
+        <div class="pilot">
+          <span id="me"></span>
+          <div id="mylife" class="life"></div>
+        </div>
+        <div class="clock"><b id="clock">2:00</b><small id="delay">局域网</small></div>
+        <div class="pilot opponent">
+          <span id="foe"></span>
+          <div id="theirlife" class="life"></div>
+        </div>
+        <button id="pause" aria-label="暂停"><i></i><i></i></button>
+      </header>
+      <div id="frame">
+        <canvas id="lane" width="800" height="900" aria-label="手机玩家的战场"></canvas>
+        <div id="veil" hidden><strong id="headline"></strong><span id="caption"></span></div>
+      </div>
+      <div id="status">
+        <span id="score"></span>
+        <span id="chain"></span>
+        <span id="chargeInfo"></span>
+        <div id="meter"><div></div></div>
+      </div>
+      <div id="controls">
+        <div id="stick" aria-label="移动摇杆"><div id="base"><div id="knob"></div></div></div>
+        <div id="actions">
+          <button id="stop">停射</button>
+          <button id="bomb">大招<small id="stock"></small></button>
+          <button id="hold">蓄力<small id="level"></small></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="page" hidden>
+      <div class="paper end">
+        <div class="kicker">裂 隙 斗 法</div>
+        <h1 id="verdict"></h1>
+        <div class="rule" id="reason"></div>
+        <div id="totals"></div>
+        <p class="note" id="next"></p>
+        <button class="primary" id="exit">离开房间</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
