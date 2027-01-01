@@ -233,6 +233,7 @@ void fragment(){
 	c=mix(c,vec3(.072,.113,.232),air*(1.-.59*ember));
 	c*=1.051-.092*night.z;
 	c*=.78+.21*smoothstep(23.,164.,abs(x));
-	if(night.w<.61)c/=1.+c*.416;
+	// Ease the highlight shoulder through fades so lanterns never pop.
+	c/=1.+c*.416*(1.-smoothstep(.75,.88,night.w));
 	ALBEDO=c*night.w;
 }

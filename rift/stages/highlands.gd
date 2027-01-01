@@ -90,7 +90,8 @@ func _init(stage:int):
 func flow(c:C):
 	var mat=shaders[c.side]
 	mat.set_shader_parameter("lens",Vector4(c.pitch.x,c.pitch.y,c.view.z,c.bend.x))
-	mat.set_shader_parameter("path",Vector4(c.clock,c.side,c.altitude,(1.-.68*(1.-c.gain))*(1. if c.touring else .68)))
+	var exposure=1. if c.touring else (.82 if c.level==3 else .94)
+	mat.set_shader_parameter("path",Vector4(c.clock,c.side,c.altitude,(1.-.68*(1.-c.gain))*exposure))
 	for i in sites.size():
 		var entry=sites[i]
 		var n=groups[c.side][i]

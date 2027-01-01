@@ -206,7 +206,7 @@ func flow(route:Course):
 	var lane=route.side
 	var mat=inks[lane]
 	var plot=sets[lane]
-	var exposure=1. if route.touring else (.515 if route.soft else .59)
+	var exposure=1. if route.touring else (.76 if route.soft else .84)
 	var cover=(.9-.69*(1.-route.gain))*exposure
 	if route.step==0:cover=.88*exposure
 	var mm:MultiMesh=returns[lane].multimesh

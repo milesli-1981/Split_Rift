@@ -299,16 +299,19 @@ void fragment(){
 	// Different depths move through the frame at different speeds.
 	float near_mist=smoothstep(.54,.86,veil+.081*fog);
 	c=mix(c,air,near_mist*(.08+.19*day+.112*flank));
-	c=mix(c,c*vec3(.54,.78,.99),day*(.51-.37*flank));
-	c*=mix(.71,.92,flank)+.06*garden+.08*dusk;
-	c/=1.+c*(day*1.05+.15);
-	c*=1.-.36*smoothstep(.86,1.11,p.y)-.23*(1.-smoothstep(.0,.18,p.y));
+	// Keep the open sky luminous and let the banks carry more colour.
+	// Grade the landscape before player shadows and spell lighting.
+	c=mix(c,c*vec3(.68,.87,1.),day*(.38-.29*flank));
+	c*=mix(.86,1.,flank)+.12*garden+.17*dusk+.075*day;
+	c*=vec3(1.)+garden*vec3(.025,.09,.0)+dusk*vec3(.0,.075,.10);
+	c/=1.+c*(day*.57+.14);
+	c*=1.-.22*smoothstep(.86,1.11,p.y)-.12*(1.-smoothstep(.0,.18,p.y));
 	float rays=pow(fb(vec2(10.*(p.x+.42*p.y)+.2*t,1.))*.70+fb(vec2(59.*(p.x+.41*p.y)+.24*t,0.))*.3,4.);
 	c+=(day+garden)*vec3(.27,.211,.13)*rays*(1.-.62*p.y);
 	c+=max(.0,light-.14)*dusk*.156*vec3(1.,.77,.42);
 	vec2 distance_to_hero=(p-mix(pilots.xy,pilots.zw,side))*vec2(4.6,4.35);
 	float wake=exp2(-dot(distance_to_hero,distance_to_hero)*1.69);
-	c*=1.-wake*(.32+.16*day);
+	c*=1.-wake*(.27+.13*day);
 	// The cast shadow separates, diffuses and falls behind on a climb.
 	toe.x-=toe.y*.22;
 	vec2 ellipse=toe/mix(vec2(39.,19.),vec2(70.,45.),foot.z);
