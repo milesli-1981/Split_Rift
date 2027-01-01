@@ -36,18 +36,24 @@ func wave(hero,manual):
 	for f in 288:
 		s.advance([{"fire":not manual or f==198},WAIT])
 	check(p.hp==5 and p.kills==8 and p.best==8,"real first wave "+str(hero))
-	check(sends==[4,6,8] and p.sent==3 and p.energy==16,"ordinary economy preserved")
+	var expected=[4,6,8] if manual else []
+	check(sends==expected and p.sent==expected.size() and p.energy==16,"sends follow the same explosion")
+	check(p.best_cascade==(8 if manual else 2),"reaction length is independent of depth")
+	print("First wave manual=",manual," sends=",sends," best cascade=",p.best_cascade)
+	# Sword projectile radius makes contact earlier on the same trajectory.
+	var peak=5 if hero==R.SWORD else 6
+	var bonus=950 if hero==R.SWORD else 1050
 	if manual:
 		check(shots.size()==1,"one real regular shot")
-		check(levels==[1,2,2,3,3,4,4,5],"branching generation, not combo "+str(hero))
-		check(p.score==2300 and p.bonus_score==800 and p.streak_bonus==800,"layered score")
-		check(p.best_depth==5 and p.streak_depth==5,"peak generation")
+		check(levels==([1,2,3,3,4,4,5,5] if hero==R.SWORD else [1,2,3,4,4,5,6,6]),"branching generation, not combo "+str(hero))
+		check(p.score==1500+bonus and p.bonus_score==bonus and p.streak_bonus==bonus,"layered score")
+		check(p.best_depth==peak and p.streak_depth==peak,"peak generation")
 	else:
-		check(shots.size()==20 and p.score==1550 and p.bonus_score==50 and p.best_depth==2,"default auto baseline")
+		check(shots.size()==20 and p.score==1600 and p.bonus_score==100 and p.best_depth==2,"default auto baseline")
 	print("Wave ",hero," manual ",manual," shots ",shots.size()," generations ",levels," score ",p.score," bonus ",p.bonus_score)
 	advance(s,95)
 	check(p.chain==0 and p.streak_depth==0 and p.streak_bonus==0 and p.best==8,"streak expires, record survives")
-	check(p.best_depth==(5 if manual else 2) and p.bonus_score==(800 if manual else 50),"round totals survive")
+	check(p.best_depth==(peak if manual else 2) and p.bonus_score==(bonus if manual else 100),"round totals survive")
 
 func line():
 	# Spacing permits only the next neighbour to pop, including at the cap.
@@ -88,7 +94,7 @@ func separate():
 		s.make(0,D.FOE,at)
 		s.make(0,D.SHOT,at)
 	advance(s,20)
-	check(p.best==8 and p.best_depth==1 and p.kills==8 and p.sent==3,"temporal streak, unrelated roots")
+	check(p.best==8 and p.best_depth==1 and p.kills==8 and p.sent==0 and p.best_cascade==1,"temporal streak, unrelated roots")
 	check(p.score==1500 and p.bonus_score==0,"no collateral bonus without collateral kills")
 	s=plain()
 	p=s.pilots[0]
@@ -97,13 +103,13 @@ func separate():
 	advance(s,D.CONTACT[p.hero]-1)
 	check(p.score==0 and p.bonus_score==0,"nothing before the strike")
 	advance(s,30)
-	check(p.best==8 and p.best_depth==1 and p.score==1500 and p.bonus_score==0,"sweep is not a propagation")
+	check(p.best==8 and p.best_depth==1 and p.score==1500 and p.bonus_score==0 and p.sent==0,"sweep is not a propagation")
 	# One shell and one fresh target. A burst cannot hit the same shield twice.
 	s=plain()
 	p=s.pilots[0]
 	s.make(0,D.FOE,Vector2(200,355))
 	s.make(0,D.SHOT,Vector2(200,355))
-	var shield=s.make(0,D.FOE,Vector2(300,355))
+	var shield=s.make(0,D.FOE,Vector2(295,355))
 	shield.armor=true
 	var outside=s.make(0,D.FOE,Vector2(433,355))
 	advance(s,31)
@@ -113,11 +119,11 @@ func separate():
 func reflection():
 	var s=plain()
 	var p=s.pilots[0]
-	for i in 3:s.make(0,D.FOE,Vector2(128+97*i,325))
+	for i in 3:s.make(0,D.FOE,Vector2(128+92*i,325))
 	s.make(0,D.SHOT,Vector2(128,325))
-	var orb=s.make(0,D.ORB,Vector2(420,325))
+	var orb=s.make(0,D.ORB,Vector2(402,325))
 	orb.scale_hp(3)
-	var ex=s.make(0,D.EXTRA,Vector2(420,330))
+	var ex=s.make(0,D.EXTRA,Vector2(402,330))
 	ex.age=.01
 	ex.style=R.SWORD
 	ex.scale_hp(3)
@@ -128,11 +134,12 @@ func reflection():
 	check(p.kills==3 and p.best_depth==3 and p.bonus_score==150,"orb has no monster bonus")
 	check(p.returns==1 and orb.dead and returns==1,"powerful burst still returns a fireball")
 	check(ex.hp==3,"pursuit cannot be broken")
+	check(p.sent==2 and p.best_cascade==4,"three foes and a ball send a return plus one new orb")
 
 func second_root():
 	var s=plain()
 	var p=s.pilots[0]
-	for i in 4:s.make(0,D.FOE,Vector2(103+100*i,300))
+	for i in 4:s.make(0,D.FOE,Vector2(103+92*i,300))
 	s.make(0,D.SHOT,Vector2(103,300))
 	advance(s,35)
 	var prior=p.bonus_score
@@ -183,13 +190,51 @@ func cadence():
 	check(not s.death_sent,"a real shot resets the idle condition")
 
 func sample(s):
-	var a=[]
+	var a=[s.cascades.duplicate()]
 	for p in s.pilots:
-		a.append([p.kills,p.hp,p.score,p.best,p.chain,p.streak_depth,p.streak_bonus,p.best_depth,p.bonus_score,p.sent,p.fire_timer])
-	for q in s.pieces:a.append([q.kind,q.pos,q.chain,q.damage,q.hp,q.hits.duplicate()])
+		a.append([p.kills,p.hp,p.score,p.best,p.chain,p.best_cascade,p.cascade,p.streak_depth,p.streak_bonus,p.best_depth,p.bonus_score,p.sent,p.fire_timer])
+	for q in s.pieces:a.append([q.kind,q.pos,q.chain,q.cascade_root,q.damage,q.hp,q.hits.duplicate()])
 	return a
 
+func relay():
+	var s=plain()
+	var p=s.pilots[0]
+	for i in 4:
+		var at=Vector2(95+i*92,310)
+		var o=s.make(0,D.ORB if i==1 else D.FOE,at)
+		if i==1:o.scale_hp(3)
+	s.make(0,D.SHOT,Vector2(95,310))
+	advance(s,75)
+	check(p.kills==3 and p.best_cascade==4 and p.returns==1 and p.sent==2,"orb bridges distant foes")
+	check(s.cascades.is_empty(),"finished reactions released")
+	s=plain()
+	p=s.pilots[0]
+	for x in [130,560]:
+		for i in 3:s.make(0,D.FOE,Vector2(x+i*86,300))
+		s.make(0,D.SHOT,Vector2(x,300))
+	advance(s,55)
+	check(p.kills==6 and p.best_cascade==3 and p.sent==0,"parallel three-hit chains never pool")
+	for fever in [false,true]:
+		s=plain()
+		p=s.pilots[0]
+		if fever:p.fever=10.
+		for i in 16:s.make(0,D.FOE,Vector2(300,300))
+		s._hit(s.pieces[0],1,p,0)
+		advance(s,5)
+		var hp=[]
+		var radii=[]
+		for q in s.pieces:
+			if q.kind==D.ORB:
+				hp.append(q.hp)
+				radii.append(q.radius)
+		check(p.best_cascade==16 and p.best_depth==2,"siblings share one root")
+		if fever:check(hp.size()==15 and hp[0]==2 and hp[9]==4 and hp[-1]==5,"fever starts at second")
+		else:
+			check(hp==[2,3,3,3,4,4,5],"16-hit toughness tiers")
+			check(radii==[27.,30.,30.,30.,33.,33.,36.],"16-hit size tiers")
+
 func _initialize():
+	relay()
 	wave(R.SWORD,false)
 	for hero in 6:wave(hero,true)
 	line()

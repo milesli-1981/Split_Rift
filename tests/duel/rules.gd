@@ -199,9 +199,12 @@ func waves():
 	many(s,1)
 	check(amount(s,D.MOON)==2,"moon arrives at 35 s")
 	s._hit(s.pieces[0],10,s.pilots[0],0)
-	check(s.pilots[0].fever>9.99 and s.pilots[0].energy==4,"fever rate")
+	check(s.pilots[0].fever==0 and not s.pieces[0].dead,"moon ignores direct hits")
+	s._hit(s.make(0,D.FOE,s.pieces[0].pos),1,s.pilots[0],0)
+	many(s,2)
+	check(s.pilots[0].fever>9.95 and s.pilots[0].energy==6,"blast ignites moon")
 	for i in 3:s._hit(s.make(0,D.FOE,Vector2(320,307)),3,s.pilots[0],0)
-	check(s.pilots[0].sent==4,"fever sends each kill")
+	check(s.pilots[0].sent==1,"fever ignores separate direct kills")
 	s=blank()
 	s.tick=7199
 	s.pilots[0].score=900

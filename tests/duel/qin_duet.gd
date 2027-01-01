@@ -92,9 +92,17 @@ func concert():
 	check(art.proximity<.24,"characters yield to the defender")
 	art.yield_lane(Vector2(653.,640.))
 	check(art.proximity==1.,"visible outside the flight path")
+	var defender=game.pilots[boss.side]
+	var original=defender.pos
 	for j in 597:
 		boss.age=j*D.STEP
 		game._boss(boss)
+		check(boss.pos==D.QIN_MOON,"moon remains above the prow")
+		defender.pos=boss.pos
+		check(D.contact(defender,boss)==(boss.age>=.52 and boss.age<=9.33),"moon contact only at full opacity")
+		defender.pos=Vector2(400.,180.)
+		check(not D.contact(defender,boss),"old moon lane is clear")
+		defender.pos=original
 		art.watch(boss,j>=303)
 		var voice=audio.back() if not audio.is_empty() else -1
 		var row=boss.step if not boss.salvo.is_empty() else maxi(boss.step-1,0)

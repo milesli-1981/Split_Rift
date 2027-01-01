@@ -44,7 +44,7 @@ func run():
 	tap(KEY_C)
 	advance(70)
 	var p=app.sim.pilots[0]
-	check(p.kills==8 and p.score==2300 and app.sim.pilots[1].kills==0,"one C tap and a passive reference lane")
+	check(p.kills==8 and p.best_cascade==8 and p.sent==3 and p.score==2450 and app.sim.pilots[1].kills==0,"one C tap and a passive reference lane")
 	tap(KEY_R)
 	check(app.sim.tick==0 and app.formation_preview==0 and app.sim.pilots[0].kills==0,"restart")
 	tap(KEY_PAGEUP)

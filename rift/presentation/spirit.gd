@@ -44,8 +44,10 @@ func follow(q,clock:float,low:bool,arena:int):
 	elif q.style==4:lean=.25*sign(q.target.x-q.start.x)*(1.-smoothstep(1.14,1.35,q.age))
 	elif q.style>=Formation.FIRST:lean=Formation.bank(q.velocity.x)
 	var rhythm=sin(t*[3.29,2.37,6.38,3.1,1.9][design])
-	var size=1.89 if lock else (1.08 if q.variant==1 else .934)
-	if not lock and q.hp<q.max_hp:size*=.94
+	var size=1.89
+	if not lock:
+		size=.83+.105*clampi(q.max_hp-1,0,4)
+		body.set_instance_shader_parameter("essence",float(clampi(q.hp,1,5)))
 	var sway=sin(t*1.78)*.14+lean
 	body.transform=Transform3D(
 		Basis.from_euler(Vector3(-.123+.098*rhythm,.087*sin(3.*t)+.85*lean,.1*sin(t*2.31)+lean*.68)).scaled(Vector3.ONE*size),

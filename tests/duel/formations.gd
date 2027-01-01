@@ -7,7 +7,7 @@ const WAIT={"fire":false}
 # Signed frames of horizontal movement, then one trigger edge at this tick.
 const VOLLEYS=[
 	[0,198],[0,197],[22,181],[0,124],[0,205],[0,161],[-29,173],[6,186],
-	[0,183],[0,161],[0,103],[0,195],[-18,192],[0,139],[0,185],[0,141]
+	[0,183],[0,161],[0,100],[0,195],[-18,192],[0,139],[0,185],[0,141]
 ]
 var checks=0
 var errors=0
@@ -86,7 +86,35 @@ func paths(index:int):
 	check(p.sent==p.kills/2-1,name_+" unchanged return rate")
 	print(name_," kills ",p.kills," depth ",p.best_depth," score ",p.score," nearest ",snappedf(near,.1))
 
+func durability():
+	var counts=[0,0,0,0,0]
+	var singles=0
+	for i in D.WAVES.size():
+		var s=D.new()
+		s.formation_start=i
+		s.next_wave=0.
+		s._schedule()
+		var n=s.pieces.size()/2
+		check(D.FOE_TIERS[i].length()==n,"tier coverage "+str(i))
+		for j in n:
+			var q=s.pieces[j]
+			var other=s.pieces[j+n]
+			counts[q.hp-1]+=1
+			if not q.armor and q.hp<=D.Piece.basic_power(0):singles+=1
+			check(q.max_hp==other.max_hp and q.radius==other.radius and q.armor==other.armor,"same tier on both lanes")
+	check(counts==[26,51,51,34,8],"tier distribution")
+	print("Foe tiers ",counts," sword one-shots ",singles)
+	for rank in range(1,6):
+		var s=D.new()
+		var q=s.make(0,D.FOE,Vector2(400,310))
+		q.scale_hp(rank)
+		q.hp=1
+		s._hit(q,1,s.pilots[0],0)
+		var b=s.pieces[1]
+		check(b.kind==D.BLAST and b.phase==[80,100,125,155,190][rank-1] and b.damage==maxi(3,rank),"burst retains initial tier")
+
 func _initialize():
+	durability()
 	check(D.WAVES.size()==VOLLEYS.size(),"coverage")
 	for n in D.WAVES.size():paths(n)
 	var early=volley(0,0,82)

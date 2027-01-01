@@ -109,7 +109,8 @@ func _top():
 		txt(MODE_LABELS[i],box.position.x,57,box.size.x,36 if chosen else 32,BONE if chosen else (OXIDE if hot else SOOT),1,CALLIG)
 		if i<3 and app.mode not in [i,i+1]:
 			diamond(Vector2(box.end.x+13,57),3,COPPER)
-	button("lan",Rect2(1127,32,119,49),"手机对战",false,23)
+	button("online",Rect2(1098,32,76,49),"在线",false,22)
+	button("lan",Rect2(1178,32,76,49),"手机",false,22)
 	for i in 4:
 		var p=Vector2(1295+i*79,55)
 		var hot=region(["lesson","help","settings","quit"][i],Rect2(p-Vector2(34,32),Vector2(68,64)))

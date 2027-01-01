@@ -16,6 +16,8 @@ const Sound=preload("res://rift/presentation/sound.gd")
 const SAVE_PATH="user://duel.cfg"
 var world
 var sim
+const Online=preload("res://rift/network/online.gd")
+var online:Online
 var direct:Direct
 var bot
 var spectator=false
@@ -102,6 +104,9 @@ var handset
 var auto_fire=true
 var shot_trails=false
 var quiet_test=false
+var hitboxes=false
+var inspect_hold=false
+var inspect_next=false
 var demo_cued=false
 var quitting=false
 var stick=-1
@@ -148,6 +153,14 @@ func _ready():
 
 func _launch_options():
 	var args=OS.get_cmdline_user_args()
+	if quiet_test and args.has("--hitboxes"):
+		hitboxes=true
+		mode=3
+		passive=false
+		auto_fire=true
+		_start_match()
+		screen="battle"
+		return
 	# Optional actor shortcuts use the existing no-save study profile.
 	var paper=quiet_test and args.has("--paper-bride")
 	var preview=args.has("--lanterns") or paper
@@ -299,7 +312,7 @@ func _notification(what):
 		ui.cursor=Vector2(-10,-10)
 		ui.menu_tips.clear()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui!=null and not quiet_test:
-		if modal=="" and screen in ["battle","intro"]:_open("pause")
+		if not online and modal=="" and screen in ["battle","intro"]:_open("pause")
 		if screen=="review":tape.playing=false
 		_clear_inputs()
 	elif what==NOTIFICATION_WM_CLOSE_REQUEST and ui!=null:
@@ -378,7 +391,49 @@ func _opponents():
 		if id!=left:order.append(id)
 	return order
 
+func _close_online():
+	if online:online.close()
+	online=null
+
+func _online_poll():
+	online.poll()
+	if online.state=="error":
+		var error=online.note
+		if screen!="menu":menu()
+		else:
+			_close_online()
+			_open("")
+		message=error
+		message_time=5.
+		return
+	if online.state!="matched" or modal!="online":return
+	var info=online.match_info
+	preview_choices={"mode":mode,"left":left,"right":right,"stage":stage,"level":level}
+	left=int(info.heroes[0])
+	right=int(info.heroes[1])
+	stage=int(info.stage)
+	level=1
+	mode=1
+	selecting=0
+	spectator=false
+	_clear_inputs()
+	ui.hits.clear()
+	_start_match()
+
+func _online_frames(dt):
+	if online.state=="matched":online.ready()
+	bank+=dt
+	if bank>=D.STEP:
+		bank=fmod(bank,D.STEP)
+		if modal=="":online.input(_player(0))
+		else:online.input({"move":Vector2.ZERO,"hold":false,"fire":false,"shake":false,"bomb":false})
+	# Consume already confirmed ticks independently of display refresh.
+	for i in mini(12,online.pending.size()):
+		online.advance(sim,tape,world.local_clock)
+		if online.state!="play":break
+
 func _close_room():
+	_close_online()
 	if direct:
 		direct.close()
 		direct=null
@@ -479,6 +534,9 @@ func _begin(resume=false):
 	_start_match()
 
 func _start_match(demo_tier:=0,show_arts:=false):
+	inspect_hold=false
+	inspect_next=false
+	if online or direct:hitboxes=false
 	if direct:
 		if not direct.available():return
 		_clear_inputs()
@@ -501,6 +559,7 @@ func _start_match(demo_tier:=0,show_arts:=false):
 		difficulty=clampi(level+[-1,0,0,0,1][round_no],0,2)
 	earned=false
 	var sim_key=randi() if not spectator or replay_ticket<0 else 402+replay_ticket
+	if online:sim_key=int(online.match_info.seed)
 	sim=D.new(left,foe,difficulty,sim_key)
 	if mode==2:sim.formation_start=[0,1,3,5,9][round_no]
 	sim.practice=mode==3
@@ -676,6 +735,7 @@ func _enter_ending(side:int):
 
 func _result_pose(side:=-1):
 	if screen!="result" or not sim or sim.outcome not in [0,1]:return
+	if side<0 and online:side=online.seat
 	if side<0:side=sim.outcome if spectator or (mode==1 and not direct) else 0
 	if side not in [0,1]:return
 	if world is Lobby and world.ending and result_side==side:return
@@ -684,6 +744,7 @@ func _result_pose(side:=-1):
 	if result_age>.0:fade=.29
 
 func _complete():
+	if online:modal=""
 	screen="result"
 	result_age=0.
 	ui.hits.clear()
@@ -704,6 +765,10 @@ func _complete():
 	_save_data()
 
 func _again():
+	if online:
+		menu()
+		action("online")
+		return
 	if mode==2 and sim.outcome==0:
 		run_score+=sim.pilots[0].score
 		round_no+=1
@@ -724,7 +789,7 @@ func _open(id):
 
 func _back():
 	if modal!="":
-		if modal=="lan":_close_room()
+		if modal in ["lan","online"]:_close_room()
 		if modal=="pause" and direct and not direct.available():return
 		var target=back_target
 		if modal=="listen":
@@ -793,6 +858,18 @@ func action(id:String):
 	else:audio.sound("leaf",-1,-13.)
 	ui.keyboard=""
 	match id:
+		"online":
+			if screen!="menu" or modal!="" or direct or online:return
+			online=Online.new()
+			_open("online")
+		"quick","create","join":
+			if modal=="online":online.enter(id,choice(),stage)
+		"paste_code":
+			if modal=="online" and online.state=="choose":
+				var pasted=DisplayServer.clipboard_get().strip_edges()
+				if pasted.length()==6 and pasted.is_valid_int():online.code=pasted
+		"copy_code":
+			if modal=="online":DisplayServer.clipboard_set(online.code)
 		"lan":
 			if screen!="menu" or modal!="" or direct:return
 			direct=Direct.new(left,right,stage)
@@ -940,6 +1017,9 @@ func action(id:String):
 			else:auto_tier=int(id.right(1))
 		"bomb0","bomb1":
 			var side=int(id.right(1))
+			if online:
+				if side!=online.seat:return
+				side=0
 			if direct and side==1:return
 			if screen=="battle" and modal=="" and not spectator and (side==0 or mode==1):
 				pending_bomb[side]=true
@@ -1030,6 +1110,36 @@ func preview_wave()->int:
 	return (formation_preview+maxi(0,sim.wave-1))%D.WAVES.size()
 
 func _key(k,shift=false):
+	if modal=="" and screen=="battle" and not online and not direct and not touring and not duet_framed and not duet_only and not moon_framed:
+		if k==KEY_F10:
+			hitboxes=not hitboxes
+			inspect_hold=false
+			inspect_next=false
+			return
+		if hitboxes and k==KEY_F6:
+			inspect_hold=not inspect_hold
+			inspect_next=false
+			return
+		if hitboxes and inspect_hold and k==KEY_PERIOD:
+			inspect_next=true
+			return
+	if k==KEY_F9 and screen=="menu" and modal=="":
+		action("online")
+		return
+	if modal=="online" and online.state=="choose":
+		if k>=KEY_KP_0 and k<=KEY_KP_9:k=k-KEY_KP_0+KEY_0
+		if k>=KEY_0 and k<=KEY_9:
+			if online.code.length()<6:online.code+=str(k-KEY_0)
+			return
+		if k==KEY_BACKSPACE:
+			online.code=online.code.left(maxi(0,online.code.length()-1))
+			return
+		if k==KEY_V and Input.is_key_pressed(KEY_CTRL):
+			action("paste_code")
+			return
+		if k in [KEY_ENTER,KEY_KP_ENTER] and ui.keyboard=="":
+			action("join" if online.code!="" else "quick")
+			return
 	if k==KEY_F8 and screen=="menu" and modal=="":
 		_album(choice(),false)
 		return
@@ -1155,6 +1265,8 @@ func _key(k,shift=false):
 			action("duet_lens")
 			return
 		if moon_preview and k==KEY_V:
+			inspect_hold=false
+			inspect_next=false
 			action("moon_lens")
 			return
 		if formation_preview>=0 and k in [KEY_PAGEUP,KEY_PAGEDOWN,KEY_R]:
@@ -1347,7 +1459,7 @@ func _player(side):
 		shooting=shooting or Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)>.35
 		if not pad_axis[side] and jv.length()>.6:tap[side]=true
 		pad_axis[side]=jv.length()>.6
-	var pilot=sim.pilots[side]
+	var pilot=sim.pilots[online.seat if online else side]
 	var order=charge_pressed[side] and pilot.hero==R.BEAST and (pilot.call_ready or pilot.cast_level>0) and not pilot.charging
 	if auto_fire:charge_pressed[side]=false
 	else:
@@ -1489,11 +1601,18 @@ func _process(delta):
 	clock+=dt
 	fade=maxf(.0,fade-3.6*dt)
 	message_time-=dt
+	if online:_online_poll()
 	if direct and direct.poll() and modal=="" and screen in ["intro","battle"] and sim.outcome<0:
 		_open("pause")
 	var waiting=direct and screen=="battle" and sim.outcome<0 and not direct.can_advance()
 	var frozen=bool(waiting or (handset and handset.needs_landscape()))
-	if modal=="" and not frozen:
+	if inspect_hold and hitboxes and screen=="battle" and not online and not direct and sim.outcome<0:
+		if inspect_next and not frozen and modal=="":
+			inspect_next=false
+			_step()
+			world.present(D.STEP)
+		frozen=true
+	if (modal=="" or (online and modal=="pause")) and not frozen:
 		match screen:
 			"study":
 				var before=world.time
@@ -1546,10 +1665,12 @@ func _process(delta):
 						if paper_preview:_start_match(2)
 						else:_start_match(1 if bomb_pattern else 0)
 						screen="battle"
-					bank+=dt
-					while bank>=D.STEP and sim.outcome<0:
-						bank-=D.STEP
-						_step()
+					if online:_online_frames(dt)
+					else:
+						bank+=dt
+						while bank>=D.STEP and sim.outcome<0:
+							bank-=D.STEP
+							_step()
 					world.present(dt)
 					if moon_preview:_frame_moon()
 					if duet_only or duet_framed:_frame_duet()

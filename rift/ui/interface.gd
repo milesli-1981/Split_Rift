@@ -29,10 +29,13 @@ func _draw():
 	else:
 		_duel()
 		if app.screen=="intro":_ready_panel()
+		elif app.screen=="battle" and app.hitboxes and not app.online and not app.direct and not app.duet_framed and not app.duet_only and not app.moon_framed:
+			_collision_view()
 	if app.modal!="" and not (app.handset and app.handset.owns_modal()):
 		hits.clear()
 		draw_rect(Rect2(0,0,1600,900),Color(.019,.035,.042,.65))
 		match app.modal:
+			"online": _online()
 			"lan": _lan()
 			"pause": _pause()
 			"settings": _settings()
@@ -173,6 +176,9 @@ func _duel():
 			txt("胜负已分" if game.outcome!=2 else "平局",661,y,278,48,Color(GOLD,alpha),1,CALLIG)
 	elif live:
 		_pause_icon(pause_alpha)
+		if app.online and app.modal=="" and app.sim.outcome<0:
+			if app.online.received==0:_pill(Vector2(800,740),"等待双方就绪",GOLD,225)
+			elif app.sim.tick<150:_pill(Vector2(800,740),"我方在左侧" if app.online.seat==0 else "我方在右侧",GOLD,210)
 		if app.direct and app.direct.stalled() and app.modal=="":
 			_pill(Vector2(800,740),"等待手机同步",GOLD,225)
 		if app.spectator:return
@@ -644,6 +650,7 @@ func _bomb_bounds(side:int)->Rect2:
 
 func _bomb_slot(p):
 	var local_play=app.screen=="battle" and not app.spectator and app.sim.outcome<0 and (p.side==0 or (app.mode==1 and not app.direct))
+	if app.online:local_play=local_play and p.side==app.online.seat
 	var rc=_bomb_bounds(p.side)
 	var hover=local_play and region("bomb"+str(p.side),rc)
 	var d=1-2*p.side
@@ -1129,6 +1136,8 @@ func _ready_panel():
 		var text_=R.BOMBS[who]
 		if not app.spectator and not app.touch_ui and (i==0 or app.mode==1):
 			text_=LOCAL_HINTS[i] if app.auto_fire else ["WASD 移动   C 射击   空格 蓄力   X 大招","IJKL 移动   Y 射击   U 蓄力   O 大招"][i]
+		if app.online:
+			text_="我方    WASD 移动    空格蓄力    X 大招" if i==app.online.seat else "对手"
 		if i==1 and app.direct:text_="手机触控    左手移动    右手蓄力与大招"
 		txt(text_,x,496,800,27,Color(c,f),1,CALLIG)
 	var mid=Vector2(800,444)
@@ -1194,6 +1203,7 @@ func _finish():
 	var accent=OXIDE if won or even else Color("354954")
 	var mid=1176.
 	var seats=["一号","二号"] if app.mode==1 or app.spectator else ["我方","对手"]
+	if app.online:seats=["我方","对手"] if app.online.seat==0 else ["对手","我方"]
 	if app.direct:seats=["电脑","手机"]
 	if even:
 		draw_texture_rect(PLUM,Rect2(0,0,1600,900),false)
@@ -1209,6 +1219,7 @@ func _finish():
 		region("turn" if won or timed else "repeat_pose",Rect2(0,0,754,900))
 		if won or timed or app.world.ending.landed:last_line(game.pilots[side].hero,won,Vector2(41,823),40,timed)
 	var rank="第"+N[app.round_no]+"关" if app.mode==2 else R.MODES[app.mode]
+	if app.online:rank="在线斗法"
 	if app.direct:rank="手机对战"
 	if app.spectator:rank="观战"
 	var stage_name=R.STAGES[app.live_stage]+"    ·    "+rank
@@ -1243,7 +1254,7 @@ func _finish():
 		if selected:arc_ink(at,49.,Color(tint,.62),-1.04)
 		txt(seats[i]+("   ·   胜" if game.outcome==i else ""),x-10,295,167,18,tint)
 		txt(R.NAMES[p.hero],x-13,333,176,34,tint,0,CALLIG)
-		var stats=[p.score,p.bonus_score,p.hp,p.kills,p.best,p.best_depth,p.returns,p.casts]
+		var stats=[p.score,p.bonus_score,p.hp,p.kills,p.best,p.best_cascade,p.returns,p.casts]
 		for k in stats.size():
 			var y=384 if k==0 else 393+34*k
 			if i==0:
@@ -1267,6 +1278,7 @@ func _finish():
 	_ghost_button("menu",Rect2(mid-363,764,143 if can_watch else 231,79),"重选角色",26)
 	if can_watch:_ghost_button("review",Rect2(mid-206,764,189,79),"战局回看   R",25)
 	var label="再看一局" if app.spectator else "再来一局"
+	if app.online:label="返回匹配"
 	if app.direct and not app.direct.available():
 		txt("等待重连",mid+33,803,326,33,STONE,1,CALLIG)
 		return
@@ -1310,6 +1322,26 @@ func _heading(title,rect:Rect2,can_back=true):
 	txt(title,rect.position.x,y,rect.size.x,47,SOOT,1,CALLIG)
 	if can_back:_ghost_button("back",Rect2(rect.end.x-129,rect.position.y+33,94,56),"返回",24)
 	rule(rect.position.x+49,rect.position.y+111,rect.size.x-98,HAIRLINE)
+
+func _online():
+	var net=app.online
+	_heading("在线斗法",Rect2(376,133,848,630))
+	txt(R.NAMES[app.choice()]+"    ·    "+R.STAGES[app.stage],400,289,800,30,SOOT,1,CALLIG)
+	if net.state=="choose":
+		_launch("quick",Rect2(464,342,322,85),"快速匹配")
+		_ghost_button("create",Rect2(816,346,320,77),"创建房间",30)
+		rule(458,476,684,HAIRLINE)
+		txt("输入好友的六位房间码",450,519,700,23,STONE,1)
+		txt(net.code.rpad(6,"·"),455,595,245,44,OXIDE,1,latin)
+		_ghost_button("paste_code",Rect2(708,561,132,66),"粘贴",24)
+		_ghost_button("join",Rect2(865,555,270,78),"加入房间",29)
+		txt(net.note if net.note!="" else "双方均使用一号键位，场景由房主决定",405,697,790,22,STONE,1)
+	else:
+		txt(net.note,400,396,800,32,OXIDE,1,CALLIG)
+		if net.code!="":
+			txt(net.code,430,503,740,64,SOOT,1,latin)
+			_ghost_button("copy_code",Rect2(665,566,270,66),"复制房间码",25)
+		txt("返回可取消等待",400,697,800,21,STONE,1)
 
 func _lan(rejoin=false):
 	var net=app.direct
@@ -1363,6 +1395,12 @@ func _lan(rejoin=false):
 		txt("请只在可信网络中开房，返回即关闭。",x,751,515,18,STONE)
 
 func _pause():
+	if app.online:
+		_heading("在线斗法",Rect2(506,210,588,480))
+		txt("对战仍在进行，离开将结束本局",520,372,560,24,OXIDE,1)
+		_launch("resume",Rect2(598,423,404,80),"继续斗法")
+		_ghost_button("menu",Rect2(598,540,404,68),"退出本局",27)
+		return
 	if app.direct and not app.direct.available():
 		_lan(true)
 		return
@@ -1503,8 +1541,8 @@ func _guide():
 			["二号玩家","同屏双人时，IJKL 移动，U 蓄力，O 施放大招。也可分别使用两个手柄。"],
 			["脱困与暂停","受创后连按方向键脱困。Esc 暂停，回车确认。演武场资源无限。"],
 		],[
-			["连爆","星芒是最高重数，双剑是对应伤害。首爆伤害 3，每多一重，伤害加 1，每只多奖 50 分。五重封顶，伤害 7，额外 200 分。"],
-			["连击送火","双环计连击，细线走完前再击破即可续连。四连起，每逢偶数送火。月轮破碎后头像亮青环，十秒内每击必发。"],
+			["连爆","星芒是同串连爆数，双剑是最高爆伤。首爆伤害 3，每多一重，伤害加 1，每只多奖 50 分。五重封顶，伤害 7，额外 200 分。"],
+			["连爆送火","双环计连杀。单串炸到第 4、6、8… 个目标各送一球，来球也能接爆。炸破月轮后十秒内，每串从第 2 个起逐个送火。"],
 			["反击","火球依次变为碧火、金火、青白火。谁击破青白火，谁施展专属追击。带交叉预警的追击无法反弹。"],
 			["避让","撞上小怪失去一点生命。火球、法相和追击造成三点伤害。开大可清弹并无敌三秒，法相本体仍在。"],
 			["最后时刻","死神能穿透受伤保护。开大可挡，连锁爆炸可把它送走。两分钟后先比剩余生命，再比得分。"]
@@ -1641,3 +1679,117 @@ func _study():
 	for i in 3:
 		button("speed"+str(i),Rect2(1009+95*i,782,89,52),["¼ 速","½ 速","原速"][i],s.rate==i,20)
 	button("rewind",Rect2(1301,782,94,52),"重播",false,19)
+
+# Debug geometry uses lane coordinates, before the cosmetic 3D perspective.
+const BOX_DANGER=Color("ff604e")
+const BOX_ATTACK=Color("3ef5ff")
+const BOX_BODY=Color("fff276")
+const BOX_OTHER=Color("a7b3cd")
+
+func _box_ring(at:Vector2,r:float,c:Color):
+	if r<=0.:return
+	draw_circle(at,r,Color(c,.14))
+	draw_arc(at,r,0,TAU,40,Color(.02,.02,.03,.86),4.,true)
+	draw_arc(at,r,0,TAU,40,c,2.,true)
+
+func _box_line(a:Vector2,b:Vector2,r:float,c:Color):
+	if a.is_equal_approx(b):
+		_box_ring(a,r,c)
+		return
+	var angle=(b-a).angle()
+	var n=(b-a).normalized().orthogonal()*r
+	draw_line(a,b,Color(c,.15),2.*r)
+	for v in [n,-n]:draw_line(a+v,b+v,c,2.,true)
+	draw_arc(a,r,angle+PI*.5,angle+PI*1.5,20,c,2.,true)
+	draw_arc(b,r,angle-PI*.5,angle+PI*.5,20,c,2.,true)
+
+func _box_wave(at:Vector2,r:float):
+	var points=PackedVector2Array()
+	for dir in [1.,-1.]:
+		for i in 33:
+			var x=dir*r*(i/16.-1.)
+			points.append(at+Vector2(x,D.WAVE_BEND*x*x+14.*dir))
+	points.append(points[0])
+	draw_polyline(points,BOX_ATTACK,2.,true)
+
+func _box_piece(q:D.Piece,offset:Vector2):
+	if q.dead or q.age<0.:return
+	var at=q.pos+offset
+	var r=q.radius
+	if q.kind in D.ATTACK_KINDS:
+		if q.transit>0. or not D.attack_live(q):return
+		match q.kind:
+			D.SWORD:
+				draw_rect(Rect2(at-Vector2(r,42),Vector2(2*r,42+D.sword_tail(q))),BOX_ATTACK,false,2.)
+			D.SOUND:
+				_box_wave(at,r)
+				if q.wing.z>=1.:
+					for sign_x in [-1.,1.]:_box_wave(at+Vector2(sign_x*q.wing.x,q.wing.y),q.wing.z)
+			D.FAN:
+				_box_ring(at,r,BOX_ATTACK)
+				for tip in q.salvo:_box_ring(tip+offset,D.SILK_RADIUS,BOX_ATTACK)
+				if q.tethered():_box_line(at,q.thread_tip+offset,D.THREAD_RADIUS,BOX_ATTACK)
+			_:_box_ring(at,r,BOX_ATTACK)
+		return
+	if q.kind==D.BOSS and q.style==R.FORGE:
+		if q.mirror_caught:return
+		for i in q.salvo.size():
+			var time_on=D.Glass.age_of(q,i)
+			if D.Glass.live(time_on):
+				var ray=q.salvo[i]
+				_box_line(offset+ray[0],offset+ray[0].lerp(ray[1],D.Glass.reach(time_on)),D.Glass.RADIUS,BOX_DANGER)
+		return
+	if q.kind==D.MOON and q.transit<=0.:
+		_box_ring(at,r,BOX_OTHER)
+		return
+	if not D.contact_ready(q) or not D.contact_shape_live(q):
+		if q.kind in [D.ORB,D.RETURN] and q.transit>0.:
+			for i in 12:
+				draw_arc(at,r,TAU*i/12.,TAU*(i+.58)/12.,5,Color(.82,.84,.9,.95),2.2,true)
+		return
+	if q.kind==D.COIN:
+		_box_ring(at,r,BOX_OTHER)
+	elif q.kind==D.BOLT and q.style==R.QIN:
+		if q.variant==D.RIPPLE:
+			var start_angle=q.velocity.angle()+D.RIPPLE_GAP
+			var end_angle=start_angle+TAU-2.*D.RIPPLE_GAP
+			var radius=D.ripple_size(q.age)
+			for rr in [radius-r,radius+r]:draw_arc(q.start+offset,rr,start_angle,end_angle,96,BOX_DANGER,2.,true)
+			for edge in [start_angle,end_angle]:
+				var a=edge if edge==start_angle else edge+PI
+				draw_arc(q.start+offset+Vector2.from_angle(edge)*radius,r,a-PI,a,20,BOX_DANGER,2.,true)
+		else:
+			var centre=offset+D.bolt_path(q.start,q.velocity,R.QIN,q.variant,q.age)
+			var axis=D.qin_axis(q.velocity,q.variant)
+			_box_line(centre-axis,centre+axis,r,BOX_DANGER)
+	elif q.kind==D.EXTRA and q.style==R.SWORD:
+		var axis=q.velocity.normalized()*33.
+		_box_line(at-axis,at+axis,r,BOX_DANGER)
+	elif q.twin_flower():
+		_box_line(offset+q.flower_at(q.age-D.STEP),at,r,BOX_DANGER)
+	else:_box_ring(at,r,BOX_DANGER)
+
+func _collision_view():
+	var bounds=D.MOVE_RECT
+	var sim=app.sim
+	for lane in 2:
+		var box=Rect2(bounds.position+Vector2(lane*D.WIDTH,0),bounds.size)
+		draw_rect(box,Color("86ecb609"))
+		draw_rect(box,Color("86ecb6cc"),false,1.6)
+	for q in sim.pieces:_box_piece(q,Vector2(q.side*D.WIDTH,0))
+	for pilot in sim.pilots:
+		var x=pilot.side*D.WIDTH
+		var pos=pilot.pos+Vector2(x,0)
+		_box_ring(pos,D.HURT_RADIUS,BOX_BODY)
+		draw_circle(pos,3.,Color.WHITE)
+		if pilot.guarded() or pilot.immune>0.:draw_arc(pos,D.HURT_RADIUS+5.,0,TAU,32,Color.WHITE,1.5,true)
+		draw_rect(Rect2(x,851,800,49),Color(.015,.035,.05,.99))
+		txt("P%d   (%d, %d)"%[pilot.side+1,roundi(pilot.pos.x),roundi(pilot.pos.y)],x+21,874,173,18,Color.WHITE)
+		if pilot.side==0:
+			txt("受击 R%d"%D.HURT_RADIUS,x+196,874,96,18,BOX_BODY)
+			txt("攻击",x+294,874,55,18,BOX_ATTACK)
+			txt("危险",x+353,874,55,18,BOX_DANGER)
+			txt("移动 %d × %d   面积 %d"%[bounds.size.x,bounds.size.y,bounds.get_area()],x+420,874,366,18,Color("86ecb6"))
+		else:
+			txt("帧 %d"%sim.tick,x+199,874,126,18,Color.WHITE)
+			txt("F6  继续     .  单帧     F10  隐藏" if app.inspect_hold else "F6  冻结     F10  隐藏判定",x+334,874,435,18,BOX_BODY,2)

@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 uniform sampler2D page : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D sea : source_color, filter_linear, repeat_disable;
 uniform int kind;
+instance uniform vec2 moon_at;
 instance uniform vec4 hand;    // absolute time, performer, warning, after
 instance uniform vec4 tint;    // presence, two note envelopes, quiet mode
 instance uniform vec4 ferry;   // string centre in lane space, roll, local scale
@@ -49,7 +50,15 @@ vec4 sky(vec2 xy,float t){
 	float shade=1.-smoothstep(.43,1.1,length((v-vec2(-24.,-33.))/vec2(222.,211.)));
 	vec3 water=texture(sea,vec2(.46+.0011*v.x+.003*t,.711+.0015*(v.y-73.))).rgb;
 	vec3 col=mix(vec3(.051,.036,.102),water*.82+JADE*.067,wisps);
-	return vec4(col,(shade*.422+wisps*fall*(.153+.236*bank))*smoothstep(3.,23.,xy.x));
+	// Broken reflections stay beneath the moon as the boat passes through.
+	vec2 d=xy-moon_at;
+	float ripple=soft(vec2(d.x*.042+.31*t,d.y*.48-.73*t));
+	float wake=smoothstep(43.,74.,d.y)*(1.-smoothstep(107.,147.,d.y));
+	float edge=abs(d.x+16.*(bank-.5)+9.*(ripple-.5));
+	float path=wake*exp2(-edge*.053);
+	float light=path*(.11+.54*smoothstep(.48,.83,ripple))*(.78+.22*tint.y);
+	float fog=(shade*.422+wisps*fall*(.153+.236*bank))*smoothstep(3.,23.,xy.x);
+	return vec4(mix(col,IVORY,light),max(fog,light));
 }
 
 vec4 timber(vec2 d){

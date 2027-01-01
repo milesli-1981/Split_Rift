@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 // x is a phase locked to the individual apparition, y is the costume,
 // z is the hit impulse, w is nearby lightning.
+instance uniform float essence=0.;
 instance uniform vec4 apparition=vec4(0.);
 instance uniform vec4 weather=vec4(0.,0.,0.,-1.);
 uniform sampler2D charm:filter_linear_mipmap;
@@ -96,6 +97,17 @@ void fragment(){
 		c+=vec3(.217,.052,.013)*max(.0,-n.y);
 	}
 	c+=rim*accent*.115;
+	// Preserve the painted mask. Stronger souls colour the coat and its silhouette.
+	if(essence>.5){
+		vec3 aura=essence<1.5?vec3(1.,.13,.06):vec3(1.,.57,.09);
+		if(essence>2.5)aura=vec3(.08,.95,.56);
+		if(essence>3.5)aura=vec3(.10,.46,1.);
+		if(essence>4.5)aura=vec3(.76,.25,1.);
+		float strength=.24+.15*essence;
+		float hem=1.-mask;
+		c=mix(c,c*(.42+aura*1.18),hem*.47);
+		c+=aura*strength*(rim*.92+hem*.105);
+	}
 	c+=vec3(.54,.69,1.)*max(.0,n.y+.29)*apparition.w;
 	c=mix(c,vec3(1.75,1.33,.79),clamp(apparition.z,.0,.79));
 	ALBEDO=c;

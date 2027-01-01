@@ -326,7 +326,7 @@ func command(sim, p) -> Dictionary:
 					score+=310
 					if absf(dx)<o.radius+51.:claim=true
 			if o.kind==D.ORB:score+=445
-			if o.kind==D.MOON:score+=470
+			if o.kind==D.MOON:continue # Only a nearby explosion can open it.
 			if o.kind==D.COIN:
 				score=0
 				if tactical and p.bombs<3 and dist.y<360. and sx<dist.y*1.6+30.:score=1360.-sx

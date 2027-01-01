@@ -74,11 +74,11 @@ func threats():
 		check(not enemy.dead and not moon.dead and not inbound.dead and not attack[0].dead and boss.hp==17 and p.cleared==0 and p.kills==0,"no early damage %d"%k)
 		sim.advance([{"bomb":k==34},{}])
 	check(p.bombs==1 and cues.size()==1,"cannot spend another stock before contact")
-	check(not enemy.armor and enemy.hp==4 and not enemy.dead and moon.dead and p.chain==1 and p.kills==1 and p.fever>0,"ordinary armour break and moon reward")
+	check(not enemy.armor and enemy.hp==4 and not enemy.dead and not moon.dead and p.chain==0 and p.kills==0 and p.fever==0,"bomb breaks armour but cannot directly ignite moon")
 	for q in attack:check(q.dead,"projectile "+str(q.kind))
 	check(not inbound.dead and inbound.transit>0. and not p.purge_sites.has(inbound.target),"no early last hit on an incoming arc")
 	check(not own.dead and not later.dead and not other.dead and not coin.dead,"friends, pickups, future wave, opponent")
-	check(p.cleared==5 and p.purge_sites.size()==5 and cues==[[0,0,0,p.pos]],"only defeated targets leave marks")
+	check(p.cleared==4 and p.purge_sites.size()==4 and cues==[[0,0,0,p.pos]],"only defeated targets leave marks")
 	check(boss.hp==17 and not boss.dead and not p.casts,"bomb passes through the manifestation")
 	check(p.returns==2 and p.conversions==0,"both local cores credited")
 	coin.pos=p.pos

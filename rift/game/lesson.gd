@@ -97,7 +97,7 @@ func _cue(kind,side,at,info):
 	if side==0:
 		match current:
 			0:passed=kind==&"pickup"
-			1:passed=kind==&"pop" and info.chain>=4
+			1:passed=kind==&"pop" and info.cascade>=4
 			2:passed=kind==&"reflect"
 			3:passed=kind==&"cast"
 			4:passed=kind==&"bomb"
@@ -124,7 +124,7 @@ func hint(game,touch:bool,automatic:=true):
 	var trigger="射击键" if touch else "C"
 	if finished():return ["六式都已掌握。","进入对决，试试用连击和反击压制对手。"]
 	if wait>=0:
-		return [ACCENTS[current]+"。",["实战拾符可以补充一次大招。","四连起，每次偶数连击都会再送一枚。","火球反弹三次后，谁再击破它，就化为谁的专属招式。",R.TIPS[p.hero],"无敌三秒，可以穿过敌弹。大招与蓄力分开使用。","双方各有一尊，互不抵消。头像外圈走完，法相退场。"][current]]
+		return [ACCENTS[current]+"。",["实战拾符可以补充一次大招。","同一串炸到第 4、6、8 个目标时各送一颗火球。","火球反弹三次后，谁再击破它，就化为谁的专属招式。",R.TIPS[p.hero],"无敌三秒，可以穿过敌弹。大招与蓄力分开使用。","双方各有一尊，互不抵消。头像外圈走完，法相退场。"][current]]
 	match current:
 		0:return [move+"移动到金色符印上。","让角色中心碰到符印即可。"]
 		1:return ["移到小怪正下方，"+("松开"+boost if automatic else "点按"+trigger)+"。","一击引爆整队。连爆传得越深，伤害和加分越高。"]

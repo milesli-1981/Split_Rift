@@ -509,7 +509,7 @@ func _results():
 		arc_ink(pos,51. if active else 48.,paint if active else HAIRLINE,.43)
 		txt(seats[i]+(" · 胜" if g.outcome==i else ""),x+1,header-20,147,22,paint)
 		txt(R.NAMES[f.hero],x,header+20.,155,35,paint,0,CALLIG)
-		var stats=[f.score,f.hp,f.kills,f.best,f.best_depth,f.returns,f.conversions]
+		var stats=[f.score,f.hp,f.kills,f.best,f.best_cascade,f.returns,f.conversions]
 		for n in stats.size():
 			var cy=y+chart*(.27+.068*n)
 			if i==0:txt(["总分","生命","击破","最高连击","最高连爆","反弹","转化"][n],295,cy,210,28,STONE,1)

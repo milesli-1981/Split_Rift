@@ -56,6 +56,7 @@ func content(app,id:String)->Array:
 		return [label,"上下切换" if pad else "W / S"]
 	match id:
 		"turn":return ["拖动人物转身",""]
+		"online":return ["快速匹配或凭房间码与好友斗法","" if pad else "F9"]
 		"lan":return ["用手机加入同一局域网的对战","" if pad else "F6"]
 		"lesson":return ["入门练习","" if pad else "F1"]
 		"help":return ["玩法与操作","Y" if pad else "H"]

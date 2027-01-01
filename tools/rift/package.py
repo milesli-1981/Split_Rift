@@ -48,6 +48,9 @@ def check_exe(path):
     # Release EXEs have an embedded PCK. Check the shipped resource names
     # before replacing playable packages with an accidental older export.
     with path.open('rb') as file, mmap.mmap(file.fileno(),0,access=mmap.ACCESS_READ) as image:
+        for marker in (b"rift/network/online.gdc",b"rift/network/wire.gdc"):
+            if image.find(marker)<0:
+                raise SystemExit(f"{path.name} missing {marker.decode()}")
         # Explicit-resource exports can omit even a nested preload. Check
         # both the art loaded by name and the controllers which present it.
         for key in ('jian','bride','seal','beast','forge','qin'):
@@ -157,7 +160,11 @@ if '--source' not in sys.argv and '--android-source' not in sys.argv:
     shortcut(out,'SplitRift.exe')
     start='手机对战-开房.cmd'
     (out/start).write_bytes(b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift.exe" -- --lan\r\npopd\r\n')
-    pack("SplitRift-Windows-x64",out,["SplitRift.exe",start,*previews,"试玩说明.txt",*licenses])
+    if not (out/"rift-online.cfg").exists():
+        copyfile(root/"rift-online.cfg",out/"rift-online.cfg")
+    copyfile(root/"docs/在线对战.md",out/"在线对战.md")
+    pack("SplitRift-Windows-x64",out,["SplitRift.exe",start,*previews,"试玩说明.txt",*licenses,"rift-online.cfg","在线对战.md"],
+         {"rift-online.cfg":(root/"rift-online.cfg").read_bytes()})
     if '--sync-windows' in sys.argv:
         fire_preview=b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift.exe" -- --test --fire-drill --river\r\npopd\r\n'
         fire=out/'火球重做·试玩'
@@ -183,6 +190,7 @@ source=[
     "docs/art_direction/character_refs/moon_fox_v2.png",
     "docs/手机对战.md","docs/百鬼送嫁.md","build/Godot-LICENSE.txt","build/试玩说明.txt",
 ]
+source.extend(["rift-online.cfg","docs/在线对战.md"])
 source.append("docs/Mac试玩.md")
 source.append("docs/安卓试玩.md")
 source.append("docs/六人招式.md")

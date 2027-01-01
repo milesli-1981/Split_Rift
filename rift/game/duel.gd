@@ -32,7 +32,7 @@ const WIND_WING = 41.
 const RIPPLE_GAP = .87 # half angle of the missing sector, radians
 const RIPPLE_LIFE = 1.18
 const RIPPLE_RADIUS = 10.
-const MOON_X = [346.,430.,400.,346.,430.,400.,400.]
+const QIN_MOON = Vector2(264.,88.)
 const QIN_ORDER = [0,2,4,6,5,3,1]
 const STRING_SPAN = 155.
 const STRING_BAND = 28.
@@ -89,6 +89,9 @@ static func blast_bonus(layer:int)->int:
 const HURT_RADIUS = 12.0
 const SKY = 86.0
 const BOTTOM = 825.0
+const MOVE_MIN = Vector2(46,143)
+const MOVE_MAX = Vector2(WIDTH-46,BOTTOM)
+const MOVE_RECT = Rect2(MOVE_MIN,MOVE_MAX-MOVE_MIN)
 const FOE = &"foe"
 const SHOT = &"shot"
 const ORB = &"orb"
@@ -180,6 +183,8 @@ const ACCENTS=[[23,47,54,105],[7,21,47,88],[21,31,45,62],[12,23,34,76],[14,36,47
 # The guard starts immediately. Resolve the sweep on the authored contact
 # beat, once, in simulation time. Keep the cue for the input separate.
 const CONTACT=[54,47,31,34,36,40]
+const ATTACK_KINDS=[SHOT,SWORD,FAN,FOX,RELIC,CINDER,SOUND,STAMP,BLAST]
+const CONTACT_KINDS=[FOE,ORB,RETURN,EXTRA,FIEND,BOLT,BOSS,COIN]
 const SWEEPABLE=[FOE,MOON,ORB,RETURN,EXTRA,BOLT]
 signal paper_struck(lane:int, point:Vector2)
 signal cue(kind: StringName, lane: int, pos: Vector2, info: Dictionary)
@@ -292,6 +297,10 @@ class Pilot:
 	var immune = 0.0
 	var stun = 0.0
 	var hurt = 0.0
+	var cascade = 0
+	var cascade_tick = -1000
+	var best_cascade = 0
+	var cascade_fire_tick = -1000
 	var chain = 0
 	var streak = 0.0
 	var best = 0
@@ -546,6 +555,7 @@ class Piece:
 	var flash = 0.0
 	var dead = false
 	var step = 0
+	var cascade_root = 0
 	var chain = 0
 	var swept = false
 	var reflected_extra = false
@@ -837,6 +847,9 @@ class Piece:
 
 var pilots: Array[Pilot] = []
 var pieces: Array[Piece] = []
+# Root UID -> (detonations, live blasts including pending children).
+# The tape snapshots this table once, so sibling branches stay linked after seek.
+var cascades:Dictionary = {}
 var tick = 0
 var time = 0.0
 var outcome = -1 # 0/1 winner, 2 draw
@@ -1070,7 +1083,7 @@ func advance(inputs:Array):
 	# reflection takes precedence over taking damage from the same orb.
 	for item in pieces:
 		if item.dead or item.age < 0 or item.transit>0: continue
-		if item.kind in [SHOT,SWORD,FAN,FOX,RELIC,CINDER,SOUND,STAMP,BLAST]:
+		if item.kind in ATTACK_KINDS:
 			_collide(item)
 			if item.kind==RELIC and item.variant==HAMMER and item.step==2:item.dead=true
 	for item in pieces:
@@ -1081,10 +1094,7 @@ func advance(inputs:Array):
 		# Resolve the marked impact after all weapon contacts on this beat.
 		if item.kind==BOSS and item.style==R.SEAL and item.age>=item.next_hit and not item.salvo.is_empty():
 			_volley(item)
-		if item.twin_flower():
-			if not item.flower_live():continue
-		elif item.transit>0 or (item.kind==EXTRA and item.age<.40):continue
-		if item.kind in [FOE, ORB, RETURN, EXTRA, FIEND, BOLT, BOSS, COIN]:
+		if contact_ready(item):
 			var p = pilots[item.side]
 			if p.winding() and item.kind in SWEEPABLE:continue
 			# The three-second guard is not another impact. A later arrival
@@ -1109,6 +1119,10 @@ func advance(inputs:Array):
 		if not item.dead:
 			pieces[keep] = item
 			keep += 1
+		elif item.kind==BLAST and cascades.has(item.cascade_root):
+			var state:Vector2i=cascades[item.cascade_root]
+			if state.y<=1:cascades.erase(item.cascade_root)
+			else:cascades[item.cascade_root]=state-Vector2i.DOWN
 	pieces.resize(keep)
 	pieces.append_array(_pending)
 	_pending.clear()
@@ -1139,9 +1153,20 @@ func advance(inputs:Array):
 		elif tick==p.soul_arrival+9:
 			tell(&"soul_shut",p.side,p.pos)
 
-static func contact(p:Pilot,o:Piece) -> bool:
+static func contact_ready(o:Piece)->bool:
+	if o.kind not in CONTACT_KINDS:return false
+	if o.twin_flower():return o.flower_live()
+	return o.transit<=0 and (o.kind!=EXTRA or o.age>=.40)
+
+static func contact_shape_live(o:Piece)->bool:
 	if o.is_mirror():return false
+	# The moon is harmless while the ink is fading in or out.
+	if o.kind==BOSS and o.style==R.QIN and (o.age<.52 or o.age>9.33):return false
 	if o.kind==THUNDERFALL and o.age>0.:return false
+	return true
+
+static func contact(p:Pilot,o:Piece) -> bool:
+	if not contact_shape_live(o):return false
 	# The forward point and pommel of the pursuer are live, not its light.
 	var at=o.pos
 	if o.kind==BOLT and o.style==R.QIN:
@@ -1202,7 +1227,7 @@ func _pilot(p:Pilot, cmd:Dictionary):
 		p.pos=p.pos.clamp(Vector2(122.,424.),Vector2(678.,605.))
 	else:
 		p.pos += p.move * R.SPEED[p.hero] * STEP
-	p.pos = p.pos.clamp(Vector2(46,143),Vector2(WIDTH-46,BOTTOM))
+	p.pos = p.pos.clamp(MOVE_MIN,MOVE_MAX)
 	if abs(p.move.x)>0.03: p.last_dir = int(sign(p.move.x))
 	if burst:
 		_bomb(p)
@@ -1794,16 +1819,23 @@ func _pluck(p:Pilot,pulse:int):
 			_hit(obj,1,p,0)
 			break
 
+static func attack_live(q:Piece)->bool:
+	if q.kind==STAMP:return q.age>=.22 and q.age<=.37
+	if q.kind==BLAST:return q.age<=.24
+	if q.kind==RELIC and q.variant!=HAMMER:return q.step==1
+	return true
+
+static func sword_tail(q:Piece)->float:
+	return minf(180.,q.age*630.)
+
 func _collide(q:Piece):
 	if q.style==R.QIN and q.kind in [SHOT,SOUND] and q.strings_passed!=3:_cross_strings(q)
-	if q.kind == STAMP and (q.age<0.22 or q.age>0.37): return
-	if q.kind == BLAST and q.age>0.24: return
-	if q.kind==RELIC and q.variant!=HAMMER and q.step!=1:return
+	if not attack_live(q):return
 	for obj in pieces:
 		if q.dead: return
 		if obj.dead or obj.side!=q.side or obj.age<0 or obj.transit>0: continue
 		if obj.kind not in [FOE,MOON,FIEND,ORB,RETURN,BOLT] or obj.pos.y < SKY-15: continue
-		if obj.kind==FIEND and q.kind!=BLAST: continue
+		if obj.kind in [FIEND,MOON] and q.kind!=BLAST:continue
 		if obj.kind==BOLT and q.kind==SHOT: continue
 		# The automatic brazier never chooses a fireball for the player.
 		if q.kind==CINDER and q.variant==BRAZIER and obj.kind not in [FOE,MOON]:continue
@@ -1813,7 +1845,7 @@ func _collide(q:Piece):
 			v=qin_nearest(obj,q.pos,obj.age)-q.pos
 		var hit = v.length_squared() < (obj.radius+q.radius)**2
 		if q.kind==SWORD:
-			hit = absf(v.x)<obj.radius+q.radius and v.y>=-obj.radius-42 and v.y<obj.radius+minf(180,q.age*630)
+			hit = absf(v.x)<obj.radius+q.radius and v.y>=-obj.radius-42 and v.y<obj.radius+sword_tail(q)
 		elif q.kind==SOUND:
 			hit = q.wave_hits(v,obj.radius)
 		elif q.kind==FAN and not hit:
@@ -1848,7 +1880,7 @@ func _collide(q:Piece):
 			if q.tempered:power+=TEMPER_BONUS
 		if q.kind==SHOT and q.style==R.SEAL:
 			paper_struck.emit(q.side,obj.pos)
-		_hit(obj,power,pilots[q.side],q.chain)
+		_hit(obj,power,pilots[q.side],q.chain,false,q.cascade_root)
 		if q.kind in [SWORD,STAMP,FOX,CINDER]:_mark_contact(q,obj)
 		if q.kind==SHOT and q.style==R.FORGE and q.variant==2:
 			_hammer_splash(q,obj)
@@ -1925,8 +1957,43 @@ func _beckon(p:Pilot,o:Piece):
 	p.soul_arrival=tick+clampi(36+roundi(.048*o.pos.distance_to(p.pos)),42,74)
 	p.soul_ready=tick+183+posmod(o.uid*37+o.variant*23,87)
 
-func _hit(o:Piece, amount:int, p:Pilot, depth:int, swept=false):
+static func cascade_hp(count:int)->int:
+	if count>=16:return 5
+	if count>=11:return 4
+	return 3 if count>=6 else 2
+
+func _detonate(o:Piece,p:Pilot,depth:int,root:int,swept:bool)->Piece:
+	var b=make(p.side,BLAST,o.pos)
+	b.swept=swept
+	b.life=.39
+	b.chain=depth+1
+	b.phase=103+mini(6,b.chain)*6
+	b.damage=blast_damage(b.chain)
+	if o.kind==FOE:
+		var rank=clampi(o.max_hp,1,5)
+		b.phase=FOE_BLAST[rank-1]
+		b.damage=mini(blast_damage(BLAST_CAP),b.damage+maxi(0,rank-3))
+	b.cascade_root=root if root!=0 else b.uid
+	var state:Vector2i=cascades.get(b.cascade_root,Vector2i.ZERO)+Vector2i.ONE
+	cascades[b.cascade_root]=state
+	p.best_cascade=maxi(p.best_cascade,state.x)
+	if state.x>=2:
+		p.cascade=state.x
+		p.cascade_tick=tick
+	return b
+
+func _cascade_send(p:Pilot,b:Piece):
+	var count:int=cascades[b.cascade_root].x
+	if count<2 or (p.fever<=0 and (count<4 or count%2!=0)):return
+	p.cascade_fire_tick=tick
+	var orb=send(p,ORB,b.pos)
+	var strength=cascade_hp(count)
+	orb.scale_hp(strength)
+	orb.radius=BASE_RADIUS+3.*(strength-2)
+
+func _hit(o:Piece, amount:int, p:Pilot, depth:int, swept=false,root:int=0):
 	if o.dead or o.is_aspect():return
+	if o.kind==MOON and root==0:return
 	if o.kind in [ORB,RETURN] and (o.side!=p.side or o.transit>.0):return
 	if o.armor:
 		o.armor = false
@@ -1950,6 +2017,7 @@ func _hit(o:Piece, amount:int, p:Pilot, depth:int, swept=false):
 	match o.kind:
 		ORB, RETURN:
 			_break_ember(o,p)
+			if root!=0:_cascade_send(p,_detonate(o,p,depth,root,false))
 		BOLT:
 			tell(&"hit",p.side,o.pos,{"target":BOLT})
 		FOE, MOON:
@@ -1965,24 +2033,15 @@ func _hit(o:Piece, amount:int, p:Pilot, depth:int, swept=false):
 			p.chain += 1
 			p.best = maxi(p.best,p.chain)
 			p.streak = STREAK_TIME
-			var b = make(p.side,BLAST,o.pos)
-			b.swept = swept
-			b.life = 0.39
-			b.chain = depth+1
-			b.phase = 103+mini(6,b.chain)*6
-			b.damage = blast_damage(b.chain)
+			var b=_detonate(o,p,depth,root,swept)
 			var bonus=blast_bonus(b.chain)
 			p.streak_depth=maxi(p.streak_depth,b.chain)
 			p.streak_bonus+=bonus
 			p.best_depth=maxi(p.best_depth,b.chain)
 			p.bonus_score+=bonus
 			p.score += 100+mini(15,p.chain-1)*25+bonus
-			tell(&"pop",p.side,o.pos,{"chain":p.chain,"power":b.phase,"depth":b.chain,"damage":b.damage,"bonus":bonus})
-			if p.fever>0 or (p.chain>=4 and p.chain%2==0):
-				var orb=send(p,ORB,o.pos)
-				# Preserve the size of the source, with a little more weight
-				# for a deeper blast. The hot core is the real hit radius.
-				orb.radius=BASE_RADIUS+clampf(o.radius-20.,.0,6.)+mini(4,b.chain-1)
+			tell(&"pop",p.side,o.pos,{"chain":p.chain,"cascade":cascades[b.cascade_root].x,"power":b.phase,"depth":b.chain,"damage":b.damage,"bonus":bonus})
+			_cascade_send(p,b)
 			if o.variant==3:
 				var coin = make(p.side,COIN,o.pos)
 				coin.radius = 26
@@ -2167,7 +2226,9 @@ func send(p:Pilot, kind:StringName, where:Vector2, variant=0, bounced:Piece=null
 		obj.rally=bounced.rally if obj.reflected_extra else bounced.rally+1
 	if kind in [ORB,RETURN]:
 		obj.radius=BASE_RADIUS+obj.rally*RADIUS_GAIN
-		if bounced:obj.radius=clampf(bounced.radius+RADIUS_GAIN,obj.radius,obj.radius+10.)
+		if bounced:
+			obj.radius=clampf(bounced.radius+RADIUS_GAIN,obj.radius,obj.radius+10.)
+			obj.scale_hp(maxi(3,bounced.max_hp))
 		x=_aim_ember(p,other,obj,spread)
 	if kind==EXTRA:
 		p.ex_count += 1
@@ -2291,6 +2352,7 @@ func summon(p:Pilot,earned:=false)->bool:
 	var boss = make(1-p.side,BOSS,Vector2(400,-30))
 	boss.owner = p.side
 	boss.style = p.hero
+	if boss.style==R.QIN:boss.pos=QIN_MOON
 	boss.radius = 53
 	boss.scale_hp(0)
 	boss.life = 10
@@ -2427,17 +2489,6 @@ static func qin_trace(shot:Array)->PackedVector2Array:
 # motion warnings and audio use this function, including replay seeks.
 static func qin_voice(beat:int)->int:
 	return 2 if beat>=6 else beat%3
-
-static func qin_bridge(t:float)->float:
-	return lerpf(-101.,180.,smoothstep(.0,.71,t))-maxf(.0,t-LAST_VOLLEY)*365.
-
-static func qin_moon(q:Piece)->Vector2:
-	# The moon alone moves between the two performers. Only its body
-	# has contact damage. The entire projection lets weapons through.
-	var where:float=MOON_X[mini(q.step,6)]
-	if q.step>0:
-		where=lerpf(MOON_X[q.step-1],where,smoothstep(.07,.35,q.since_volley()))
-	return Vector2(where,qin_bridge(q.age))
 
 static func _boss_at(t:float)->Vector2:
 	return Vector2(400.+sin(t*1.67)*218.,lerpf(-30,181,smoothstep(.0,.74,t))+sin(t*3.)*12.-maxf(.0,t-LAST_VOLLEY)*340.)
@@ -2580,7 +2631,7 @@ func _boss(q:Piece):
 		q.pos=Glass.location(q.start,q.target,q.age,0)
 		if q.step<Glass.PASSES and q.age>=q.next_hit-Glass.WARNING and q.salvo.is_empty():_pattern(q)
 		return
-	q.pos=qin_moon(q) if q.style==R.QIN else _boss_at(q.age)
+	q.pos=QIN_MOON if q.style==R.QIN else _boss_at(q.age)
 	if q.age>LAST_VOLLEY:return
 	if q.salvo.is_empty() and q.next_hit<=LAST_VOLLEY and q.age>=q.next_hit-WINDUP:
 		_pattern(q)
@@ -2632,11 +2683,24 @@ const WAVES = [
 	[[7,664,12,337,66,-292,5]],
 	[[9,56,8,288,77,251,-1],[12,624,8,320,89,-299,4]]
 ]
+# One digit per spawn, in file order. A longer custom wave repeats its recipe.
+# Separate from costume, armour and flight so both lanes consume no extra RNG.
+const FOE_TIERS=[
+	"12332442", "3321542", "232314", "3321442",
+	"233243115", "224423334231", "21335412", "244333234122",
+	"232223431145", "3432131212344", "32124425332", "3113442223",
+	"1225323443213243", "22143413523", "133234223144", "4121433432233225",
+]
+const FOE_RADIUS=[17.,20.,22.,25.,28.]
+const FOE_BLAST=[80.,100.,125.,155.,190.]
+
 func _schedule():
 	if time>=next_wave:
 		var wave_id=(formation_start+wave)%WAVES.size()
 		var groups=WAVES[wave_id]
+		var tiers=FOE_TIERS[wave_id]
 		for lane in 2:
+			var slot=0
 			for g in groups:
 				for j in g[2]:
 					var foe = make(lane,FOE,Vector2(g[1],50))
@@ -2651,8 +2715,10 @@ func _schedule():
 					foe.variant = 2 if g[0]==4 else (1 if j%4==2 else 0)
 					foe.armor = g[6]==j
 					if j==g[6] and wave_id in [5,12]:foe.variant=3
-					foe.radius = 24 if foe.variant==1 else 20
-					foe.scale_hp(3 if g[0]==4 else (1 if j==0 else 2))
+					var rank=int(tiers[slot%tiers.length()])
+					slot+=1
+					foe.radius=FOE_RADIUS[rank-1]
+					foe.scale_hp(rank)
 				if g[0]==Formation.FLANK:
 					tell(&"warning",lane,Vector2(g[1],Formation.FLANK_Y),{"type":g[0],"dir":Formation.flank_direction(g[5])})
 				else:

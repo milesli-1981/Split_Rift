@@ -284,7 +284,7 @@ func served():
 	tap(KEY_C)
 	advance(42)
 	var p=m.sim.pilots[0]
-	check(shots==[1,0] and p.kills==8 and p.score==2300,"one input, entire wave")
+	check(shots==[1,0] and p.kills==8 and p.score==2450,"one input, entire wave")
 	await draw_wait("single-chain")
 	m.sim._finish(0,&"time")
 	m._complete()
@@ -292,7 +292,7 @@ func served():
 	await draw_wait("reports")
 	m.action("review")
 	m._seek_review(240)
-	check(m.sim.pilots[0].streak_bonus==800 and m.sim.pilots[0].score==2300,"match review bonus")
+	check(m.sim.pilots[0].streak_bonus==950 and m.sim.pilots[0].score==2450,"match review bonus")
 	m._seek_review(197)
 	check(m.sim.pilots[0].bonus_score==0 and m.sim.pilots[0].streak_depth==0,"seek before shot")
 	m._review_done()

@@ -1,5 +1,5 @@
 extends Node3D
-## 沧浪引. The moving moon remains the sole contact hazard. The crossing,
+## 沧浪引. The fixed moon remains the sole contact hazard. The crossing,
 ## its two players and every reflection are projected in lane space.
 const D=preload("res://rift/game/duel.gd")
 const F=preload("res://rift/presentation/form.gd")
@@ -125,7 +125,7 @@ static func span(t:float,a:float,b:float,c:float,d:float)->float:
 	return smoothstep(a,b,t)*(1.-smoothstep(c,d,t))
 
 # One slow passage downstream. The scale stays fixed and the prow never
-# turns around to answer an attack. The moon has a separate collision track.
+# turns around to answer an attack. The moon stays above the prow.
 static func drift(t:float)->Vector2:
 	return Vector2(141.+29.*smoothstep(-1.,11.,t),
 		165.+1.09*sin(1.93*t+.12)+.58*sin(t*3.36+.48)+4.3*(1.-smoothstep(.0,1.2,t)))
@@ -200,6 +200,7 @@ func watch(q,low:bool):
 	playing=Vector2(contact if voice!=1 else .0,contact if voice!=0 else .0)
 	var stroke=Vector4(t,voice,ready,after)
 	var timber=Vector4(deck.x,deck.y,ferry.rotation.z,SIZE)
+	landscape.set_instance_shader_parameter("moon_at",D.QIN_MOON)
 	for layer in [landscape,current,hull,moon]:
 		var opacity=appear*proximity
 		if layer==moon:opacity=smoothstep(.0,.52,t)*(1.-smoothstep(9.33,9.93,t))

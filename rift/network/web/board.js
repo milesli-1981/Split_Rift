@@ -880,7 +880,7 @@ function qinStops(c,p) {
   }
 }
 // This small corner of the flight is time-indexed by the authoritative
-// age. The moon always has its own moving centre and unscaled contact edge.
+// age. The moon always has a fixed centre above the prow and unscaled contact edge.
 function duet(c,q,x,y,me) {
   const [,ms,age]=q.slice(7);
   const frame=Math.min(99,Math.floor(age/100));
@@ -896,7 +896,7 @@ function duet(c,q,x,y,me) {
     }
     // Cell zero contains just the disc. Keep its radius and continuous
     // centre independent of the other exposures of the skiff.
-    const a=Math.min(1,age/550,Math.max(0,(9879-age)/580)), span=r*174/53;
+    const a=Math.min(1,age/520,Math.max(0,(9930-age)/600)), span=r*174/53;
     c.save();
     c.globalAlpha*=a;
     if(lit>.01)glow(c,0,0,69+lit*7,"#ffcf8026");
@@ -1258,7 +1258,15 @@ export class Lane {
         const id = big ? 4 : (this.roster.stage + [0,2,3,1][d[0]]) % 4;
         arc(c,0,4,r+10,big ? "#681922d0" : "#14262b9d");
         c.rotate(.09*Math.sin(4*t+uid)+(big ? 0 : (d[3] || 0)*.0068));
-        sprite(c,id,4,big ? 144 : r*5.1);
+        if (!big) {
+          const hp=Math.min(5,Math.max(1,d[2]||1));
+          const aura=["#ff6741","#ffbf52","#45edaa","#489cff","#cf85ff"][hp-1];
+          c.save();
+          c.shadowColor=aura;
+          c.shadowBlur=4+hp*3;
+          sprite(c,id,4,r*5.1);
+          c.restore();
+        } else sprite(c,id,4,144);
         if (d[1] || big) sigil(c,0,0,r+14,big ? red : "#98d7ff",t*1.4);
         if (big) label(c,"危",0,-69,28,red);
         else if (d[0] === 3) arc(c,21,-17,7,gold);
