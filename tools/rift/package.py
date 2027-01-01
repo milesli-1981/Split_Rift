@@ -155,14 +155,10 @@ if '--android-source' not in sys.argv:
 if '--source' not in sys.argv and '--android-source' not in sys.argv:
     check_exe(out/'SplitRift.exe')
     shortcut(out,'SplitRift.exe')
-    pack("SplitRift-Windows-x64",out,["SplitRift.exe",*previews,"试玩说明.txt",*licenses])
+    start='手机对战-开房.cmd'
+    (out/start).write_bytes(b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift.exe" -- --lan\r\npopd\r\n')
+    pack("SplitRift-Windows-x64",out,["SplitRift.exe",start,*previews,"试玩说明.txt",*licenses])
     if '--sync-windows' in sys.argv:
-        lan='SplitRift-LAN.exe'
-        sync_file(out/'SplitRift.exe',out/lan)
-        start='手机对战-开房.cmd'
-        (out/start).write_bytes(b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift-LAN.exe" -- --lan\r\npopd\r\n')
-        lan_previews={n:(out/n).read_bytes().replace(b'SplitRift.exe',lan.encode('ascii')) for n in previews}
-        pack('SplitRift-LAN-Windows-x64',out,[lan,start,*previews,'试玩说明.txt',*licenses],lan_previews)
         fire_preview=b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift.exe" -- --test --fire-drill --river\r\npopd\r\n'
         fire=out/'火球重做·试玩'
         if (fire/'看火球.cmd').exists():

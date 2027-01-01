@@ -11,7 +11,7 @@ const capture = process.argv.includes("--capture");
 const packaged = process.argv.includes("--packaged");
 const output = ".rift-work";
 fs.mkdirSync(output,{ recursive:true });
-const godot = path.resolve(process.env.GODOT || (packaged ? "build/SplitRift-LAN.exe" : ".rift-work/godot_console.exe"));
+const godot = path.resolve(process.env.GODOT || (packaged ? "build/SplitRift.exe" : ".rift-work/godot_console.exe"));
 
 async function until(test,label,ms=9000) {
   const deadline = Date.now()+ms;
