@@ -144,6 +144,13 @@ def bake(data,frames,skin):
                 b=rig.data.bones[f'{side}F{digit}_{part}']
                 for col in list(b.collections): col.unassign(b)
                 group.assign(b)
+    for side,label in [('L','左袖'),('R','右袖')]:
+        group=rig.data.collections.new(label+' · 垂褶')
+        for name in names:
+            if not name.startswith('SleeveSilk'+side+'_'):continue
+            b=rig.data.bones[name]
+            for col in list(b.collections):col.unassign(b)
+            group.assign(b)
     hem=rig.data.collections.new('下摆 · 前襟与后摆')
     for name in ('KneeHem','Train','LeftHem','RightHem'):
         b=rig.data.bones[name]

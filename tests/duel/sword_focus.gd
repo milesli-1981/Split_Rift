@@ -39,7 +39,7 @@ func run():
 	audio.follow(sim)
 	var tape=Tape.new(sim)
 	var ring=Sound.BANK.jian_hum
-	check(ring.loop_mode==AudioStreamWAV.LOOP_DISABLED and ring.get_length()>1.,"one sustained note")
+	check(ring.loop_mode==AudioStreamWAV.LOOP_DISABLED and ring.get_length()>1.,"one-shot glint is separate from the hold")
 	var frames={}
 	var lengths=[.0,.0,.0]
 	var first=roundi(R.CHARGE[R.SWORD]/D.STEP)
@@ -124,7 +124,7 @@ func run():
 	for i in 2:
 		var slot=audio.head
 		audio.cue(&"tier",i,Vector2.ZERO,{"level":1})
-		check(audio.voices[slot].stream==Sound.BANK.rank,"other heroes retain rank cue")
+		check(audio.voices[slot].stream==(Sound.BANK.soul_bell if i==0 else Sound.BANK.rank),"bride bell and normal rank cue")
 	audio.ids=[R.SWORD,R.SWORD]
 	audio.mix(.6,.0)
 	head=audio.head

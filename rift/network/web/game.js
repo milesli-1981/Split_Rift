@@ -1,3 +1,4 @@
+import {showClosing} from "./epilogue.js";
 import {Duet} from "./duet.js";
 import {Lane} from "./board.js";
 
@@ -6,7 +7,7 @@ const pages = ["pair", "lobby", "battle", "result"];
 const lane = new Lane($("lane"));
 let current = "", roster = null, frame = null, selected = -1, sequence = 0;
 const pointers = new Map();
-const controls = {x:0, y:0, stop:false, hold:false, bomb:false, shake:false};
+const controls = {x:0, y:0, hold:false, bomb:false, shake:false};
 const client = new Duet("split-rift/1", connection, receive);
 const messages = {
   connecting:"正在连接电脑…", reconnect:"连接中断，正在尝试重连…", pin:"房间码不正确，请重新输入。",
@@ -82,7 +83,7 @@ function paintChoice(i) {
   selected = i;
   [...$("heroes").children].forEach((b,index) => b.setAttribute("aria-pressed",String(index === i)));
   $("skill").textContent = roster.skills[i] + "　·　" + roster.bombs[i];
-  $("desc").textContent = roster.desc[i];
+  $("desc").textContent = roster.desc[i] + (roster.rites ? " " + roster.rites[i] : "");
 }
 
 function choose(i, ready) {
@@ -94,23 +95,10 @@ function choose(i, ready) {
 function finish(data) {
   show("result");
   lane.clear();
-  const a = data.me, b = data.foe;
-  $("verdict").textContent = ["电脑胜","你赢了","平分秋色"][data.winner];
-  $("reason").textContent = roster.arena + "　·　" + (data.end === "ko" ? "击破决胜" : "时间到");
-  const rows = [
-    [roster.names[a.id],"对阵",roster.names[b.id]],
-    [a.score,"总分",b.score], [a.hp,"剩余生命",b.hp], [a.kills,"击破",b.kills],
-    [a.best,"最高连击",b.best], [a.returns,"反弹",b.returns], [a.casts,"施法",b.casts]
-  ];
-  $("totals").replaceChildren(...rows.map(row => {
-    const line = document.createElement("div");
-    row.forEach((v,i) => {
-      const field = document.createElement(i === 1 ? "span" : "strong");
-      field.textContent = v;
-      line.append(field);
-    });
-    return line;
-  }));
+  $("reason").textContent=roster.arena+"　·　"+(data.end==="ko"?"击破决胜":"时间到");
+  // Phone controls the right seat. Its own ending always opens first.
+  showClosing($("totals"),$("verdict"),roster,[data.me,data.foe],
+    data.winner===2?2:1-data.winner,0,["我方","电脑"],data.end);
   $("next").textContent = data.phase === "review" ? "电脑正在回看本局。" : "在电脑上按回车可再战，手机无需重新加入。";
 }
 
@@ -126,18 +114,28 @@ function life(bar, count) {
 function drawHud(s) {
   const a = s.me, b = s.foe;
   setText("me", "我 · " + roster.names[a.id]);
-  setText("foe", roster.names[b.id] + " · 电脑");
+  const otherTime=b.aspect?.[2];
+  setText("foe", roster.names[b.id]+" · "+(otherTime?Math.ceil(otherTime/1000)+"秒":"电脑"));
   setText("clock", Math.floor(s.seconds / 60) + ":" + String(s.seconds % 60).padStart(2,"0"));
   setText("delay", client.rtt ? client.rtt + " ms" : "局域网");
   life($("mylife"),a.hp);
   life($("theirlife"),b.hp);
   setText("score",a.score + " ∶ " + b.score);
   setText("chain",a.stun ? "轻点挣脱" : a.chain > 1 ? a.chain + " 连击" : "");
-  setText("chargeInfo", "灵力 " + a.energy + " · " + a.max + " 阶");
+  const mark = a.aspect;
+  const rite = mark ? (mark[2] ? "法相 " + Math.ceil(mark[2]/1000) + "秒" : "法相 " + mark[0] + "/" + mark[1]) : a.max + " 阶";
+  setText("chargeInfo", "灵力 " + a.energy + " · " + rite);
   setText("stock", "× " + a.bombs);
   $("bomb").classList.toggle("spent", !a.bombs);
   setText("level", a.cool ? (a.cool / 10).toFixed(1) + "s" : a.tier > 0 ? a.tier + " 阶" : "按住");
-  $("meter").firstElementChild.style.transform = "scaleX(" + a.charge / (100 * a.max) + ")";
+  const meter=$("meter");
+  meter.classList.toggle("on",a.charge>0);
+  [...meter.children].forEach((cell,i)=>{
+    const percent=v=>Math.max(0,Math.min(100,v-100*i))+"%";
+    cell.style.setProperty("--stored",percent(10*a.energy));
+    cell.style.setProperty("--filled",percent(a.charge));
+    cell.classList.toggle("ready",i<a.tier);
+  });
   const paused = s.phase === "pause";
   $("veil").hidden = !paused && !s.waiting && s.phase !== "intro" && s.winner < 0;
   if (!$("veil").hidden) {
@@ -157,8 +155,8 @@ function drive() {
 
 function clearControls() {
   pointers.clear();
-  for (const id of ["hold","stop","bomb"]) $(id).classList.remove("pressed");
-  controls.hold = controls.stop = controls.bomb = controls.shake = false;
+  for (const id of ["hold","bomb"]) $(id).classList.remove("pressed");
+  controls.hold = controls.bomb = controls.shake = false;
   controls.x = controls.y = 0;
   $("knob").style.transform = "";
 }
@@ -189,7 +187,7 @@ function release(e) {
   drive();
 }
 
-for (const id of ["stick", "hold", "stop", "bomb"]) {
+for (const id of ["stick", "hold", "bomb"]) {
   const element = $(id);
   element.onpointerdown = e => {
     e.preventDefault();

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="200" viewBox="0 0 500 100">
+<path fill="none" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="6.4" transform="translate(0 0)" d="M50 7V16 M10 66Q9 36 20 26Q30 16 50 16T80 26Q91 36 90 66 M29 32 Q50 28 71 32 L69 48 Q50 51 31 48Z M53 50Q53 58 44 63 M24 64Q50 60 76 64L74 86Q50 91 26 86Z"/>
+<path fill="none" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="6.4" transform="translate(100 0)" d="M50 7V16 M13 17 Q50 14 87 17 M28 20Q31 32 44 36 M72 20Q69 32 56 36 M12 89V39Q50 33 88 39V89 M42 38Q42 52 23 58 M58 38Q58 52 77 58 M32 65Q50 61 68 65V82Q50 86 32 82Z"/>
+<path fill="none" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="6.4" transform="translate(200 0)" d="M40 8 Q36 21 13 32 M37 15 L71 12Q68 21 53 32 M10 90 Q23 80 23 59L23 34 Q52 29 82 33V78Q82 91 66 89 M52 34V85 M23 50Q53 47 82 49 M22 68Q53 65 82 67"/>
+<path fill="none" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="5" transform="translate(300 0)" d="M23 11Q21 21 6 29 M24 32Q21 43 6 52 M17 44V89 M32 15V29H57V15 M45 8V29 M30 41H58 M45 42V80 M33 53V83 M45 59H55 M26 85L58 78 M76 10Q76 26 63 39 M71 28H94 M87 29Q87 71 59 91 M67 46Q72 76 94 88"/>
+<path fill="none" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="6.4" transform="translate(400 0)" d="M9 21Q21 12 43 12V73Q43 87 28 90 M12 36Q21 40 25 51 M9 76Q31 65 43 41 M56 21Q68 12 90 12V73Q90 87 75 90 M59 36Q68 40 72 51 M56 76Q78 65 90 41"/>
+</svg>

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1mdy5fqcfq1f"
 path.bptc="res://.godot/imported/bridal_paper.jpg-4ce7fe4116acbce04d593ec0f171d5b2.bptc.ctex"
+path.astc="res://.godot/imported/bridal_paper.jpg-4ce7fe4116acbce04d593ec0f171d5b2.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://rift/models/bridal_paper.jpg"
-dest_files=["res://.godot/imported/bridal_paper.jpg-4ce7fe4116acbce04d593ec0f171d5b2.bptc.ctex"]
+dest_files=["res://.godot/imported/bridal_paper.jpg-4ce7fe4116acbce04d593ec0f171d5b2.bptc.ctex", "res://.godot/imported/bridal_paper.jpg-4ce7fe4116acbce04d593ec0f171d5b2.astc.ctex"]
 
 [params]
 

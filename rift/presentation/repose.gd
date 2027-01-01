@@ -24,6 +24,11 @@ var drift:=.0
 var listen:=.0
 var turn:=.0
 var plume:MeshInstance3D
+# Only the post-duel portrait sets these. Zero preserves all combat poses.
+var coda:=.0
+var final_time:=.0
+var tumble:=.0
+var balance_sway:=.0
 
 # The trailing side of the costume draws a second, slower arc as she
 # turns. Every term vanishes exactly at the instant the parasol detaches.
@@ -93,7 +98,7 @@ func lower_lids(clock:float,coil:float,arc:float,hurt:float)->float:
 
 func sample(id:int,age:float,strength:float,loop=false):
 	loop_period=DURATIONS[id] if loop else .0
-	t=fposmod(age,DURATIONS[id])
+	t=age if coda<.0 and id==R.BRIDE else fposmod(age,DURATIONS[id])
 	amount=clampf(strength,.0,1.)
 	if plume:plume.visible=false
 	match id:

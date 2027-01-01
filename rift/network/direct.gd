@@ -5,9 +5,21 @@ const QR = preload("res://addons/duet/qr.gd")
 const Ink = preload("res://rift/ui/ink.gd")
 const Realm = preload("res://rift/stages/realm.gd")
 const Actors = preload("res://rift/network/actors.png")
+const PaperCut = preload("res://rift/models/paper_cut.svg")
+const ThunderCharm = preload("res://rift/ui/talisman.png")
+const Attendant = preload("res://rift/network/attendant.png")
+const ThunderLord = preload("res://rift/network/leigong.png")
+const MoonFox = preload("res://rift/network/moon_fox.png")
+const Forge = preload("res://rift/network/forge.png")
+const Lantern = preload("res://rift/network/mourning.png")
 const FIRST_PORT := 8787
 const WEB := "res://rift/network/web/"
 const FILES := {
+	"/qin_duet.webp":["image/webp", WEB + "qin_duet.webp"],
+	"/epilogue.css":["text/css; charset=utf-8", WEB + "epilogue.css"],
+	"/epilogue.js":["text/javascript; charset=utf-8", WEB + "epilogue.js"],
+	"/sedan.webp":["image/webp", WEB + "sedan.webp"],
+	"/sword_peak.webp":["image/webp", WEB + "sword_peak.webp"],
 	"/":["text/html; charset=utf-8", WEB + "index.html"],
 	"/duet.js":["text/javascript; charset=utf-8", "res://addons/duet/browser.js"],
 	"/game.js":["text/javascript; charset=utf-8", WEB + "game.js"],
@@ -65,6 +77,15 @@ func _load_assets() -> bool:
 			return false
 		assets[path] = [FILES[path][0], file]
 	for i in Ink.PORTRAITS.size():
+		var idle := FileAccess.get_file_as_bytes(WEB + "idle%d.webp" % i)
+		if idle.is_empty():return false
+		assets["/idle%d.webp" % i] = ["image/webp",idle]
+		var ending := FileAccess.get_file_as_bytes(WEB + "verdict%d.webp" % i)
+		if ending.is_empty():return false
+		assets["/verdict%d.webp" % i] = ["image/webp",ending]
+		var fall := FileAccess.get_file_as_bytes(WEB + "tumble%d.webp" % i)
+		if fall.is_empty():return false
+		assets["/tumble%d.webp" % i] = ["image/webp",fall]
 		assets["/p%d.png" % i] = ["image/png", Ink.PORTRAITS[i].get_image().save_png_to_buffer()]
 	var scene: Image = Realm.BACKS[_info.stage].get_image()
 	if scene.is_compressed():
@@ -72,5 +93,12 @@ func _load_assets() -> bool:
 	scene.resize(720, roundi(scene.get_height() * 720.0 / scene.get_width()))
 	assets["/stage.jpg"] = ["image/jpeg", scene.save_jpg_to_buffer(.83)]
 	assets["/actors.png"] = ["image/png", Actors.get_image().save_png_to_buffer()]
+	assets["/paper.png"] = ["image/png", PaperCut.get_image().save_png_to_buffer()]
+	assets["/charm.png"] = ["image/png", ThunderCharm.get_image().save_png_to_buffer()]
+	assets["/attendant.png"] = ["image/png", Attendant.get_image().save_png_to_buffer()]
+	assets["/leigong.png"] = ["image/png", ThunderLord.get_image().save_png_to_buffer()]
+	assets["/moon_fox.png"] = ["image/png", MoonFox.get_image().save_png_to_buffer()]
+	assets["/forge.png"] = ["image/png", Forge.get_image().save_png_to_buffer()]
+	assets["/mourning.png"] = ["image/png", Lantern.get_image().save_png_to_buffer()]
 	_assets = assets
 	return true

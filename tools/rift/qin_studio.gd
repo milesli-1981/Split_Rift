@@ -12,7 +12,9 @@ func frame(x:Transform3D):
 	file.store_buffer(PackedVector3Array([x.basis.x,x.basis.y,x.basis.z,x.origin]).to_byte_array())
 
 func sample():
-	var s=Study.new(1,R.QIN)
+	# Bake from the live solver even if the previous take is installed.
+	var s=Study.new(1,R.QIN,false,true,false)
+	var sheets=[]
 	root.add_child(s)
 	var a=s.actor
 	var rig=a.rig
@@ -41,8 +43,10 @@ func sample():
 	for i in names.size():frame(rig.get_bone_global_rest(i))
 	for c in clips:
 		s.select(c.take)
+		for side in 2:sheets.append(PackedVector3Array())
 		for i in range(c.start,c.end+1):
 			s.seek((i-c.start)*D.STEP)
+			for side in 2:sheets[2*c.take+side].append_array(a.sleeves[side].p)
 			var base=a.global_transform.affine_inverse()
 			frame(base*rig.global_transform)
 			frame(base*a.prop.global_transform)
@@ -53,6 +57,14 @@ func sample():
 			file.store_buffer(PackedFloat32Array([silk.x,silk.y,stop.x,stop.y,stop.z,note.x,note.y,note.z,note.w]).to_byte_array())
 			for j in names.size():frame(rig.get_bone_global_pose(j))
 	file.close()
+	var bank=Resource.new()
+	bank.set_meta("hero",R.QIN)
+	bank.set_meta("sheets",sheets)
+	var err=ResourceSaver.save(bank,Study.QIN_TRACKS,ResourceSaver.FLAG_COMPRESS)
+	if err!=OK:
+		printerr("Cannot write qin sleeve tracks ",err)
+		quit(2)
+		return
 	print("Qin: ",cursor-1," samples, ",names.size()," bones, ",clips)
 	s.free()
 	quit()

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bake the in-game models into a small alpha atlas for the browser renderer.
 ## Run in a graphical Godot session, then reimport rift/network/actors.png.
+## Use -- --clouds-only to update the three cloud riders and preserve all other cells.
 const Fighter = preload("res://rift/presentation/fighter.gd")
 const Spirit = preload("res://rift/presentation/spirit.gd")
 const Battle = preload("res://rift/presentation/battle.gd")
@@ -48,7 +49,31 @@ func bake():
 			actor.position.z -= 0.42
 		heroes.append(actor)
 	var atlas := Image.create(CELL * 6, CELL * ROWS, false, Image.FORMAT_RGBA8)
+	var args := OS.get_cmdline_user_args()
+	var columns := []
+	var groups := {
+		"--tamer-only": [R.BEAST], "--forge-only": [R.FORGE], "--qin-only": [R.QIN],
+		"--clouds-only": Fighter.Wind.BANKS.keys(),
+	}
+	for flag in groups:
+		if not args.has(flag):continue
+		if not columns.is_empty():
+			push_error("Choose one group per partial bake")
+			quit(2)
+			return
+		columns = groups[flag]
+	if not columns.is_empty():
+		# This editor tool must preserve the source PNG's other cells byte
+		# for byte. Reading the imported texture would apply compression.
+		if atlas.load_png_from_buffer(FileAccess.get_file_as_bytes("res://rift/network/actors.png"))!=OK:
+			quit(2)
+			return
+		if atlas==null or atlas.get_size()!=Vector2i(CELL*6,CELL*ROWS):
+			quit(2)
+			return
+		atlas.convert(Image.FORMAT_RGBA8)
 	for row in ROWS:
+		if not columns.is_empty() and row == 4:break
 		for i in 6:
 			var p := Duel.Pilot.new(1, i)
 			match row:
@@ -66,13 +91,20 @@ func bake():
 						spirit.scale = Vector3.ONE * (1.22 if i == 4 else 2.15)
 						spirit.position.x = (i - 2.5) * camera.size
 					continue
+			if i==R.FORGE and row==1:
+				p.charging=true
+				p.tier=2
 			heroes[i].duel_pose(1.48 + row * .17, p, [], 1.)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var frame := viewport.get_texture().get_image()
 		frame.convert(Image.FORMAT_RGBA8)
-		atlas.blit_rect(frame, Rect2i(Vector2i.ZERO, viewport.size), Vector2i(0, row * CELL))
+		if columns.is_empty():
+			atlas.blit_rect(frame, Rect2i(Vector2i.ZERO,viewport.size),Vector2i(0,row*CELL))
+		else:
+			for id in columns:
+				atlas.blit_rect(frame,Rect2i(id*CELL,0,CELL,CELL),Vector2i(id*CELL,row*CELL))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://rift/network"))
 	var error := atlas.save_png("res://rift/network/actors.png")
 	print("Phone atlas ", error_string(error), " ", atlas.get_used_rect())

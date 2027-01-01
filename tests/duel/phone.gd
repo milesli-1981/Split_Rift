@@ -52,9 +52,9 @@ func join_room():
 func send(data):
 	phone.send_text(JSON.stringify(data))
 
-func drive(x:=0, y:=0, hold:=false, bomb:=false, stop:=false):
+func drive(x:=0, y:=0, hold:=false, bomb:=false):
 	seq += 1
-	send({"op":"input","epoch":state.epoch,"seq":seq,"x":x,"y":y,"hold":hold,"bomb":bomb,"stop":stop,"shake":false})
+	send({"op":"input","epoch":state.epoch,"seq":seq,"x":x,"y":y,"hold":hold,"bomb":bomb,"shake":false})
 
 func run():
 	if not OS.get_cmdline_user_args().has("--lan-local"):
@@ -118,9 +118,11 @@ func run():
 	check(p.casts == 1 and not p.charging, "release once")
 	drive(0,0,false,true)
 	var bomb_seq := seq
-	drive(0,0,false,false,true)
+	# A phone with an older cached page cannot disable automatic shots.
+	seq+=1
+	send({"op":"input","epoch":state.epoch,"seq":seq,"x":0,"y":0,"hold":false,"bomb":false,"stop":true,"shake":false})
 	await tick(4)
-	check(p.bombs == 1 and p.bombs_cast == 1 and not (m.tape.flags[-1] & 128), "bomb edge preserved, suppression recorded")
+	check(p.bombs == 1 and p.bombs_cast == 1 and (m.tape.flags[-1] & 128)!=0, "bomb edge preserved and automatic shots recorded")
 	var saved_pos = p.pos
 	send({"op":"input","epoch":state.epoch,"seq":bomb_seq,"x":900,"y":0,"hold":false,"bomb":true,"stop":false,"shake":false})
 	send({"op":"input","epoch":state.epoch,"seq":999,"x":90000,"y":0,"hold":false,"bomb":true,"stop":false,"shake":false})

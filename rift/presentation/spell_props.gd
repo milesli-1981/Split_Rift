@@ -10,7 +10,7 @@ const ATM=preload("res://rift/stages/passage.gdshader")
 const FLIGHT=preload("res://rift/presentation/sashes.gdshader")
 const BIRDS=preload("res://rift/stages/egret.res")
 const LAMPS=preload("res://rift/stages/lantern.res")
-const WHEEL=preload("res://rift/models/dial.glb")
+const Forge=preload("res://rift/presentation/forge.gd")
 const GROUND=[Vector2(196.,638.),Vector2(633.,618.),Vector2(288.,566.),Vector2(511.,716.)]
 var hero:int
 var objects=[]
@@ -71,12 +71,9 @@ func _init(id:int):
 		R.BEAST:
 			for i in 3:objects.append(F.familiar(self))
 		R.FORGE:
-			for i in 2:
-				var n=WHEEL.instantiate()
-				add_child(n)
-				for mesh in n.find_children("*","MeshInstance3D",true,false):
-					mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				objects.append(n)
+			var ding=Forge.new(D.RELIC,D.KILN)
+			add_child(ding)
+			objects=[ding,Forge.bronze(self,Forge.HAMMER),Forge.jet(self,-3.9)]
 
 # Keep the complete silhouette inside the owner's half. A player can
 # activate the spell while already travelling along the centre divider.
@@ -207,19 +204,41 @@ func _foxes():
 		n.set_instance_shader_parameter("flight",Vector4(t*1.69+i,.0,.0,.93))
 
 func _kiln():
-	for i in 2:
-		var d=1.-2.*i
-		var wind=smoothstep(.0,.345,t)
-		var close=smoothstep(.294,.601,t)
-		var burst=smoothstep(.588,.956,t)
-		var join=smoothstep(1.067,1.929,t)
-		var distance=239.-182.*close+209.*burst
-		var at=home.lerp(Vector2(401.+d*distance,576.-156.*close+102.*burst),wind)
-		var angle=t*3.23+PI*i
-		at=at.lerp(rider+Vector2.from_angle(angle)*Vector2(112.,78.),join)
-		var wt=wind*(1.53-.331*close+.399*burst-.847*join)*(1.-smoothstep(2.57,2.989,t))
-		var spin=Basis(Vector3.RIGHT,1.083+.236*sin(t*4.9))*Basis(Vector3.UP,d*(t*5.311+burst*3.23))
-		_place(objects[i],at,spin,wt,74.)
+	var ding:Forge=objects[0]
+	var mallet:MeshInstance3D=objects[1]
+	var fan:MeshInstance3D=objects[2]
+	var contact=D.CONTACT[R.FORGE]*D.STEP
+	var after=t-contact
+	var up=smoothstep(.0,.363,t)
+	var drop=smoothstep(.381,contact,t)
+	var open=smoothstep(.041,.223,after)*(1.-smoothstep(.62,1.313,after))
+	var hit=(1.-smoothstep(.0,.242,absf(after)))*smoothstep(-.035,.012,after)
+	var lift=sin(PI*clampf(after/.276,.0,1.))
+	var away=smoothstep(.85,1.54,after)
+	var pos=Vector2(400.,515.+113.*(1.-up)+19.*lift+39.*away)
+	var size=2.66*up*(1.-away)
+	var lite=.55 if low else 1.
+	if _place(ding,pos,Basis.IDENTITY,size,106.,-5.42):
+		ding.furnace(t,open,hit*.36,.0,lite)
+		ding.crown.rotation.y=.37*sin(t*3.6-.75)
+		# Wait for contact before lifting the lid.
+		ding.lid.position.y=maxf(.0,open*(.256+.048*sin(13.*t)))
+		ding.flare.hide()
+	# The transformed finial and the actual striking face meet on frame
+	# CONTACT in either effects setting. No renderer timer drives the sweep.
+	var finial=ding.transform*ding.crown.transform*ding.lid.transform*Vector3(0.,.737,.0)
+	var scale_=1.93*up*(1.-smoothstep(.16,.603,after))*(.74 if low else 1.)
+	var angle=PI*.5+.697*(1.-drop)+.944*smoothstep(.0,.45,after)
+	mallet.visible=scale_>.012
+	if mallet.visible:
+		mallet.basis=Basis(Vector3.BACK,angle)*Basis(Vector3.UP,.41*(1.-drop))
+		mallet.scale=Vector3.ONE*scale_
+		var swing=Vector3(-1.4,.413,.0)*(1.-drop)+Vector3(.45,.92,.0)*smoothstep(.0,.28,after)
+		mallet.position=finial+mallet.basis.x*.493+swing
+		Forge.heat(mallet,t,.28+.38*drop,.0,.31*hit)
+	fan.position=Vector3(.0,.972,-3.24)
+	fan.scale=Vector3(6.9,5.92,1.)
+	Forge.flow(fan,after,3.,lite*float(after>=.0 and after<=.641),1.)
 
 func _river():
 	for i in 6:

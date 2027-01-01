@@ -77,7 +77,34 @@ void fragment(){
 		float bud=r-.46-.083*sin(5.*(a+t*.68));
 		solid+=line(bud,.057);
 	}
-	if(red>.5) {
+	if(red>1.5) {
+		// Swallow Moon keeps a hot pin of colour inside the cool plume.
+		// The other fox (the companion) uses the regular green trail.
+		float y=max(.0,p.y);
+		float curl=.41*sin(y*1.57-t*5.81+k)+.37*sin(y*2.02-t*3.17+k);
+		float bend=p.x-y*(.127*curl+.387*b);
+		float stem=length(vec2(bend,p.y*(p.y>.0?.48:1.)));
+		float shape=stem-.897-.07*sin(3.*a+t*4.61+curl);
+		float brush=1.-smoothstep(.32,.97,stem);
+		float flare=1.-smoothstep(.0,1.11,r);
+		float wick=1.-smoothstep(.39,.838,r+.083*sin(3.81*t+3.*a));
+		solid=.41*shine(shape,12.)+.56*brush;
+		veil=.26*shine(shape,3.78);
+		light=.26*brush+.69*centre+.3*flare;
+		for(int j=-1;j<=1;j++){
+			float f=float(j);
+			float offset=bend+f*.639*(1.-s)+.17*(1.+s)*cos(y*2.8+t*1.89+k+f*3.);
+			float width=.44-.31*s+.186*cos(t*4.6+2.47*f+k+y*1.72);
+			float taper=smoothstep(.3,1.31,y)*(1.-smoothstep(1.18,5.39+f*.95,y));
+			float w=offset/max(.088,width);
+			solid+=.54*exp2(-w*w*1.44)*taper;
+			light+=.28*shine(w,3.21)*taper;
+			veil+=.19*shine(offset,3.76)*taper;
+		}
+		pale=mix(vec3(.378,.81,.97),vec3(1.8,.81,.24),wick);
+		c=mix(vec3(.068,.45,.748),vec3(1.29,.186,.053),wick);
+		mist*=.83;
+	}else if(red>.5) {
 		pale=vec3(1.54,.84,.356);
 		c=mix(c,vec3(1.,.026,.038),.83);
 		light+=.56*centre;

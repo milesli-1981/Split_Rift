@@ -40,6 +40,7 @@ var clean=false
 var release_pose=Transform3D.IDENTITY
 
 const SILK_TRACKS="res://rift/models/bride_sleeves.res"
+const QIN_TRACKS="res://rift/models/qin_sleeves.res"
 const Party=preload("res://rift/presentation/wedding_procession.gd")
 var procession
 var easy=false
@@ -77,7 +78,8 @@ func _capture_release():
 	actor.carry=Vector2.ZERO
 	actor.charge=0.
 	actor.show_scale=1.
-	actor.pose(_release()+.36,Vector2.ZERO,.0,R.RELEASE[hero],0.,0.,10.,1.)
+	var draw=1.-smoothstep(.0,.14,R.RELEASE[hero])
+	actor.pose(_release()+.36,Vector2.ZERO,draw,R.RELEASE[hero],0.,0.,10.,1.)
 	release_pose=actor.pivot.transform*actor.prop.transform
 	release_pose.basis=release_pose.basis.orthonormalized()
 
@@ -93,9 +95,14 @@ func pick(id:int):
 	if actor:actor.free()
 	actor=Actor.new(id,soft)
 	actor.reduced=easy
-	if id==R.BRIDE and soft and use_tracks and tracks.is_empty() and ResourceLoader.exists(SILK_TRACKS):
-		var asset=load(SILK_TRACKS)
-		if asset and asset.has_meta("sheets"):tracks=asset.get_meta("sheets")
+	# Do not reuse the previous performer's cloth on a character switch.
+	tracks=[]
+	if use_tracks and actor.sleeves.size()==2:
+		var path=QIN_TRACKS if id==R.QIN else SILK_TRACKS
+		if ResourceLoader.exists(path):
+			var asset=load(path)
+			if asset and asset.get_meta("hero",-1)==id and asset.has_meta("sheets"):
+				tracks=asset.get_meta("sheets")
 	add_child(actor)
 	effect=Flourish.new(actor)
 	actor.add_child(effect)
@@ -226,8 +233,8 @@ func select(i:int):
 	for sleeve in actor.sleeves:sleeve.clock=-100.
 	# Only a freshly simulated idle needs pre-roll. In the shipped viewer
 	# the 60 Hz cache already contains a settled first frame.
-	if take==0 and hero==R.BRIDE and tracks.is_empty() and actor.sleeves.size()==2:
-		for frame in range(-78,0):seek(duration+frame/60.)
+	if take==0 and tracks.is_empty() and actor.sleeves.size()==2:
+		for frame in range(-240,0):seek(duration+frame/60.)
 		for sleeve in actor.sleeves:sleeve.clock-=duration
 	seek(.0)
 
@@ -293,16 +300,20 @@ func apply_pose():
 		actor.charge=focus
 	# Only the motion viewer uses baked cloth. In a fight, both sleeves
 	# always react to live input, interrupts, recoil and bank.
-	var replay=hero==R.BRIDE and not actor.defer_sleeves and tracks.size()==2*ACTIONS.size()
+	var replay=not actor.defer_sleeves and tracks.size()==2*ACTIONS.size()
 	actor.repose.sample(hero,t,1. if take==0 else .0,take==0)
 	actor.pose(t,travel,focus,cast,pain,.0,bomb,1.,t if take==5 else -1.,not replay)
 	if view in [HANDS,VEIL]:_frame_hands()
 	if replay:
-		for i in 2:actor.sleeves[i].sample(actor,tracks[2*take+i],t)
+		for i in 2:actor.sleeves[i].sample(actor,tracks[2*take+i],t,take==0)
 	if take==2 and demo>=.0:
 		if hero==R.BRIDE and time>=marker:effect.takeoff=release_pose
 		effect.perform(demo,a)
 	else:effect.hide()
+	if hero==R.SEAL:
+		# Keep the wet end, fingers and grip readable in the pen lens.
+		for leaf in actor.satellites:leaf.visible=view!=HANDS
+		if view==HANDS:effect.hide()
 	if hero==R.BRIDE:actor.prop.visible=actor.show_scale>.005
 	if view==RELIC:_frame_parasol()
 	sigil.position=pos-Vector3.UP*.16

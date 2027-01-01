@@ -9,6 +9,7 @@ const PURSUIT=3
 const THROW=4
 const HIT=5
 const SINGE=6
+const FORGE=7
 static var ink:ShaderMaterial
 var mode:int
 var seed_:float

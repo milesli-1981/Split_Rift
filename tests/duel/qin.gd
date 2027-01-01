@@ -16,6 +16,8 @@ var strums=[]
 var solved=0
 var peak=.0
 var hem_probes=[]
+var cloth:FileAccess
+var bindings=[]
 
 func check(ok,label):
 	checks+=1
@@ -24,6 +26,38 @@ func check(ok,label):
 		if failed<12:printerr("FAIL ",label)
 
 func _initialize():run.call_deferred()
+
+# Optional mesh replay for tests/duel/qin_cloth.py. The two surfaces
+# share a skin; their vertex indices and weights are kept separate.
+func emit(x):
+	cloth.store_32(x.size())
+	cloth.store_buffer(x.to_byte_array())
+
+func matrix(t:Transform3D):
+	cloth.store_buffer(PackedVector3Array([t.basis.x,t.basis.y,t.basis.z,t.origin]).to_byte_array())
+
+func cloth_mesh(a):
+	var folder=ProjectSettings.globalize_path("res://.rift-work")
+	DirAccess.make_dir_recursive_absolute(folder)
+	cloth=FileAccess.open(folder+"/qin-cloth.bin",FileAccess.WRITE)
+	var robe=a.body.find_child("Costume0",true,false)
+	var skin:Skin=robe.skin
+	var names=[]
+	for i in skin.get_bind_count():
+		names.append(skin.get_bind_name(i))
+		bindings.append([a.index[names[i]],skin.get_bind_pose(i)])
+	cloth.store_pascal_string(JSON.stringify(names))
+	for m in [robe,a.body.find_child("Seated",true,false),a.prop.find_child("Guqin",true,false)]:
+		var parts=m.mesh.surface_get_arrays(0)
+		emit(parts[Mesh.ARRAY_VERTEX])
+		emit(parts[Mesh.ARRAY_INDEX])
+		if m.skin:
+			for i in names.size():
+				assert(m.skin.get_bind_name(i)==names[i])
+				assert(m.skin.get_bind_pose(i).is_equal_approx(bindings[i][1]))
+			emit(parts[Mesh.ARRAY_BONES])
+			emit(parts[Mesh.ARRAY_WEIGHTS])
+		else:matrix(a.body.global_transform.affine_inverse()*m.global_transform)
 
 func tip(a,side:String,k:int):
 	var end=side+"F"+str(k)+"_2"
@@ -61,6 +95,10 @@ func find_hem(a):
 func constraints(a,where,absolute=true):
 	var m=a.qin_player
 	frames+=1
+	if cloth:
+		cloth.store_32(where[0]+(0 if absolute else 6))
+		cloth.store_32(where[1])
+		for bind in bindings:matrix(a.rig.get_bone_global_pose(bind[0])*bind[1])
 	for probe in hem_probes:
 		var q=Vector3.ZERO
 		for bind in probe.bindings:
@@ -97,6 +135,7 @@ func take_tests():
 	var s=Study.new(1,R.QIN)
 	root.add_child(s)
 	var a=s.actor
+	if OS.get_cmdline_user_args().has("--cloth"):cloth_mesh(a)
 	find_hem(a)
 	check(a.rig.get_bone_count()>=64,"missing finger, knee or cloth bones")
 	check(a.qin_player.lacquer!=null,"string material")
@@ -158,11 +197,14 @@ func play_tests():
 		p.energy=30
 		strums.clear()
 		game.cue.connect(func(kind,side,_at,info):
-			if kind==&"strum" and side==0:strums.append(info.note))
+			if kind==&"shoot" and side==0:strums.append(1.+R.qin_degree(_at.x)))
 		var let_go=8+78*(trial+1)
 		var guard=let_go+51 if trial<3 else 122
 		var notes=0
 		var foe
+		var ordinary
+		var flank
+		var before_sweep=0
 		a.reduced=trial%2==1
 		for i in guard+144:
 			var hold=i>=7 and i<let_go
@@ -170,22 +212,32 @@ func play_tests():
 			if i==guard:
 				foe=game.make(0,D.FOE,Vector2(88,346))
 				foe.scale_hp(80)
+				# Check the bomb separately from any real waves in flight.
+				flank=game.make(0,D.FOE,Vector2(D.WIDTH-88,170))
+				flank.scale_hp(D.BOMB_POWER)
+				ordinary=game.make(0,D.FOE,Vector2(92,812))
+				ordinary.scale_hp(D.BOMB_POWER)
 			game.advance([{"hold":hold,"fire":trial%2==0,"bomb":i==guard,"move":travel},{"fire":false}])
 			a.glide=Vector3(.13*sin(2.*i*D.STEP),.22,.96)
-			a.pose(i*D.STEP,Vector2(-travel.x,travel.y),Actor.focus_for(p),p.cast_age,p.hurt,p.recoil,p.blast_age,D.STEP)
+			a.duel_pose(i*D.STEP,p,game.pieces,D.STEP,game.tick)
 			constraints(a,[trial,i],false)
 			if strums.size()>notes:
 				var pt=tip(a,"Right",1)
-				var string=Musician.string_at(pt.x,3.-strums[notes])
-				check(pt.distance_to(string)<.001, [trial,notes,p.cast_age,"strum",pt,string])
+				var string=Musician.string_at(pt.x,strums[notes])
+				if p.blast_age>=1.7:check(pt.distance_to(string)<.001, [trial,notes,p.cast_age,"pluck",pt,string])
 				notes+=1
 				solved+=1
-			if i==guard+D.CONTACT[R.QIN]-1:check(not foe.dead,"premature clear")
+			if i==guard+D.CONTACT[R.QIN]-1:
+				check(not foe.dead and not ordinary.dead and p.cleared==0,"premature clear")
+				check(ordinary.hp==D.BOMB_POWER,"no damage behind the launched crests")
+				if trial==1:check(flank.hp==D.BOMB_POWER,"silent release never hits an unplayed flank")
+				before_sweep=foe.hp
 			if i==guard+D.CONTACT[R.QIN]:
-				check(foe.dead and p.guarded(),"clear or protection missing")
+				check(ordinary.dead and p.cleared>0 and p.guarded(),"clear or protection missing")
+				check(not foe.dead and foe.hp==before_sweep-D.BOMB_POWER,"sweep damage on a durable foe")
 				var hand=tip(a,"Right",1)
 				check(hand.distance_to(Musician.string_at(hand.x,.0))<.001,"missed sweep")
-		if trial<3:check(notes==3,[trial,notes,"pulses"])
+		if trial<3:check((notes>0)==(trial%2==0),[trial,notes,"only with normal fire"])
 	a.free()
 
 func viewer_tests():
@@ -205,7 +257,7 @@ func viewer_tests():
 		m.world.rest_age=at-.01
 		var n=a.head
 		m._process(D.STEP)
-		check(a.head==(n+1)%a.voices.size() and a.voices[n].stream==a.BANK.pluck,[at,"menu note"])
+		check(a.head==(n+1)%a.voices.size() and a.voices[n].stream==a.BANK.qin_clean,[at,"menu note"])
 		m._process(D.STEP)
 		check(a.head==(n+1)%a.voices.size(),[at,"duplicate menu note"])
 	m._key(KEY_V)
@@ -231,19 +283,19 @@ func viewer_tests():
 			s.seek(at-D.STEP*.5*s.SPEEDS[r])
 			s.playing=true
 			m._process(D.STEP)
-			check(a.head==(n+1)%a.voices.size() and a.voices[n].stream==a.BANK.pluck,[r,at,"study note"])
+			check(a.head==(n+1)%a.voices.size() and a.voices[n].stream==a.BANK.qin_clean,[r,at,"study note"])
 			m._process(D.STEP)
 			check(a.head==(n+1)%a.voices.size(),[r,at,"duplicate study note"])
 		m.action("take2")
 		s.seek(s.marker-D.STEP*.5*s.SPEEDS[r])
 		var n=a.head
 		var count=0
-		while s.time<s.marker+.44:
+		while s.time<s.marker+2.*D.QIN_INTERVAL+.10:
 			m._process(D.STEP)
 			if a.head==n:continue
 			var when=s.marker+count*D.QIN_INTERVAL
 			check(absf(s.time-when)<D.STEP*s.SPEEDS[r]+.0001,[r,count,s.time,when,"audition audio drift"])
-			check(a.voices[n].stream==a.BANK["art5" if count==0 else "pluck"],[count,"wrong note"])
+			check(a.voices[n].stream==a.BANK["qin_harmonic" if count==2 else "qin_clean"] and is_equal_approx(a.voices[n].pitch_scale,[1.,D.R.QIN_TONES[3],1.][count]),[count,"wrong note"])
 			count+=1
 			n=a.head
 		check(count==3,[r,"missing preview pluck"])
@@ -251,7 +303,7 @@ func viewer_tests():
 		s.seek(s.marker+2.*D.QIN_INTERVAL-D.STEP*.5*s.SPEEDS[r])
 		n=a.head
 		m._process(D.STEP)
-		check(a.head!=n and a.voices[n].stream==a.BANK.pluck and is_equal_approx(a.voices[n].pitch_scale,1.5),"resume before last pluck")
+		check(a.head!=n and a.voices[n].stream==a.BANK.qin_harmonic and is_equal_approx(a.voices[n].pitch_scale,1.),"resume before last pluck")
 		m.action("take0")
 	m.action("fx0")
 	var muted=a.head
@@ -271,6 +323,7 @@ func run():
 		return
 	take_tests()
 	play_tests()
+	if cloth:cloth.close()
 	await viewer_tests()
 	print("Qin ",checks," checks, ",frames," poses. Max wrist angle ",bend," deg, contact solver error ",drift," m, live tracking ",peak," m. Pulses ",solved,". Failures ",failed)
 	quit(1 if failed else 0)

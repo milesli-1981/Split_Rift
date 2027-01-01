@@ -71,6 +71,8 @@ void vertex() {
 }
 
 void fragment(){
+	// Negative clips tip first on entry. Positive unveils tip first on exit.
+	if(buried<.0 && local.z>1.55414+2.69698*buried)discard;
 	if(buried>.0 && local.z<(-1.211+2.778*buried))discard;
 	float t=polish.x;
 	float speed=polish.y;

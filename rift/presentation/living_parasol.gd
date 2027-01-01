@@ -136,6 +136,9 @@ func perform(a,t,opening,coil,recover,recoil,hurt,win):
 	twist+=-.512*brace+.532*strike-.241*away+.185*catch_up+.34*heart-.224*roll+.38*shock-.323*lead
 	var slant=.032*breath+.123*gaze-.142*lift+.177*turn+.062*sidestep-.163*brace+.143*casting+.062*bowed-.197*shock+.127*lead
 	var torso=Vector3(lean,twist,slant)
+	if a.repose.coda<.0:
+		torso+=a.repose.trunk
+		a.pivot.position+=a.repose.hip
 	a.body.position=Vector3(.072*chase-.065*settle-.043*sidestep,.043+.027*wind-.061*shock-.048*bowed,.0)
 	a.rotate_bone("Coffin_Pivot",Basis.from_euler(Vector3(.18+.09*wind+.148*strike+.14*drift,.0,.13*breath+.12*a.slide.x)))
 	for k in ["Spine","Spine1","Spine2"]:
@@ -145,6 +148,8 @@ func perform(a,t,opening,coil,recover,recoil,hurt,win):
 	var head=Vector3(.194+.042*wind-.29*gaze-.31*lift+.165*drop-.159*fly-.126*brace-.18*strike+.126*away-.23*catch_up+.384*bowed-.251*storm+.26*arc(a.rite_age,.0,.127,.171,.299)-.156*shock+.165*stretch,
 		-.101+.061*breath-.62*gaze+.44*watching+.035*reel-.27*lift-.435*turn-.23*steering-.275*brace+.089*strike-.29*catch_up+.328*shock-.3*lead+.67*heart+.29*arc(a.rite_age,.0,.16,.21,.452),
 		.03*wind+.18*gaze-.149*shoulder+.146*settle-.112*brace-.149*shock)
+	if a.repose.coda<.0:
+		head+=a.repose.gaze
 	a.rotate_bone("Neck",Basis.from_euler(torso.lerp(head,.49)))
 	a.rotate_bone("Head",Basis.from_euler(head))
 	_pole(a,t,recoil)
@@ -232,13 +237,23 @@ func _pole(a,t,recoil):
 	axis=axis.lerp(Vector3(.047,1.,.075),storm).lerp(Vector3(-.295,1.,.398),bowed)
 	axis=axis.lerp(Vector3(-.757,.91,-.09),shock)
 	axis=axis.lerp(Vector3(-.73,1.,.21),tension).lerp(Vector3(-.13,1.,-.213),lead).lerp(Vector3(-.217,.83,.615),stretch)
+	if a.repose.coda<.0:
+		# Her other hand reaches out for the bridal chair. Only once it
+		# is gone does the canopy come down to shelter her again.
+		var farewell=a.repose.fold_back
+		hand+=Vector3(-.089,.149,-.062)*a.repose.offer
+		hand=hand.lerp(Vector3(-.452,1.536+.023*wind,.416),farewell)
+		axis=axis.lerp(Vector3(-.51,.96,.138),a.repose.offer).lerp(Vector3(-.352,1.,.074),farewell)
 	axis=axis.normalized()
+	var brace_floor=smoothstep(.555,.846,a.repose.tumble)
+	hand=hand.lerp(Vector3(-.295,1.934,.62),brace_floor)
 	var forward=Vector3(.04,.041,1.).lerp(Vector3(-.51,.02,.839),loose)
 	forward=forward.lerp(Vector3(-.522,-.043,.796),strike).slide(axis).normalized()
 	var hold=a._wrist(false,forward,axis)
 	var sinking=a._wrist(false,Vector3(-.657,-.45,.632),Vector3(.19,.83,.27))
 	var open=a._wrist(false,Vector3(-.793,.236,.608),Vector3(.245,.813,-.18))
 	hold=hold.slerp(sinking,.92*away).slerp(open,.61*catch_up)
+	hold=hold.slerp(open,brace_floor)
 	a.reach(false,hand+a.body.position,Vector3(-.781,-.862,-.556),forward,axis,-.14,hold)
 	var hand_frame:Basis=a.changes["RightHand"]
 	aim=(hand_frame*Grip.SHAFT).normalized()
@@ -290,6 +305,21 @@ func _sleeve(a,t):
 	var held=a._wrist(true,Vector3(.82,.13,.32),Vector3(-.19,.83,.46))
 	var inwards=a._wrist(true,Vector3(-.796,.323,.348),Vector3(.17,.894,.24))
 	var frame=rest.slerp(pulled,trail).slerp(held,extend).slerp(inwards,fold)
+	if a.repose.coda<.0:
+		var open_hand=a.repose.hand(a,l,frame)
+		l=open_hand[0]+Vector3(.012,.0,.076)*a.repose.fold_back
+		frame=open_hand[1]
+		extend=a.repose.offer
+		fold=a.repose.fold_back
+	elif a.repose.coda>.0:
+		# Curl the beckoning hand back toward the procession.
+		var invite=smoothstep(1.418,2.05,t)*(1.-smoothstep(2.55,3.45,t))
+		l=l.lerp(Vector3(.306,1.516,.412),invite)
+		frame=frame.slerp(inwards,invite)
+		fold=invite
+	var brace_floor=smoothstep(.56,.816,a.repose.tumble)
+	l=l.lerp(Vector3(.612,1.898,.49),brace_floor)
+	frame=frame.slerp(pulled,brace_floor)
 	a.reach(true,l+a.body.position,Vector3(1.,-.414,-.468),Vector3.ZERO,Vector3.ZERO,.118,frame)
 	var g=a.grasp
 	for f in 5:

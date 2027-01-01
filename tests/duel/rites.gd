@@ -71,6 +71,7 @@ func sampling(who):
 				seen(q)
 				var icon=m.world.views[q.uid].icon
 				has_avatar=icon and icon.style==who and q.side==1
+				if who==R.FORGE and q.salvo.size()>=4:has_aim=true
 				if not paused and q.age>.66:
 					var t=m.world.local_clock
 					var transform=icon.seat.transform
@@ -98,8 +99,11 @@ func sampling(who):
 			if q.transit>.0:
 				if who==R.SWORD and q.transit<.45:
 					check(view.rift.visible and not view.blade.visible,"portal before steel")
-					var target=Realm.lane(1,q.target+Vector2.DOWN*32.,-.52)
-					check(view.rift.global_position.distance_to(target)<.002,"rift in receiving lane")
+					var target=Realm.lane(1,q.target,-.52)
+					check(view.rift.global_position.distance_to(target)<.002,"fixed rift in receiving lane")
+					var edge=view.rift.basis.x
+					var across=Vector2(edge.x,(edge.z-edge.y)*.70710678).normalized()
+					check(absf(across.dot(q.tear_normal()))<.001,"edge across approach")
 					sky_open=true
 				continue
 			if q.step:has_aim=true
@@ -114,9 +118,10 @@ func sampling(who):
 				check(view.flutter.visible and view.strike.bolt.visible,"second-side thunder")
 				storm=true
 	check(calls.size()==1 and calls[0][2]==3 and calls[0][3]==who,"single level three")
-	check(p.casts==1 and p.bosses==1 and p.ex_count==2,"same cast, boss and EX rules")
+	check(p.casts==1 and p.bosses==1 and p.ex_count==(0 if who==R.FORGE else 2),"same cast, boss and EX rules")
 	check(has_avatar and has_aim and paused,"manifestation and targeting")
-	check(releases.size()==2 and releases[0][0]==1 and releases[0][1]==who,"release cue on receiving side")
+	if who==R.FORGE:check(releases.is_empty(),"mirror array has no orbiting escorts")
+	else:check(releases.size()==2 and releases[0][0]==1 and releases[0][1]==who,"release cue on receiving side")
 	if who==R.SWORD:check(sky_open and warning and firing,"three sword phases")
 	if who==R.BRIDE:check(cloud,"umbrella wake")
 	if who==R.SEAL:

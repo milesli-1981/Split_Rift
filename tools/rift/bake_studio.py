@@ -244,15 +244,17 @@ def bake(label):
     doc.write('在时间线拖动查看各段。切换到姿态模式后打开视图叠加和骨架显示，查看骨骼。\n')
     doc.write('相机可选斜前、侧面或实战俯视。战斗光效、云雾与弹幕由游戏实时绘制。\n')
     if label=='bride':
+        idle,_,cast,rite,_,settle=data['clips']
+        release,catch=cast['moment'],cast['catch_frame']
+        clear=rite['sweep_frame']
+        assert release<catch<=cast['end'] and rite['moment']<clear<=rite['end']
         doc.write('04 宽袖侧面、05 正面看褶。两只袖子均已烘焙为骨骼关键帧，无需布料缓存。\n')
-        doc.write('06 握伞近景。镜头跟随右腕，放伞看第 1407 帧，接伞看第 1543 帧。\n')
+        doc.write(f'06 握伞近景。镜头跟随右腕，放伞看第 {release} 帧，接伞看第 {catch} 帧。\n')
         doc.write('需要调整袖褶时，在骨骼集合中显示「绸面 · 左袖」或「绸面 · 右袖」。\n')
-        doc.write('「伞下无人」  第 1 至 960 帧。左肘带袖至面前、转身，空手伸向一旁。眼睑形态键为 LowerLids。\n')
-        doc.write('08 递手近景。第 530 至 799 帧看左掌送出、指尖稍停和腕部松落。红线和伞影由游戏绘制。\n')
-        doc.write('第 1671 帧，百鬼送嫁的浅礼落在主清场时刻。观招和此处展示身段，完整花轿看游戏 F3。\n')
-        beats=[(61,"舒袖"),(124,"收襟"),(202,"掩面"),(261,"回望"),(357,"挑线"),(415,"落腕"),
-               (520,"让伞"),(565,"转顾"),(611,"递手"),(681,"等候"),(733,"松腕"),(782,"归襟"),
-               (1543,"接伞"),(1646,"引轿"),(1671,"浅礼 · 清场")]
+        doc.write(f'「朱伞引路」第 {idle["start"]} 至 {idle["end"]} 帧。看伞先动，手臂随后，袖底最后回落。\n')
+        doc.write(f'08 左手近景。从第 {settle["start"]} 帧看收势，观察手腕和袖口停下的时间差。\n')
+        doc.write(f'第 {clear} 帧，行礼与清场同步。完整队伍和木棺演出请在游戏内按 F3 查看。\n')
+        beats=[(catch,"接伞"),(clear,"行礼 · 清场")]
     else:
         doc.write('第 1 至 960 帧，捋须、掸指、看花落鼻、仰头吹开。梅瓣有独立动作。\n')
         doc.write('04 剑诀、05 背拳、06 侧后。第 1656 帧立诀，1676 帧出指，1722 帧双手归位。\n')
@@ -325,7 +327,7 @@ def stage(scene,rig,prop,label):
         camera("04 · 宽袖侧面",(.966,-.283,.061),3.54)
         camera("05 · 正面看褶",(.14,-.99,.075),3.85)
         watch("06 · 握伞近景",(.55,-.84,.18),.78,"RightHand",(-.048,-.009))
-        watch("08 · 递手近景",(.16,-.96,.34),.98,"LeftHand",(.038,-.073))
+        watch("08 · 左手近景",(.16,-.96,.34),.98,"LeftHand",(.038,-.073))
     else:
         watch("04 · 剑诀",(.912,-.451,.087),.828,"bone_22",(.041,.072))
         watch("05 · 背拳",(-.14,1.,.086),.795,"bone_9",(.074,-.009))
@@ -373,7 +375,11 @@ def render(scene,label):
     scene.cycles.samples=4
     scene.render.resolution_percentage=45
     scene.render.image_settings.file_format='PNG'
-    for f in ([154,582,1041,1411,1437,1974] if label=='jian' else [127,263,691,1407,1543,1973]):
+    frames=[154,582,1041,1411,1437,1974]
+    if label=='bride':
+        idle,_,cast,rite,_,settle=samples(label)[0]['clips']
+        frames=[127,263,cast['moment'],cast['catch_frame'],rite['sweep_frame'],settle['start']+87]
+    for f in frames:
         scene.frame_set(f)
         scene.render.filepath=str(CACHE/(label+'_bl'+str(f)+'.png'))
         bpy.ops.render.render(write_still=True)

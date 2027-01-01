@@ -30,6 +30,9 @@ func play(a,t:float,c:float,release:float,rite:float,ring:float,wind:float,sway:
 	var salute:float=a.salute
 	var flick=sin(t*11.)*salute
 	var lift=.45+c*.56+.32*release+.32*call-.26*echo+.81*rite+.42*ring
+	var joy=maxf(.0,a.repose.coda)
+	var comfort=maxf(.0,-a.repose.coda)
+	lift+=.324*joy-.356*comfort
 	var reach=Vector3(.4,lift,.72)
 	var wrist=Vector3(.61,.21+.26*echo+.29*ring+.18*c,.81)
 	a.aim("LeftArm","LeftForeArm",Vector3(.8,-.29,.32))
@@ -61,6 +64,14 @@ func play(a,t:float,c:float,release:float,rite:float,ring:float,wind:float,sway:
 	a.pet.position+=Vector3(-.094,.005,.121)*call+Vector3(.055,-.012,.059)*echo
 	a.pet.rotation=Vector3(-.12*breath-.25*release,-.998+.118*sway,.12*wind)
 	a.pet.rotation+=Vector3(.28,-.16,-.21)*call+Vector3(-.26,.14,.27)*echo
+	if joy>.0:
+		var bound=sin(PI*smoothstep(.38,1.94,a.repose.final_time))
+		a.pet.position+=Vector3(-.173,.116+.174*bound,.118)*joy
+		a.pet.rotation+=Vector3(-.42*bound,.18,.273*bound)*joy
+	if comfort>.0:
+		var cheek=a.place("Head")+Vector3(.346,-.174+.031*breath,.259)
+		a.pet.position=a.pet.position.lerp(cheek,comfort)
+		a.pet.rotation=a.pet.rotation.lerp(Vector3(.053,-1.54,-.118-.046*breath),comfort)
 	a.pet.scale=Vector3.ONE*(.75+.072*c)
 	var blink=1.-smoothstep(.015,.087,absf(fposmod(t+.48,3.33)-1.67))
 	fox.set_instance_shader_parameter("flight",Vector4(t,call,blink,release+rite*.35))

@@ -50,7 +50,7 @@ func _mix(idx:int,target:float,volume:float,pitch:float,dt:float,time:float):
 		v.pitch_scale=pitch
 		v.play(fposmod(time+side*1.713,v.stream.get_length()))
 
-func flow(dt:float,route,p,solo:bool,rate:float,warning:float):
+func flow(dt:float,route,p,solo:bool,rate:float,warning:float,duet=.0):
 	if not route.active:
 		if active:stop()
 		return
@@ -61,6 +61,7 @@ func flow(dt:float,route,p,solo:bool,rate:float,warning:float):
 	var cross=(p.pos.x-400.)/400.
 	var pitch=sqrt(rate)
 	var gain=1. if solo else .58-.29*clampf(warning,.0,1.)
+	gain*=1.-duet*.87
 	if p.guarded():gain*=.23
 	pan.pan=clampf(cross*.48 if solo else (side-.5)*.81+cross*.183,-.8,.8)
 	var breeze=clampf(.045*route.gain+.78*speed*speed+.064*absf(route.turn)*route.gain,.0,1.)
@@ -72,7 +73,7 @@ func flow(dt:float,route,p,solo:bool,rate:float,warning:float):
 	_mix(0,breeze*gain,-11.9,(.72+.53*speed+.029*side)*pitch,dt,route.clock)
 	_mix(1,mist*gain,-10.8,(.88+.24*speed-.023*side)*pitch,dt,route.clock)
 	_mix(2,rustle*gain,-12.9,(.83+.34*speed+.021*side)*pitch,dt,route.clock)
-	if route.level==1 and loud>.39 and swing<=.39 and route.step-chime_tick>51:
+	if duet<.15 and route.level==1 and loud>.39 and swing<=.39 and route.step-chime_tick>51:
 		var bell=streams[3]
 		bell.volume_db=-14.+linear_to_db(maxf(.012,gain))
 		bell.pitch_scale=(.86+.07*side+.11*loud)*pitch

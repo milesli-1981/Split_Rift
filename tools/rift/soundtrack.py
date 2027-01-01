@@ -266,7 +266,9 @@ def foley():
     effect('frost',(0,glass,-5),(.013,willow,-7),(.044,draw,-4))
     # The first 30 ms of each blow contain the dry main impact, so the
     # corresponding contact frame can directly start the sample.
-    effect('blow0',(0,steel,-3),(.003,split,-5),(.011,respeed(blaze,.95),-4),(.09,respeed(draw,.74),-13))
+    # Preserve the separately mastered steel contact when rebuilding the general bank.
+    if not (FX/'jian_draw.wav').exists() or not (FX/'blow0.wav').exists():
+        effect('blow0',(0,steel,-3),(.003,split,-5),(.011,respeed(blaze,.95),-4),(.09,respeed(draw,.74),-13))
     effect('blow1',(0,snap,-2),(.0,respeed(rib,.72),-3),(.0,respeed(ash,.65),-4),(.065,veil,-7),(.32,drop,-12))
     effect('blow2',(0,bolt,-2),(.0,respeed(tin,.82),-8),(.028,split,-8),(.12,respeed(brass,.76),-9))
     effect('blow3',(0,respeed(ash,.69),-3),(.0,respeed(robe,1.46),-5),(.038,glass,-6),(.054,respeed(ring,1.1),-9))

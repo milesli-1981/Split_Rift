@@ -77,6 +77,39 @@ func idle_struck(before:float,after:float)->bool:
 static func phrase(t:float,p:float,q:float,r:float,end:float)->float:
 	return smoothstep(p,q,t)*(1.-smoothstep(r,end,t))
 
+# Charge stops and the sounding image share contact times. Earlier
+# gestures give way to a real release, injury, or emergency sweep.
+var answer_at=10.
+var answer_string=3.
+var picked_string=3.
+
+func accompany(p,pieces:Array,tick:int):
+	answer_at=10.
+	if p.recoil>=.12 or p.recoil<=.0:picked_string=1.+R.qin_degree(p.pos.x)
+	if p.recoil>.0:
+		# The latest release keeps its pitch if the hand moves into
+		# the next band. Also reconstruct the exact contact on seek.
+		for q in pieces:
+			if q.kind in [D.SHOT,D.SOUND] and q.side==p.side and q.style==R.QIN and q.age<.135:
+				picked_string=1.+R.qin_degree(q.start.x)
+				break
+		return
+	if tick<0 or p.cast_level>0 or p.cast_age<.20 or p.blast_age<1.7 or p.hurt>.0:return
+	if p.charging:
+		var gap=p.beat_interval()
+		var beat=maxi(1,roundi(float(tick-p.focus_tick)/gap))
+		answer_at=(tick-p.focus_tick-beat*gap)*D.STEP
+		answer_string=2. if beat%2 else 4.
+		return
+	for q in pieces:
+		if q.kind!=D.BOSS or q.style!=R.QIN or q.owner!=p.side or q.dead:continue
+		var coming=not q.salvo.is_empty() and q.next_hit-q.age<.18
+		var beat=q.step if coming else maxi(0,q.step-1)
+		if D.qin_voice(beat)==1:return
+		answer_at=q.age-q.next_hit if coming else q.since_volley()
+		answer_string=D.QIN_ORDER[beat%7]
+		return
+
 func play(a,t:float,c:float,arc:float,hurt:float,shot:float,bomb:float):
 	var age:float=a.action_age-R.RELEASE[R.QIN]
 	var contact:float=a.rite_age-D.CONTACT[R.QIN]*D.STEP
@@ -97,8 +130,7 @@ func play(a,t:float,c:float,arc:float,hurt:float,shot:float,bomb:float):
 	var ring=phrase(contact,.0,.19,.38,.952)
 	var draw=phrase(contact,-.66,-.243,-.15,.022)
 	var ripples=sin(maxf(.0,contact)*18.)*ring
-	# A cast spawns on the first fixed step after RELEASE. The new notes
-	# tick on the following step. Hold each contact through both samples.
+	# Studio timing only. Combat uses the ordinary shot and beat cues.
 	var strike=.0
 	var rebound=.0
 	var after=.0
@@ -106,13 +138,18 @@ func play(a,t:float,c:float,arc:float,hurt:float,shot:float,bomb:float):
 	for k in 3:
 		var u=age-k*FLURRY
 		strike+=phrase(u,-.076,.0,.007,.075)
-		rebound+=phrase(u,.032,.083,.096,FLURRY)
+		rebound+=phrase(u,.032,.097,.113,FLURRY-.052)
 		after+=phrase(u,-.006,.0,.035,FLURRY)
 		wave+=smoothstep(-.06,.0,u)
-	var trail=phrase(age,2.*FLURRY+.032,.506,.565,.89)
+	var tail=2.*FLURRY
+	var cue=phrase(answer_at,-.172,-.052,.056,.205)*(1.-bomb)
+	var finger=phrase(answer_at,-.097,-.008,.019,.089)*cue
+	strike+=finger*.61
+	rebound+=phrase(answer_at,.016,.084,.103,.201)*cue
+	var trail=phrase(age,tail+.032,tail+.153,tail+.212,tail+.48)
 	var single=1.-clampf(shot/.13,.0,1.)
-	var pluck=sin(PI*single)*(1.-phrase(age,-.12,.0,.43,.71))*(1.-bomb)
-	var release=phrase(age,-R.RELEASE[R.QIN],.0,2.*FLURRY+.032,.502)
+	var pluck=sin(PI*single)*(1.-phrase(age,-.12,.0,tail+.08,tail+.33))*(1.-bomb)
+	var release=phrase(age,-R.RELEASE[R.QIN],.0,tail+.032,tail+.173)
 	var lift=c*(1.-release)
 	var bright=1.-float(a.reduced)*.65
 	# Balance the moving hem against a planted pelvis. Only the spine,
@@ -146,7 +183,7 @@ func play(a,t:float,c:float,arc:float,hurt:float,shot:float,bomb:float):
 	# followed by a narrowing vibrato, while the picking hand answers.
 	var stroke=sin(t*idle.rate(18.85))*(.3+.7*maxf(answer,release))
 	var sx=.168+.048*drift+.009*stroke+.075*accent-.15*answer-.107*lift
-	sx+=release*(-.096+.059*wave)+.11*trail-.028*pluck+.011*ripples
+	sx+=release*(-.106+.066*wave+.028*sin(PI*wave))+.11*trail-.028*pluck+.011*ripples
 	sx=lerpf(sx,.096+.155*smoothstep(-.266,.088,contact)+.037*ring,bomb)
 	var gather=draw*(1.-smoothstep(-.327,-.118,contact))
 	var px=-.273+.008*breath+.016*pick-.017*answer-.012*pluck+.019*c+.036*rebound
@@ -158,21 +195,32 @@ func play(a,t:float,c:float,arc:float,hurt:float,shot:float,bomb:float):
 	r_up=lerpf(r_up,.176*gather+.204*ring,bomb)
 	var fired=(1.-smoothstep(.0,.115,single*.13))*(1.-release)*(1.-bomb) if shot>0. else .0
 	var touch=idle.beat(1.643,IDLE_NOTES[0],1.68,1.95)+idle.beat(6.353,IDLE_NOTES[1],6.41,6.83)
-	playing_string=3.
+	playing_string=lerpf(lerpf(3.,picked_string,fired),answer_string,cue)
+	r_up*=(1.-finger)*(1.-fired)
 	playing_string=lerpf(playing_string,4.-wave,release)
 	playing_string=lerpf(playing_string,6.*(1.-downstroke),bomb)
-	stopping_string=lerpf(3.,playing_string,release)
+	stopping_string=lerpf(3.,playing_string,maxf(fired,maxf(release,cue)))
+	if idle.coda>.0:
+		var sweep=smoothstep(.63,1.22,idle.final_time)
+		playing_string=lerpf(5.93,.16,sweep)
+		r_up+=.139*smoothstep(1.12,1.69,idle.final_time)
+		l_up+=.05*smoothstep(1.31,2.17,idle.final_time)
+	elif idle.coda<.0:
+		var mute=smoothstep(.37,1.25,idle.final_time)
+		sx=lerpf(sx,.097,mute)
+		px=lerpf(px,-.176,mute)
+		l_up*=1.-mute
+		r_up*=1.-mute
 	pressure=(1.-smoothstep(.0,.015,l_up))*(1.-bomb)
 	var focus=clampf(1.-maxf(pick,pluck)-.16*rebound+.14*strike,.0,1.)
 	var left=string_at(sx,stopping_string)+Vector3(0.,l_up-.007*pressure,.038*ring)
-	var right=string_at(px,playing_string)+Vector3((.026*answer+.083*trail)*(1.-bomb),r_up,lerpf(.009*lift-.019*pluck-.028*pick+.021*prepare,.035*gather+.112*ring,bomb))
+	var right=string_at(px,playing_string)+Vector3((.026*answer+.083*trail)*(1.-bomb),r_up,lerpf((.009*lift*(1.-fired)-.019*pluck-.028*pick+.021*prepare)*(1.-finger),.035*gather+.112*ring,bomb))
 	_hand(a,0,right,Vector3(.123+.081*lift+.08*trail-.176*gather-.194*ring-.109*draw,-.237-.06*draw+.155*ring,.969),
 		-.092-.13*answer+.207*ring,focus,.1+.51*answer+.64*ring+.31*trail)
 	_hand(a,1,left,Vector3(clampf(-.49+1.42*(sx-.145),-.67,-.18)+.06*ring,-.207-.042*c,.88),
 		.134+.186*lift+.18*ring,1.,.22*trail+.45*ring+.26*listen)
-	_cloth(a,sway,drift,draw,ring,arc)
 	sweep=phrase(contact,-.125,-.003,.075,.44)*quiet
-	note=clampf(maxf(maxf(touch,fired),maxf(after,sweep)),.0,1.)*quiet
+	note=clampf(maxf(finger,maxf(maxf(touch,fired),maxf(after,sweep))),.0,1.)*quiet
 	lacquer.set_shader_parameter("silk",Vector2(.052*drift-.088*a.carry.x+.061*ring,-.038-.062*a.glide.z+.035*sway-.074*arc))
 	lacquer.set_shader_parameter("note",Vector4(t,playing_string,note*bright,sweep*bright))
 	lacquer.set_shader_parameter("stop_at",Vector3(sx,stopping_string,pressure))
@@ -214,20 +262,3 @@ func _hand(a,id:int,contact:Vector3,palm:Vector3,roll:float,engage:float,open:fl
 		for j in 3:
 			a.rotate_bone(digits[id][k][1][j][0],joints[3*k+j],true)
 	targets[id]=contact
-
-func _cloth(a,sway:float,drift:float,draw:float,ring:float,arc:float):
-	for id in 2:
-		var side=SIDES[id]
-		var d=1. if id==1 else -1.
-		for k in 3:
-			var move=.105*drift+.14*a.carry.x*d
-			var trail=.16+.062*sway+.2*a.glide.z-.11*a.carry.y
-			var flare=.197+.069*k+.075*move+.05*arc
-			if id==0:
-				flare+=.141*draw+.22*ring
-				trail+=(.168+.38*ring)*k/2.
-			var yaw=-d*(.73+.311*k)
-			var fall=Basis(Vector3.BACK,d*flare)*Basis(Vector3.RIGHT,trail)
-			var hem=Basis(Vector3.BACK,d*(flare+.23+.079*sway))*Basis(Vector3.RIGHT,trail+.26+.14*drift)
-			a.rotate_bone(side+"Drape"+str(k),fall*Basis(Vector3.UP,yaw))
-			a.rotate_bone(side+"Silk"+str(k),hem*Basis(Vector3.UP,yaw+.17*move))

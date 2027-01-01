@@ -1,43 +1,138 @@
 shader_type spatial;
-render_mode unshaded,cull_disabled,depth_draw_never,fog_disabled;
-// Each piece follows a slow spiral upwards. Avoid camera-space snow.
-instance uniform vec4 wind=vec4(0.);
-varying vec4 pigment;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
+uniform sampler2D cutout : source_color, filter_linear_mipmap, repeat_disable;
+// The two batches have separate, immutable launch offsets. No rider bones.
+instance uniform vec4 pins=vec4(0.);
+uniform float bundle_scale=1.;
+instance uniform vec2 limits=vec2(-1.6,1.6);
+instance uniform float restrained=0.;
+instance uniform vec2 room=vec2(1.77,-1.4);
+// Offset from the current pilot, seconds since the toss, 1 pickup / 2..4 bells.
+instance uniform vec4 gust=vec4(0.);
+instance uniform vec4 previous=vec4(0.);
+instance uniform vec2 breeze=vec2(0.);
+varying float shade;
+varying float strength;
+
+vec2 turn(vec2 q,float theta){
+	float s=sin(theta),c=cos(theta);
+	return vec2(c*q.x-s*q.y,s*q.x+c*q.y);
+}
 
 void vertex(){
-	float k=float(INSTANCE_ID);
-	float seed=fract((k+.51)*.618034);
-	float high=fract((k+.14)*.31747);
-	float t=wind.x;
-	float fan=wind.z;
-	float spin=t*(.38+.61*seed)+k*3.671;
-	float u=fract(t*(.17+.153*seed)+high);
-	float flutter=sin(t*(2.3+seed*4.71)+k*7.115);
-	float lift=sin(u*PI);
-	float orbit=1.89*high+.18;
-	float x=cos(spin)*orbit+.34*sin(t*.53+k);
-	float y=(u-.33)*(3.74+seed*2.58)+.121*flutter;
-	float z=sin(spin)*.42+.114*flutter;
-	vec3 position=vec3(x,y,z);
-	if(fan>.5){
-		float ring=1.08+.52*high+.15*flutter;
-		position=vec3(cos(spin*1.41)*ring,sin(spin*1.41)*ring-.46+u,.173*sin(spin*1.41));
+	float i=float(INSTANCE_ID);
+	vec2 palm=mod(i,2.)<.5?pins.xy:pins.zw;
+	vec4 batch=mod(i,2.)<.5?gust:previous;
+	float wind_phase=mod(i,2.)<.5?breeze.x:breeze.y;
+	float id=floor(i*.5);
+	float group=batch.w;
+	float t=batch.z;
+	float seed=fract(.618034*id+.241*group+.053);
+	float grain=fract(.3731*id+.173*group+.195);
+	float salt=fract(.819*id+.577*group+.316);
+	float phi=6.283185*grain;
+	float light_wind=1.-.35*restrained;
+	float tumbling=fract(id*id*.1733+group*.3772+.25);
+	float size=.073+.073*seed;
+	float alpha=1.;
+	float spread=1.;
+	float roll=0.;
+	float flip=0.;
+	float tilt=0.;
+	float motif=step(.72,salt);
+	vec3 at=vec3(0.);
+	// A bundle lifts nearly intact. Individual leaves then peel off the
+	// sides, catch air, and descend at different terminal speeds.
+	float pickup=1.-step(1.5,group);
+	float count=mix(18.+group,14.,pickup);
+	if(group<.5 || id>=count)alpha=0.;
+	vec2 origin=batch.xy;
+	float sign_x=palm.x<0.?-1.:1.;
+	float height=min(1.125+.050*group-.195*pickup,room.x-origin.y-.18);
+	float lag=.006*mod(id,3.)+.006*grain;
+	float age=max(0.,t-lag);
+	float open=mix(bundle_scale,1.,smoothstep(.0,.168,age));
+	float apex=.291-.051*pickup;
+	float u=clamp(age/apex,0.,1.);
+	float rise=u*(1.3+u*(.4-.7*u));
+	float air=max(.0,age-apex+.116-.159*salt);
+	float fan=1.-exp(-4.5*air);
+	spread=smoothstep(.0,.185,air);
+	float loose=sin(air*(5.1+grain*3.5)+phi);
+	float waver=sin(air*(7.6+salt*3.7)+seed*6.283185);
+	float crosswind=sin(group*2.03+.47+wind_phase);
+	vec2 root=origin+palm;
+	root.y=mix(root.y,origin.y+height,rise);
+	root.x+=sign_x*rise*(-.147+.078*crosswind);
+	// Most of the handful travels together in a crosswind. A few
+	// lighter sheets pick up the opposite eddy and trail behind.
+	float range=(seed-.5)*2.39+.16*cos(phi+wind_phase);
+	float flutter=light_wind*(.167*loose+.064*waver);
+	float slide=(.081+.26*air)*crosswind;
+	float dx=sign_x*((range+slide+flutter)*fan-.413*fan);
+	float descent=max(.0,air-.032);
+	float drop=(1.13+1.24*grain)*descent*descent/(descent+.39);
+	float loft=(.98*(tumbling-.42)+.187*waver*light_wind+.086*loose)*fan;
+	vec2 here=root+vec2(dx,loft-drop);
+	here+=vec2((grain-.5)*.088,(seed-.5)*.133)*(1.-spread)*open*open;
+	// If the stack is already near the top, let it open sideways.
+	here.x+=sign_x*max(0.,1.21-height)*fan*(seed-.5);
+	if(here.y>room.x-.17)here.y=room.x-.17*exp((room.x-.17-here.y)/.17);
+	alpha*=smoothstep(room.y-.04,room.y+.22,here.y);
+	float gap=min(here.x-limits.x,limits.y-here.x);
+	alpha*=smoothstep(-.41,.11,gap);
+	if(here.x<limits.x+.24)here.x=limits.x+.24*exp((here.x-limits.x-.24)/.24);
+	if(here.x>limits.y-.24)here.x=limits.y-.24*exp((limits.y-.24-here.x)/.24);
+	// Keep the central hurt marker and the eyes clear.
+	float clear=length(vec2(here.x,(here.y-.18)*.72));
+	alpha*=mix(1.,smoothstep(.185,.406,clear),spread);
+	at=vec3(here,1.96+(.71*salt-.37+.12*loose)*fan);
+	float end=1.32+.52*seed-.12*pickup;
+	alpha*=(1.-smoothstep(end-.32,end,t));
+	alpha*=mix(.48,.605+.268*tumbling,spread);
+	// Most sheets are out-of-round pierced discs. Only a few retain a
+	// human silhouette, with broad sleeves and no face or ornament.
+	if(id==3. || id==8. || id==14.)motif=2.+step(.50,grain);
+	// Smaller, cooler flecks sit farther downwind.
+	if(id>=16. || (pickup>.5 && id>=11.)){
+		size*=.77;
+		at.z-=.56*spread;
+		alpha*=.83;
 	}
-	vec2 p=VERTEX.xy;
-	p*=vec2(.094*(.23+.77*abs(flutter)),.117+.046*seed)*(.45+.61*high);
-	float s=sin(2.*spin+flutter);
-	float c=cos(2.*spin+flutter);
-	VERTEX=position+vec3(mat2(vec2(c,-s),vec2(s,c))*p,0.);
-	vec3 paper=mix(vec3(.903,.815,.65),vec3(.612,.009,.023),step(.31,seed));
-	if(mod(k,6.)<.5)paper=vec3(.014,.004,.016);
-	pigment=vec4(paper,wind.y*smoothstep(.0,.43,lift)*(1.-.45*wind.w));
+	if(motif>1.5)size=.154+.025*salt;
+	size*=(.94+.085*spread)*open;
+	roll=mix(.24*sign_x-.45*age,3.45*(grain-.5)+(seed-.5)*4.8*air+.32*loose,spread);
+	if(motif>1.5)roll=mix(roll,.9*loose+.59*waver,.80*spread);
+	float pitch=1.19+.14*grain+.061*rise;
+	float wobble=sin(air*5.53+wind_phase+2.7*phi);
+	float falling=1.43+2.76*(seed-.5)+wobble*.62;
+	falling+=(grain>.49?1.:-1.)*(2.63+2.9*salt)*light_wind*air;
+	flip=mix(pitch,falling,spread);
+	tilt=mix(.16*sign_x,(.73+.53*grain)*sin(4.9*air+phi)+.26*waver,spread);
+	if(motif>1.5){
+		flip=mix(flip,.87*sin(4.2*air+phi),spread*.87);
+		tilt*=.73;
+		alpha*=1.09;
+	}
+	// A thin, two-sided sheet. Bend the subdivided paper across the old
+	// fold and tumble it in 3D. Edge views lose area instead of flashing.
+	vec3 q=VERTEX;
+	float curl=(.39+.242*sin(t*8.+phi))*spread;
+	q.z=curl*(abs(q.x)-.20)+.15*q.y*q.y+.10*q.x*q.y;
+	q.yz=turn(q.yz,flip);
+	q.xz=turn(q.xz,tilt);
+	q.xy=turn(q.xy,roll);
+	VERTEX=at+size*q;
+	float incidence=cos(flip)*cos(tilt);
+	float crease=clamp((UV.x-.5)*5.,-1.,1.)*curl*sin(tilt+.36);
+	shade=.563+.301*abs(incidence)+.089*incidence+.63*crease+.077*salt;
+	strength=alpha*(1.-.052*restrained);
+	UV.x=(UV.x+motif)*.25;
 }
 void fragment(){
-	vec2 p=UV-.5;
-	p.x+=.52*p.y*p.y;
-	float side=.374+.247*p.y;
-	float gate=1.-smoothstep(side-.069,side+.054,abs(p.x));
-	float split=step(abs(p.x*.56+.073),.5-UV.y+.377);
-	ALBEDO=pigment.rgb*(1.-.29*UV.y);
-	ALPHA=gate*split*pigment.a;
+	vec4 paper=texture(cutout,UV);
+	// Thin stock picks up the blue of the river on its shaded side.
+	float fold=1.-smoothstep(.009,.067,abs(fract(UV.x*4.)-.5));
+	ALBEDO=paper.rgb*mix(vec3(.63,.80,.99),vec3(1.),clamp(shade,0.,1.))*max(.26,shade-.097*fold);
+	ALPHA=paper.a*strength;
 }

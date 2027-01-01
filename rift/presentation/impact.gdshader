@@ -108,6 +108,14 @@ void fragment(){
 		float d=r-radius*(.813+.067*s);
 		col+=peach*blur(d,56.)*fade*.51+amber*brush(d,.03,aa)*fade;
 		col+=pale*peak*flash*1.8;
+	} else if(mode>6.5) {
+		// The hammer's circular shock follows the gameplay reach.
+		float ridge=blur(r-radius,185.);
+		float thin=blur(abs(r-.78*radius),94.)*.28;
+		float gap=.42+.58*smoothstep(-.41,.11,sin(7.*a+phase+1.15*t));
+		float chips=brush(fract(3.02*a+phase)-.48,.02,aa)*blur(r-.93*radius,14.);
+		col=(rebound*(1.26*ridge+thin+chips)+pale*.34*ridge)*fade*gap;
+		col+=rebound*flash*(blur(r,8.)+peak);
 	} else {
 		// Small chips fan out sideways on an ordinary shot, leaving the
 		// return count and the approach to the player's core unobstructed.

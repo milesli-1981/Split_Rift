@@ -12,8 +12,8 @@ func _init():
 	mesh=F.primitive("quad")
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func drift(age:float,seed_:float,motion:Vector2,span:float,flower:bool,low:bool):
+func drift(age:float,seed_:float,motion:Vector2,span:float,low:bool):
 	var rot=FACE*Basis(Vector3.BACK,motion.angle_to(Vector2.UP))
 	var size=Vector3(3.6,6.32,1.)*span
 	transform=Transform3D(rot.scaled_local(size),rot.y*(-.216*size.y))
-	set_instance_shader_parameter("stem",Vector4(age,seed_,float(flower),float(low)))
+	set_instance_shader_parameter("stem",Vector3(age,seed_,float(low)))

@@ -74,13 +74,13 @@ func threats():
 		check(not enemy.dead and not moon.dead and not inbound.dead and not attack[0].dead and boss.hp==17 and p.cleared==0 and p.kills==0,"no early damage %d"%k)
 		sim.advance([{"bomb":k==34},{}])
 	check(p.bombs==1 and cues.size()==1,"cannot spend another stock before contact")
-	check(enemy.dead and moon.dead and p.chain==2 and p.kills==2 and p.fever>0,"armour and moon")
+	check(not enemy.armor and enemy.hp==4 and not enemy.dead and moon.dead and p.chain==1 and p.kills==1 and p.fever>0,"ordinary armour break and moon reward")
 	for q in attack:check(q.dead,"projectile "+str(q.kind))
-	check(inbound.dead and p.purge_sites.has(inbound.target),"remove committed shots in transit")
+	check(not inbound.dead and inbound.transit>0. and not p.purge_sites.has(inbound.target),"no early last hit on an incoming arc")
 	check(not own.dead and not later.dead and not other.dead and not coin.dead,"friends, pickups, future wave, opponent")
-	check(p.cleared==7 and p.purge_sites.size()==7 and cues==[[0,0,0,p.pos]],"one accurate clear cue")
-	check(boss.hp==9 and not boss.dead and not p.casts,"boss damage only")
-	check(not p.returns,"no free reflection")
+	check(p.cleared==5 and p.purge_sites.size()==5 and cues==[[0,0,0,p.pos]],"only defeated targets leave marks")
+	check(boss.hp==17 and not boss.dead and not p.casts,"bomb passes through the manifestation")
+	check(p.returns==2 and p.conversions==0,"both local cores credited")
 	coin.pos=p.pos
 	sim.advance([{},{}])
 	check(p.bombs==2 and cues.size()==1 and coin.dead,"one stock pickup after contact")
@@ -97,6 +97,50 @@ func threats():
 	check(p.charging and p.tier==1 and p.bombs==0 and p.energy==0 and cues.size()==2,"charge and bomb are independent")
 	sim.advance([{},{}])
 	check(p.casts==1 and p.cast_level==1,"release after bomb")
+
+func rallies():
+	for hero in 6:
+		for side in 2:
+			var sim=D.new(hero,hero,1,117+hero)
+			sim.waves=false
+			var p=sim.pilots[side]
+			var commands=[{"fire":false},{"fire":false}]
+			commands[side].bomb=true
+			var cores=[]
+			for rank in 4:
+				var q=sim.make(side,D.ORB if rank==0 else D.RETURN,Vector2(100.+192.*rank,390.))
+				q.rally=rank
+				q.owner=1-side
+				q.radius=D.BASE_RADIUS+rank*D.RADIUS_GAIN
+				q.scale_hp(3-rank%3)
+				cores.append(q)
+			sim.advance(commands)
+			commands[side].bomb=false
+			for j in D.CONTACT[hero]:
+				check(p.returns==0 and p.conversions==0 and p.score==0,"no hit before contact")
+				sim.advance(commands)
+			check(p.cleared==4 and p.returns==3 and p.conversions==1 and p.score==1000,"four credited hits")
+			check(p.bosses==0 and p.aspect_points==0,"a volley of returns does not bypass a personal rite")
+			var levels=[]
+			var specials=0
+			for q in sim.pieces:
+				if q.kind not in [D.RETURN,D.EXTRA]:continue
+				check(q.side==1-side and q.owner==side and q.style==hero,"all outgoing attacks belong to the bomber")
+				if q.kind==D.RETURN:
+					levels.append(q.rally)
+					check(q.radius==D.BASE_RADIUS+q.rally*D.RADIUS_GAIN and q.flight==D.FLIGHT_TIME[q.rally],"stronger return")
+				else:
+					specials+=1
+					check(q.reflected_extra and q.rally==3,"conversion uses hero attack")
+			check(levels==[1,2,3] and specials==(2 if hero==R.BRIDE else 1),"no duplication or skipped rank")
+			for q in cores:check(q.dead and q not in sim.pieces,"original core retired")
+			var late=sim.make(side,D.ORB,p.pos)
+			late.scale_hp(3)
+			sim.advance(commands)
+			check(not late.dead and p.hp==5 and p.score==1000,"guard alone neither eats nor reflects")
+			sim.make(side,D.SWORD,p.pos).damage=6
+			sim.advance(commands)
+			check(late.dead and p.returns==4 and p.score==1250,"later hit still earns its own return")
 
 func duration():
 	var sim=bout()
@@ -172,8 +216,20 @@ func rehearsal():
 			if age==D.CONTACT[i]:
 				check(cues==[[0,i,0,p.pos]] and p.cleared==27 and p.kills==12 and p.casts==0,"clear at contact, role %d"%i)
 				check(p.purge_sites.size()==27 and p.energy==30 and p.bombs==2,"refilled practice")
+				var flames=0
+				var converted=0
 				for q in m.sim.pieces:
 					check(q.side!=0 or q.kind not in [D.FOE,D.ORB,D.BOLT,D.RETURN],"no practice threat")
+					if q.side!=1 or q.transit<=.0 or q.pos.x>=.0:continue
+					if q.kind==D.RETURN:flames+=1
+					if q.kind==D.EXTRA and q.reflected_extra:converted+=1
+					check(scene.views.has(q.uid) and scene.views[q.uid].visible,"visible departure in F3")
+					if scene.views.has(q.uid) and scene.views[q.uid].rift:
+						check(not scene.views[q.uid].rift.visible,"no rift over the portrait")
+				check(flames==6 and converted==(2 if i==D.R.BRIDE else 1),"six returns plus the final-hit signature")
+			if age==D.CONTACT[i]+42:
+				for q in m.sim.pieces:
+					if q.side==1 and q.pos.x>=.0:check(not scene.views.has(q.uid),"no weapon on the portrait")
 			if age==54:
 				check(art.sites==p.purge_sites,"impact locations match clear")
 				if i==0:
@@ -256,6 +312,7 @@ func run():
 		quit(2)
 		return
 	threats()
+	rallies()
 	duration()
 	replay()
 	m=Game.instantiate()

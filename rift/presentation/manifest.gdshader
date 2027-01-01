@@ -58,13 +58,13 @@ void vertex(){
 	}else if(role==4){
 		// Molten tongues have a heavy leading drop and a trailing thread.
 		float j=fract(i*.618);
-		float dt=t-.558-.106*fract(i*.371);
+		float dt=t-.600-.094*fract(i*.371);
 		float u=clamp(dt*(1.45+.51*j),0.,1.);
 		float v=u*(.08+.92*x);
 		float a=i*2.4+.59*v;
 		float r=(414.+159.*j)*v*(2.-v);
 		float wide=s*(8.+31.*j)*sin(PI*x)*(.46+x);
-		p=vec3(400.+cos(a)*r-sin(a)*wide,422.+sin(a)*r*.73-186.*v+281.*v*v+cos(a)*wide,202.*v*j);
+		p=vec3(400.+cos(a)*r-sin(a)*wide,337.+sin(a)*r*.73-186.*v+281.*v*v+cos(a)*wide,202.*v*j);
 		power=arc_time(u,.0,.161,.48,1.);
 		phase=j;
 	}else{

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256" viewBox="0 0 512 128">
+  <title>引魂伞 · 纸钱和引路人</title>
+  <!-- Hand-cut discs with an open square. The two cuts leave slightly different edges. -->
+  <path fill="#eee9da" fill-rule="evenodd" d="M62 7 79 8 91 14 100 20 108 29 117 43 120 57 119 69 116 79 117 80 109 97 98 107 89 113 77 118 66 120 48 119 35 112 26 104 18 96 10 82 7 70 8 55 11 42 19 30 26 20 41 12ZM49 47 81 48 80 81 47 80 48 68Z"/>
+  <path fill="#bfb49f" opacity=".47" d="M8 64 48 62 48 65ZM80 64 120 62 80 66ZM64 7 62 47 66 47ZM64 120 62 81 65 81Z"/>
+  <g transform="translate(128)">
+    <path fill="#e4d8bd" fill-rule="evenodd" d="M55 8 75 9 89 13 105 26 114 40 120 55 120 75 111 94 96 110 76 118 57 121 49 118 41 117 24 105 11 84 8 68 10 47 20 30 34 17ZM48 49 78 46 81 77 50 80Z"/>
+    <path fill="#b6a689" opacity=".62" d="M9 56 48 61 48 64ZM80 67 119 72 81 64ZM31 107 51 78 54 80Z"/>
+  </g>
+  <!-- The slit between the feet and the flared cuffs read at play scale. -->
+  <g transform="translate(256)">
+    <path fill="#ede8d8" d="M57 8 71 8 79 17 77 30 70 34 70 40 92 44 114 36 110 65 89 65 80 59 78 72 93 103 83 104 86 119 68 119 64 95 60 119 42 119 45 104 35 103 50 72 48 59 39 65 18 65 14 36 36 44 58 40 58 34 51 30 49 17Z"/>
+    <path fill="#ae9d81" d="M62 10 66 10 64 96Z"/>
+    <path fill="#9c4f3e" d="M49 69 79 69 79 74 49 74Z"/>
+  </g>
+  <g transform="translate(384)">
+    <path fill="#d1b990" d="M54 11 71 9 79 19 75 33 69 36 69 41 112 29 116 52 79 59 79 74 88 111 94 117 71 118 64 86 56 118 34 117 41 110 49 74 49 59 12 52 16 29 59 41 59 36 52 32 49 20Z"/>
+    <path fill="#984434" d="M52 39 58 39 77 65 74 68Z"/>
+  </g>
+</svg>

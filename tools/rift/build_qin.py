@@ -19,6 +19,11 @@ ARGS = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 OUT = Path(ARGS[0]).resolve() if ARGS else Path(__file__).resolve().parents[2]/'rift/models'
 ELBOW = .420
 PALM = .637
+# Matches the material coordinates in drapery.gd. Detached from the
+# forearm hierarchy so gravity can keep the lower part of each panel down.
+LOOM_X, LOOM_Y = .205, 1.495
+STEP = .065
+ROWS, COLS = 11, 7
 V = Vector
 
 def to_blender(a):
@@ -227,15 +232,16 @@ def armature():
             parent = hand
             for j in range(3):
                 parent = add(f'{side}F{k}_{j}', p[j], p[j+1], parent)
-        for k,x in enumerate((.247,.363,.488)):
-            x = long_sleeve(x)
-            fall = add(f'{side}Drape{k}',(s*x,1.53,0),(s*x,1.18,0),up if k==0 else fore)
-            add(f'{side}Silk{k}',(s*x,1.18,0),(s*x,.82,0),fall)
+        for r in range(ROWS):
+            for c in range(COLS):
+                x,y = s*(LOOM_X+STEP*c),LOOM_Y-STEP*r
+                add(f'SleeveSilk{side[0]}_{r}_{c}',(x,y,0),(x,y+.038,0),hip)
         h,k,a,b = leg(s)
         thigh = add(side+'Thigh',h,k,hip)
         shin = add(side+'Shin',k,a,thigh)
         add(side+'Foot',a,b,shin)
     bpy.ops.object.mode_set(mode='OBJECT')
+    assert len(arm.data.bones)<=256
     return arm
 
 def fit_leg(p, s, side):
@@ -544,6 +550,290 @@ def panels(m,thread):
     panel('tail',0,26)
     return border
 
+def hang_jade(m,x,y,z):
+    """Small jade drop, an oval brass link and a weighted silk knot."""
+    start = len(m.f)
+    jade, reed, pine = (921,86),(783,509),(1006,545)
+    brass, glint, bark = (837,83),(857,1),(108,17)
+    def dye(t):
+        return ((t[0]+.5)/1024.,(t[1]+.5)/1024.)
+    def point(dx,d,dz,t):
+        return m.v((x+dx,y-d,z+dz),'ffffff',silk_weights(x,y-d),dye(t))
+    m.oval((x,y-.013,z),(.012,.016,.011),'ffffff',12,6,silk_weights(x,y-.013),dye(jade))
+    rings = []
+    for i in range(18):
+        a = tau*i/18
+        row = []
+        for j in range(6):
+            b = tau*j/6
+            r = .0024*cos(b)
+            row.append(point((.013+r)*cos(a),.043-(.018+r)*sin(a),-.0024*sin(b),
+                             [brass,bark,brass,glint,brass,glint][j]))
+        rings.append(row)
+    m.skin(rings+rings[:1],caps=False)
+    # The strands fan out below the ferrule and share the local cloth
+    # weights. Their tips can lag the corner as it turns.
+    rows = []
+    for d,r,col in ((.057,.003,bark),(.062,.006,brass),(.067,.009,pine),
+                    (.074,.008,glint),(.077,.008,brass),(.103,.011,pine),(.123,.014,pine)):
+        row = []
+        for i in range(16):
+            a = i*tau/16
+            edge = d>.08 and i%2
+            w = r*(.78 if edge else 1.)
+            row.append(point(w*cos(a),d+(.003*cos(3*a) if d>.12 else 0.),w*sin(a),
+                             reed if edge else col))
+        rows.append(row)
+    m.skin(rows)
+    # Triangulate the four end caps before the mesh reaches glTF.
+    faces = m.f[start:]
+    del m.f[start:]
+    for face in faces:
+        if len(face)<=4:
+            m.f.append(face)
+        else:
+            for j in range(1,len(face)-1):
+                m.f.append((face[0],face[j],face[j+1]))
+
+
+def elbow_turn(outer,x,z):
+    # The inside of the elbow travels a shorter arc. Transfer its
+    # facing to the forearm earlier so it cannot wrap over the guard.
+    return mix(outer,smooth(.314,ELBOW,abs(x)),smooth(-.010,.032,z))
+
+def silk_weights(x,y,z=0.):
+    side = 'Left' if x>=0 else 'Right'
+    row = min(ROWS-1,max(0.,(LOOM_Y-y)/STEP))
+    col = min(COLS-1,max(0.,(abs(x)-LOOM_X)/STEP))
+    # Blend across the armpit in both directions, so it gathers
+    # when the elbow bends instead of stretching a single edge.
+    seam = sqrt((abs(x)-.190)**2+(y-1.469)**2)
+    # Give the inner face an extra 8 mm to slide past the elbow.
+    release = 1.428+.008*smooth(-.004,.015,z)
+    arm = max(smooth(release,1.509,y),smooth(.084,.015,seam))
+    w = {}
+    r,c = int(row),int(col)
+    u,v = col-c,row-r
+    if row<3.:
+        # The upper rows share their four influences with the arm.
+        # Barycentric weights follow the diagonal without abruptly
+        # dropping one of four cloth corners as the elbow turns.
+        cross = max(0.,u+v-1.)
+    else:
+        cross = u*v
+    for a,b,k in ((0,0,1.-u-v+cross),(1,0,u-cross),(0,1,v-cross),(1,1,cross)):
+        if k>1.e-6:
+            w[f'SleeveSilk{side[0]}_{r+b}_{c+a}'] = k*(1.-arm)
+    if arm:
+        fore = elbow_turn(smooth(.361,.461,abs(x)),x,z)
+        w[side+'Arm'] = arm*(1.-fore)
+        w[side+'ForeArm'] = arm*fore
+    return dict(sorted(w.items(),key=lambda pair:-pair[1])[:4])
+
+def hem_height(u):
+    # The brass ring lies at the low point, 73.5% along the curved hem.
+    return .951+.159*max(0.,1.-u/.735)**1.63+.085*max(0.,(u-.735)/.265)**1.72
+
+def cut_silk(verts,weights,silk,faces,uv,remap):
+    """A single hollow sleeve per arm. One rim at the wrist, two faces
+    sharing the folds, and a rolled edge where the two faces meet."""
+    # Source edge, armpit to wrist, over the wrist and back to the body.
+    seams = (
+        [4476,4566,4609,4700,4775,4789,4801,4840,4863,4977,4988,4974,4962,
+         4955,4954,4941,4908,4822,4802,4791,4779,4684,4550],
+        [747,828,734,591,517,500,490,451,427,309,299,316,329,335,341,351,
+         385,471,491,501,513,611,720])
+    # Deliberately uneven spacing. The two narrow strips on the bias
+    # take the old gold and moss bindings without an overlay at runtime.
+    span = [0.,.054,.137,.153,.29,.44,.596,.735,.864,.954,1.]
+    levels = [0.,.046,.10,.15,.21,.275,.34,.41,.48,.55,.62,.69,.76,
+              .819,.873,.925,.944,.98,1.]
+    def vertex(x,y,z):
+        i = len(verts)
+        silk.append(i)
+        verts.append(to_blender((s*x,y,z)))
+        weights.append(None)
+        return i
+    def paint(zone,u,v):
+        if zone=='brocade':
+            y = mix(541.,310.,v**1.18)
+            x0 = np.interp(y,[310.,331.,347.,394.,468.,560.],[658.,656.,648.,629.,623.,618.])
+            x = mix(x0,689.,u)
+        elif zone=='gold':
+            x,y = 602.4+u*.7,762.3+v*.4
+        elif zone=='leaf':
+            x,y = mix(533.,548.,u),mix(618.,770.,v)
+        elif zone=='shadow':
+            x,y = 969.+u,622.+v
+        else:
+            x,y = mix(219.,233.,u),mix(744.,914.,v)
+        return (x/1024.,y/1024.)
+    def quad(a,b,c,d,zone='green',u=0.,v=0.,u1=1.,v1=1.):
+        tex = [paint(zone,h,k) for h,k in ((u,v),(u1,v),(u1,v1),(u,v1))]
+        for j in ((0,1,2),(0,2,3)):
+            ids = j if s==1 else j[::-1]
+            faces.append([(a,b,c,d)[k] for k in ids])
+            uv.append([tex[k] for k in ids])
+    falls, cuffs, edge = [], [], {}
+    for s,seam in zip((1,-1),seams):
+        cut = remap[seam].tolist()
+        silk.extend(cut)
+        verts[cut[9]] = to_blender((s*.514,1.451,-.051))
+        # Space the five shoulder-side landmarks around the actual
+        # centre of the striped wrist binding. Its largest radius is 32 mm.
+        for i,(y,z) in zip(cut[10:15],((1.522,-.058),(1.589,-.048),(1.619,.0),
+                                      (1.589,.048),(1.522,.062))):
+            verts[i] = to_blender((s*.514,y,z))
+        verts[cut[15]] = to_blender((s*.503,1.451,.069))
+        turn = [vertex(.522,1.45,-.012),vertex(.517,1.45,.038)]
+        top = cut[:10]+turn+cut[15:]
+        assert len(top) == 2*(len(span)-1) == 20, 'Unexpected qin cuff layout'
+        # Face the opening onto itself so the thickness of the silk
+        # remains visible even looking along the forearm.
+        rim = cut[9:16]+turn[::-1]
+        prev = rim
+        cuffs.append(rim)
+        for delta,shrink,zone in ((.005,1.,'green'),(.008,.975,'gold'),
+                                   (.009,.932,'green'),(.007,.885,'shadow'),(-.003,.80,'green')):
+            row = []
+            for i in rim:
+                x,b,y = verts[i]
+                row.append(vertex(abs(x)+delta,mix(1.56,y,shrink),-b*shrink))
+            for k,i in enumerate(prev):
+                j = (k+1)%len(prev)
+                quad(i,prev[j],row[j],row[k],zone)
+            cuffs.append(row)
+            prev = row
+        # Splay slightly over the knee. Broad, continuous warp folds and
+        # a curved bias cut leave room for the pendant on the low point.
+        prev = top
+        for v0,v in zip(levels,levels[1:]):
+            row = []
+            for k,i in enumerate(top):
+                u = span[min(k,20-k)]
+                x0,b0,y0 = verts[i]
+                x = .205+.318*u+.086*v*(1.-u)+(.013-.024*u)*sin(pi*v)
+                hem = hem_height(u)
+                # Let adjacent courses settle before the deep bias of
+                # the hem. Carrying its slope up to the shoulder doubles
+                # the narrow inside panel back across itself.
+                y = mix(1.454,1.014,v)+(y0-1.454)*(1.-smooth(.0,.272,v))+(hem-1.014)*v*v
+                wave = .020*sin(tau*(1.66*u-.105*v+.047))-.009*cos(tau*(2.26*u+.054*v))
+                wave -= .012*smooth(.32,.01,u)
+                wave += .012*sin(tau*v+.18)*smooth(.60,.93,u)
+                thick = (.004+.023*(1.-v)**1.9+.010*sin(pi*v))*(sin(pi*u)**.54)
+                z = wave+(-thick if k<10 else thick)
+                relax = smooth(.0,.46,v)
+                row.append(vertex(mix(abs(x0),x,relax),y,mix(-b0,z,relax)))
+                if v>=.69:edge[row[-1]] = (u,v)
+            for k,i in enumerate(prev):
+                j = (k+1)%20
+                h = k if k<10 else 19-k
+                a,b = span[h:h+2]
+                zone = 'brocade'
+                if v0>=.944:
+                    zone = 'green' if v0<.98 else 'shadow'
+                elif v0>=.925:
+                    zone = 'gold'
+                elif h<2:
+                    zone = 'leaf'
+                    a,b = a/.137,b/.137
+                elif h in (2,9):
+                    zone = 'green'
+                else:
+                    a,b = (a-.153)/.801,(b-.153)/.801
+                if k>=10:a,b=b,a
+                quad(i,prev[j],row[j],row[k],zone,a,v0,b,v)
+            prev = row
+        # Join the inner face and outer face at the turned hem. Collapse
+        # the two corner quads to one triangle apiece.
+        for k in range(10):
+            poly = [prev[k],prev[k+1],prev[-k-1],prev[-k]]
+            if k==0:poly.pop()
+            if k==9:poly.pop(2)
+            if len(poly)==4:quad(*poly,'shadow')
+            else:
+                faces.append(poly[::s])
+                uv.append([paint('shadow',i%2,i//2) for i in range(3)])
+        falls.append((prev[7],prev[-7]))
+    return falls,cuffs,edge
+
+def weave_sleeves(verts, weights, free, faces, uv, cuffs, edge):
+    """Refine the hanging silk only. Share geometry across texture seams,
+    but split each face's UVs independently to retain the painted border."""
+    edges = np.unique(np.sort(np.vstack([faces[:,[k,(k+1)%3]] for k in range(3)]),axis=1),axis=0)
+    edges = edges[free[edges].all(1)]
+    mid = {tuple(e):i+len(verts) for i,e in enumerate(edges)}
+    p = np.asarray(verts)
+    # Use the same rounded profile for each turn of the wrist binding.
+    # Move the corners in the rim plane, leaving the edge midpoints on
+    # the original tangent. This preserves the spacing of the piping.
+    original = p.copy()
+    for ring in cuffs:
+        loop = p[ring,1:]
+        p[ring,1:] += .123*(np.roll(loop,-1,axis=0)+np.roll(loop,1,axis=0)-2.*loop)
+    p = np.vstack((p,p[edges].mean(1)))
+    for ring in cuffs:
+        for a,b in zip(ring,ring[1:]+ring[:1]):
+            p[mid[min(a,b),max(a,b)]] = .5*(original[a]+original[b])
+    # Follow the curved cut on both faces and through the binding.
+    # Keep the long folds in the silk above the border undisturbed.
+    for (a,b),m in mid.items():
+        if a in edge and b in edge:
+            u,v = edge[a]
+            r,t = edge[b]
+            h = .5*(v+t)
+            p[m,2] += (hem_height(.5*(u+r))-.5*(hem_height(u)+hem_height(r)))*h*h*smooth(.69,.98,h)
+    free = np.r_[free,np.ones(len(edges),dtype=bool)]
+    weights.extend([None]*len(edges))
+    triangles, patches = [], []
+    for ids, patch in zip(faces,uv):
+        a,b,c = ids
+        ab,bc,ca = [mid.get((min(i,j),max(i,j))) for i,j in ((a,b),(b,c),(c,a))]
+        if ab is None and bc is None and ca is None:
+            triangles.append(ids)
+            patches.append(patch)
+        elif ab is not None and bc is not None and ca is not None:
+            x,y,z = patch
+            xy,yz,zx = .5*(x+y),.5*(y+z),.5*(z+x)
+            triangles.extend(((a,ab,ca),(ab,b,bc),(ca,bc,c),(ab,bc,ca)))
+            patches.extend(((x,xy,zx),(xy,y,yz),(zx,yz,z),(xy,yz,zx)))
+        else:
+            # Only the edge shared with the last full sleeve triangle.
+            k = next(i for i,m in enumerate((ab,bc,ca)) if m is not None)
+            a,b,c = np.roll(ids,-k)
+            x,y,z = np.roll(patch,-k,axis=0)
+            m = (ab,bc,ca)[k]
+            triangles.extend(((a,m,c),(m,b,c)))
+            patches.extend(((x,(x+y)*.5,z),((x+y)*.5,y,z)))
+    tri = np.asarray(triangles)
+    # Relax the transition from the shoulder into the new cut. Preserve
+    # both the turned binding and the narrow painted edges of the hem.
+    ed = np.unique(np.sort(np.vstack([tri[:,[k,(k+1)%3]] for k in range(3)]),axis=1),axis=0)
+    sa,sb = np.vstack((ed,ed[:,::-1])).T
+    count = np.maximum(1,np.bincount(sa,minlength=len(p)))[:,None]
+    movable = np.clip((1.502-p[:,2])/.086,0.,1.)*np.clip((p[:,2]-1.20)/.134,0.,1.)*free
+    for strength in (.52,.46,.39):
+        avg = np.zeros_like(p)
+        np.add.at(avg,sa,p[sb])
+        p += (avg/count-p)*movable[:,None]*strength
+    for i in np.flatnonzero(free):
+        x,_,y = p[i]
+        lap = smooth(1.504,1.401,y)*smooth(1.185,1.32,y)
+        # The opening turns inward over the knee. The facing settles
+        # flatter here than the loose fold on the shoulder side.
+        p[i,1] *= 1.-mix(.33,.62,smooth(.398,.493,abs(x)))*lap
+        weights[i] = silk_weights(x,y,-p[i,1])
+    # Maintain a little air around the fitted, striped wrist binding.
+    # Gradually open the turned edge, retaining the spacing of its layers.
+    for i in np.flatnonzero(abs(p[:,0])>.394):
+        x,b,y = p[i]
+        radius = sqrt((y-1.56)**2+b*b)
+        if 0.<radius<.058 and abs(x)<.495:
+            lift = 1.+.56*(.058-radius)*smooth(.394,.457,abs(x))/radius
+            p[i,1:] = (b*lift,1.56+(y-1.56)*lift)
+    return p.tolist(),tri.tolist(),np.asarray(patches,dtype='f')
+
 def costume(arm,details):
     p,tex,f = read_costume()
     groups = islands(p,f)
@@ -555,9 +845,18 @@ def costume(arm,details):
     # Retain the sash and upper robe. Replace both hanging skirt panels
     # below the sash rather than compressing their standing silhouette.
     keep &= ~(((groups==9)&(p[:,1]<1.08)) | ((groups==1)&(low==316)&(p[:,1]<1.14)))
+    # Open the pinched, doubled cuff down to the elbow. Each side of
+    # the source has an inside pocket sharing one non-manifold edge with
+    # the robe. Extract the liner on the original welded vertex indices.
+    keep &= ~(np.isin(low,sleeves)&(p[:,1]<1.42))
+    keep[[422,433,425,411,4869,4857,4868,4882]] = False
+    cut = islands(p,f[keep[f].all(1)])
+    facing = np.isin(cut,cut[[5117,175]])
+    assert facing.sum()==34
+    keep &= ~facing
     used = keep[f].all(1)
     remap = np.cumsum(keep)-1
-    verts, weights = [], []
+    verts, weights, silk = [], [], []
     for i,(x,y,z) in enumerate(p):
         if not keep[i]:
             continue
@@ -578,29 +877,16 @@ def costume(arm,details):
             w = {'Beard':free,'Head':(1.-free)*smooth(1.56,1.63,y),
                  'Spine2':(1.-free)*(1.-smooth(1.56,1.63,y))}
         elif g==1 and (low[i] in sleeves or (1.437<y<1.542 and t>.195)):
-            # Reduce the length of the suspended panels, with the lowest
-            # fold free to hang beyond the cushion. Keep the painted hem.
-            drop = smooth(1.54,.95,y)
+            # Shape the original fitted sleeve for the seated pose. The
+            # new hanging panel will share its lower edge at the elbow.
+            silk.append(len(verts))
             pt[0] = s*long_sleeve(t)
             pt[1] += .376*max(0.,1.49-y)
-            pt[2] = (z+.038)*1.23+drop*.016*sin(x*39.)
+            pt[2] = (z+.038)*1.23
             follow = smooth(1.395,1.546,y)
             pt[1] += (.25*(y-1.578)-.018)*follow
             pt[2] -= .005*follow
-            yy = pt[1]
-            j = (t-.247)/.116 if t<.363 else 1.+(t-.363)/.125
-            j = min(2.,max(.0,j))
-            w = {}
-            k = smooth(1.31,1.028,yy)
-            for l in range(3):
-                col = max(0.,1.-abs(l-j))
-                w[side+'Drape'+str(l)] = col*(1.-k)
-                w[side+'Silk'+str(l)] = col*k
-            if follow>0.:
-                w = {key:v*(1.-follow) for key,v in w.items()}
-                fore = smooth(.309,.393,t)
-                w[side+'Arm'] = follow*(1.-fore)
-                w[side+'ForeArm'] = follow*fore
+            w = None  # bind after refining the panels
         elif (g==1 and (y<1.255 or (y<1.45 and t<.14))) or g in [9,15,22,32,37,43]:
             if g not in (1,9) and y<1.205:
                 pt = pendant(x,y,z)
@@ -617,30 +903,48 @@ def costume(arm,details):
                 pt[0] = s*long_sleeve(t)
                 pt[1] += (.25*(y-1.578)-.018)*fix
                 pt[2] += (.041+.21*z)*fix
+                fore = elbow_turn(fore,pt[0],pt[2])
             if g in [2,42,3,4,6,7,8,46,47,48,49]:
                 pt[0] += s*.042*smooth(.16,.31,t)
-            if g in [2,42,3,4,6,7,8,46,47,48,49]:
-                # The leaf collar lies on the shoulder, not on the elbow.
-                b *= .61
+                # Tuck the inside tip of the leaf facing closer to the
+                # upper arm when the wrist folds back over the sleeve.
+                tip = smooth(.215,.288,abs(pt[0]))*smooth(-.005,.032,z) if g in (2,42) else 0.
+                pt[0] -= s*.016*tip
+                pt[2] -= .006*tip
+                b *= .61+.28*tip
             chest = smooth(1.19,1.37,y)
             w = {'Head':head,side+'Arm':b*(1.-fore),side+'ForeArm':b*fore,
                  'Spine':(1.-head-b)*(1.-chest),'Spine2':(1.-head-b)*chest}
         verts.append(to_blender(pt))
         weights.append(w)
+    faces, uv = remap[f[used]].tolist(), tex[used].tolist()
+    falls,cuffs,edge = cut_silk(verts,weights,silk,faces,uv,remap)
+    mask = np.zeros(len(verts),dtype=bool)
+    mask[silk] = True
+    verts,triangles,patches = weave_sleeves(verts,weights,mask,np.asarray(faces),np.asarray(uv),cuffs,edge)
     # Re-use the original brocade atlas and the existing draw call.
     wrap = Piece()
     border = panels(wrap,details)
+    finial = len(wrap.p)
+    for a,b in falls:
+        x,z,y = .5*(np.asarray(verts[a])+verts[b])
+        hang_jade(wrap,x,y,-z)
     extra = [[i+len(verts) for i in face] for face in wrap.f]
     mesh = bpy.data.meshes.new('Cloud mantle')
-    mesh.from_pydata(verts+wrap.p,[],remap[f[used]].tolist()+extra)
+    mesh.from_pydata(verts+wrap.p,[],triangles+extra)
     mesh.update()
     mesh.polygons.foreach_set('use_smooth',np.ones(len(mesh.polygons),dtype=bool))
     loops = mesh.uv_layers.new()
     sewn = []
     for face in wrap.f:
+        # A tassel facet stays on one atlas swatch. Interpolating between
+        # jade and brass coordinates would cross unrelated UV islands.
+        if face[0]>=finial:
+            sewn.extend([wrap.uv[face[0]]]*len(face))
+            continue
         patch = border if all(i in border for i in face) else wrap.uv
         sewn.extend(patch[i] for i in face)
-    a = np.concatenate((tex[used].reshape(-1,2),np.asarray(sewn,dtype='f')))
+    a = np.concatenate((patches.reshape(-1,2),np.asarray(sewn,dtype='f')))
     a[:,1] = 1.-a[:,1]
     loops.data.foreach_set('uv',a.ravel())
     mesh.materials.append(make_material('Embroidered leaves',True))

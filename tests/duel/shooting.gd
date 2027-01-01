@@ -165,12 +165,12 @@ func separate():
 	var before=shots.duplicate()
 	key(KEY_C)
 	advance(36)
-	check(shots[0]==before[0] and shots[1]>before[1],"C selectively stops automatic shots")
+	check(shots[0]>before[0] and shots[1]>before[1],"C cannot interrupt automatic shots")
 	key(KEY_C,false)
 	key(KEY_Y)
 	before=shots.duplicate()
 	advance(36)
-	check(shots[1]==before[1] and shots[0]>before[0],"Y stops second player only")
+	check(shots[1]>before[1] and shots[0]>before[0],"Y cannot interrupt automatic shots")
 	key(KEY_Y,false)
 	var clone=D.new(0,1,1,m.sim.sim_seed)
 	m.tape.seek(clone,32)
@@ -225,13 +225,13 @@ func touch_play():
 	m.action("resume")
 	advance(2)
 	await draw_wait()
-	check(hits("shoot").x<0 and hits("hold_fire").x>0 and shots[0]==5,"touch auto resume")
-	m._press(4,hits("hold_fire"),true)
+	check(hits("shoot").x<0 and m.ui.hit_at(shoot)=="" and shots[0]==5,"auto mode removes the third touch target")
+	check(hits("cast").x>0 and hits("blast").x>0,"charge and bomb remain available")
+	m._press(4,shoot,true)
 	advance(55)
-	check(shots[0]==5 and not m.sim.pilots[0].charging,"hold fire without charging")
+	check(shots[0]>5 and not m.sim.pilots[0].charging and m.triggers.is_empty(),"former trigger area leaves autofire alone")
 	m._press(4,Vector2.ZERO,false)
-	advance(1)
-	check(shots[0]==6 and m.triggers.is_empty(),"release to resume auto")
+	check(m._player(0).fire and m.triggers.is_empty(),"finger lift does not toggle fire")
 	m.action("menu")
 	m.action("auto_fire")
 	m.action("touch")
@@ -254,13 +254,23 @@ func display():
 		for q in m.sim.pieces:
 			if q.kind!=D.SHOT or q.age<=0:continue
 			var v=m.world.views.get(q.uid)
-			check(v!=null and v.trail!=null and v.trail.visible,"trail on live shot")
+			if q.style==R.QIN:
+				# The dedicated silk note includes its own wake. Check both
+				# the pitch-specific mesh and absence of a generic second tail.
+				check(v and v.overtone and v.overtone.visible and not v.trail,"single silk note on live shot")
+				check(v.overtone.get_instance_shader_parameter("pluck").y==R.qin_degree(q.start.x),"correct string on live shot")
+			else:
+				check(v!=null and v.trail!=null and v.trail.visible,"trail on live shot")
+			if v and v.tool:check(not v.tool.wake.visible,"one trail for each forge shot")
 			active+=1
 		check(active>0,"rendered current volley")
 		m.action("shot_trails")
 		m.world.present(0.)
 		for v in m.world.views.values():
-			if v.trail:check(not v.trail.visible,"trail cleared in place")
+			if v.overtone:check(v.overtone.visible and not v.trail,"plain mode preserves silk note")
+			if v.trail:
+				check(not v.trail.visible,"trail cleared in place")
+				if v.tool:check(v.tool.wake.visible,"short glint returns when trails are off")
 		if id==0:await draw_wait("shot-plain")
 		m.action("shot_trails")
 		m.action("menu")

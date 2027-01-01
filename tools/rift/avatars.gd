@@ -18,10 +18,12 @@ const CYAN=6
 const FIRE=7
 const MARKS=["mourning_light","storm_tally","moon_fox","old_bell","familiar"]
 func _initialize():
-	if not bake_peak():
+	var only_lamp=OS.get_cmdline_user_args().has("--mourning-only")
+	if not only_lamp and not bake_peak():
 		quit(2)
 		return
 	for i in MARKS.size():
+		if only_lamp and MARKS[i]!="mourning_light":continue
 		at=0
 		mesh=SurfaceTool.new()
 		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -83,43 +85,111 @@ func slab(p:Vector3,extent:Vector3,c:Color,m=0,tilt=.0):
 			v(p+rot*(q*extent),c.darkened([.55,.44,.16,.0,.0][row]),Vector2(.5+.5*q.x,.5-.5*q.y),m,.0)
 		if row>0:join_rows(at-16,8)
 
+# 冥灯. A clear central paper panel between the ribs lets a single
+# shadow move across the gauze. Each surface follows a different knot.
+const INLAY=Color("cb9657")
+const EBONY=Color("311c20")
+const VELLUM=Color("e2d3ae")
+
+func _shade_profile(a:float,u:float,extra:=.0)->Vector3:
+	var belly=pow(maxf(.0,sin(u*PI)),.76)
+	var r=(.379+.157*belly+.026*(1.-u))*(.987-.013*cos(8.*a))+extra
+	return Vector3(r*sin(a),.936*(u-.5),r*cos(a)*.883)
+
+func _cornice(d:float):
+	var r=.454 if d>0. else .412
+	var tier=[[.438,.0],[.441,.91],[.447,1.],[.49,1.024],[.51,.94],[.528,.77],[.55,.633],[.589,.293],[.607,.0]]
+	for j in tier.size():
+		for i in 64:
+			var a=(i/64.+.0625)*TAU
+			var corner=pow(.5+.5*cos(8.*(a-.393)),3.)
+			var radius=r*tier[j][1]*(.983+.026*corner)
+			var lift:float=corner*pow(tier[j][1],5.)*(.083 if d>0 else .018)
+			var p=Vector3(radius*sin(a),(tier[j][0]+lift)*d,radius*cos(a))
+			var gilded=j==2 or j==4
+			v(p,INLAY if gilded else EBONY,Vector2(a,tier[j][0]),0.,.0)
+		if j>0:join_rows(at-128,64)
+	for i in 8:
+		var a=TAU*(i+.5)/8.
+		var spoke=Vector3(sin(a),.0,cos(a))
+		var peak=spoke*r*1.06+Vector3.UP*(.594 if d>0. else -.504)
+		var bend=spoke*r*.79+Vector3.UP*.54*d
+		sweep([Vector3.UP*d*.602,bend,peak,peak+spoke*.045+Vector3.UP*.046*d],
+			[.009,.017,.018,.003],EBONY,INLAY,GILT,1.,6)
+		if d>0.:
+			bead(peak,Vector3.ONE*.022,INLAY,GILT)
+	solid(.59*d,.148,.059,EBONY,0)
+	ring(.616*d,.132,.011,INLAY)
+	solid(.621*d,.078,.042,BRONZE)
+
+func _paper_tail(root:Vector3,d:float,long:float,w:float,kind:int,phase:float):
+	# The two strips are folded along their length. Attachment and lower
+	# corners stay in the same mesh as the brass, even on a replay seek.
+	for j in 23:
+		var u=j/22.
+		var center=root+Vector3(d*(.112*u+.046*sin(5.*u+phase)*u),-long*u,.057*u*cos(5.*u+phase))
+		var twist=phase*.28+.86*sin(4.*u+phase)*u
+		for i in 5:
+			var x=(i-2)*.5
+			var h=w*(.53+.47*smoothstep(.0,.09,u))
+			var p=center+Vector3(x*cos(twist)*h,.014*u*sin(4.*x+phase)+.062*(1.-absf(x))*smoothstep(.886,1.,u),
+				x*sin(twist)*h+.011*(1.-absf(x)))
+			v(p,VELLUM,Vector2(x,u),kind,u)
+		if j==0:continue
+		for i in 4:
+			var start=at-10+i
+			for k in [0,1,5,1,6,5]:mesh.add_index(start+k)
+
 func lamp():
-	# Pleated gauze, dark wooden ribs, three hanging silk knots.
-	var count=48
-	for j in 17:
-		var u=j/16.
-		var y=lerpf(-.41,.397,u)
-		var widening=pow(maxf(.0,sin(u*PI)),.69)
-		var base=.221+.245*widening
-		for i in count:
-			var a=TAU*i/count
-			var r=base*(.981+.017*cos(12.*a))
-			var q=Vector3(sin(a)*r,y,cos(a)*r)
-			v(q,Color("ed313b"),Vector2(q.x,q.y),GHOST,u)
-		if j>0:join_rows(at-count*2,count)
-	for i in 12:
-		var a=i*TAU/12.
-		var ps=[]
-		var rs=[]
-		for j in 17:
-			var u=j/16.
-			var base=.224+.246*pow(maxf(.0,sin(u*PI)),.69)
-			ps.append(Vector3(base*sin(a),lerpf(-.412,.397,u),base*cos(a)))
-			rs.append(.009 if i%3 else .014)
-		sweep(ps,rs,WOOD,WOOD,0,1.,6)
+	for j in 25:
+		for i in 64:
+			var u=j/24.
+			var p=_shade_profile(TAU*i/64.,u)
+			v(p,VELLUM,Vector2(p.x,p.y),GHOST,u)
+		if j>0:join_rows(at-128,64)
+	for i in 8:
+		var a=TAU*i/8.
+		if i==0:continue
+		var pts=[]
+		var widths=[]
+		for j in 19:
+			var u=j/18.
+			pts.append(_shade_profile(a,u,.008))
+			widths.append(.012+.007*pow(absf(2.*u-1.),3.))
+		sweep(pts,widths,EBONY,EBONY,0,1.,6)
+		for u in [.096,.913]:
+			bead(_shade_profile(a,u,.017),Vector3.ONE*.024,INLAY,GILT)
 	for d in [-1.,1.]:
-		solid(d*.411,.252,.056,WOOD,0)
-		ring(d*.397,.247,.015,LEAF)
-		solid(d*.459,.162,.049,BRONZE)
-		ring(d*.476,.163,.013,GOLD)
-	for i in [-1.,0.,1.]:
-		pendant(Vector3(.178*i,-.476,.0),.424-.151*absf(i),RED,.034 if i==.0 else .023)
+		_cornice(d)
+		var p=Vector3(.662*d,.481,.046)
+		# A lacquered yoke, with red silk knotted through each horn.
+		var arm=[Vector3(.338*d,.541,.0),Vector3(.485*d,.472,.002),Vector3(.562*d,.437,.011),p,p+Vector3(.075*d,.083,.0)]
+		sweep(arm,[.031,.037,.044,.037,.006],EBONY,BRONZE,0,1.,8)
+		arm=arm.slice(1)
+		for i in arm.size():arm[i]+=Vector3(.0,.016,.025)
+		sweep(arm,[.006,.009,.009,.005],INLAY,INLAY,GILT,1.,5)
+		var knot=p+Vector3(.0,-.165,.0)
+		cord(p,knot,.012,RED,2)
+		bead(knot,Vector3(.04,.049,.04),CORD,2)
+		bead(knot-Vector3.UP*.058,Vector3(.033,.028,.033),INLAY,GILT)
+		_paper_tail(knot-Vector3.UP*.079,d,1.15 if d<0. else .974,.078,4,.69+d*.51)
+		_paper_tail(knot-Vector3(.0,.063,.076),-d,.818 if d<0. else 1.117,.034,5,2.5+d*.61)
+		var tie=Vector3(.256*d,.534,-.014)
+		cord(tie,Vector3(.0,.866,.0),.012,RED,2)
+	var top=Vector3(.0,.877,.0)
+	bead(top,Vector3(.044,.061,.044),BRONZE,GILT)
+	# The red loops have a visible end, clear of the health bar.
 	for d in [-1.,1.]:
-		var top=Vector3(.52*d,.245,.0)
-		sweep([Vector3(.0,.492,.0),Vector3(.123*d,.579,.0),Vector3(.284*d,.544,.0),top],[.018,.022,.016,.007],WOOD,LEAF,GILT)
-		scroll(top,d,.117,LEAF)
-		pendant(top-Vector3.UP*.083,.286,RED)
-		bead(Vector3(.359*d,-.019,.299),Vector3(.039,.044,.013),GOLD,GILT)
+		sweep([top,top+Vector3(.074*d,.032,.0),top+Vector3(.058*d,.074,.0),top],
+			[.012,.014,.013,.008],RED,CORD,2,1.,6)
+	# Loop with a weighted bead and a split knot below the lantern.
+	cord(-Vector3.UP*.638,-Vector3.UP*.746,.014,CORD,2)
+	bead(-Vector3.UP*.707,Vector3(.047,.066,.047),INLAY,GILT)
+	for i in 7:
+		var d=(i-3)/3.
+		sweep([Vector3(.0,-.749,.0),Vector3(.019*d,-.78,.0),Vector3(.029*d,-.902,.008*cos(4.*d)),
+			Vector3(.052*d,-1.07+.09*d*d+.034*cos(i*3.47),.012*d)],[.008,.011,.009,.002],
+			CORD,RED,6,1.,5)
 
 func seal_stone():
 	# Jade frame with a vermilion inscription. Four streamers flank the seal.

@@ -18,7 +18,6 @@ var phase := "lobby"
 var _seq := -1
 var _move := Vector2.ZERO
 var _hold := false
-var _stop := false
 var _bomb := false
 var _shake := false
 var _last_input := 0
@@ -31,7 +30,9 @@ func _init(host_hero: int, guest_hero: int, stage: int):
 	var colors := []
 	for c in R.COLORS:
 		colors.append("#" + c.to_html(false))
-	_info = {"op":"roster", "names":R.NAMES, "skills":R.SKILLS, "bombs":R.BOMBS,
+	var rites := []
+	for i in R.NAMES.size():rites.append(R.aspect_hint(i))
+	_info = {"op":"roster", "names":R.NAMES,"salute":R.AFTER_WIN,"farewell":R.AFTER_LOSS,"timeLoss":R.AFTER_TIME, "skills":R.SKILLS, "bombs":R.BOMBS, "rites":rites,
 		"desc":R.DESC, "palette":colors, "stage":stage, "arena":R.STAGES[stage],
 		"host":host_hero, "size":[800, 900]}
 	room.joined.connect(_joined)
@@ -73,7 +74,6 @@ func _reset() -> void:
 	_move = Vector2.ZERO
 	_hold = false
 	_bomb = false
-	_stop = false
 	_shake = false
 	_due = 0
 
@@ -106,20 +106,19 @@ func _receive(data: Dictionary) -> void:
 		return
 	if not _integer(data.get("x"), -1000, 1000) or not _integer(data.get("y"), -1000, 1000):
 		return
-	for flag in ["hold", "stop", "bomb", "shake"]:
+	for flag in ["hold", "bomb", "shake"]:
 		if typeof(data.get(flag)) != TYPE_BOOL:
 			return
 	_seq = int(data.seq)
 	_last_input = Time.get_ticks_msec()
 	_move = (Vector2(data.x, data.y) / 1000.).limit_length()
 	_hold = data.hold
-	_stop = data.stop
 	# Preserve an edge even if a newer neutral packet arrived before the next tick.
 	_bomb = _bomb or data.bomb
 	_shake = _shake or data.shake
 
 func command() -> Dictionary:
-	var input := {"move":_move, "hold":_hold, "fire":not _stop, "bomb":_bomb, "shake":_shake}
+	var input := {"move":_move, "hold":_hold, "fire":true, "bomb":_bomb, "shake":_shake}
 	_bomb = false
 	_shake = false
 	return input

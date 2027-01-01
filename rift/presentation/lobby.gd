@@ -1,4 +1,5 @@
 extends Node3D
+const Epilogue=preload("res://rift/presentation/epilogue.gd")
 const Flourish=preload("res://rift/presentation/flourish.gd")
 const R=preload("res://rift/game/roster.gd")
 const Realm=preload("res://rift/stages/realm.gd")
@@ -17,9 +18,14 @@ var rest_mix=.0
 var demo_effect
 var easy=false
 var celebration=false
+var ending:Epilogue
+var victorious=true
+var finish_reason:StringName
 var page_home:Transform3D
 
-func _init(index:int,who:int,reduced=false,winner=false):
+func _init(index:int,who:int,reduced=false,winner=false,won=true,reason:=&"ko"):
+	victorious=won
+	finish_reason=reason
 	celebration=winner
 	easy=reduced
 	stage=Realm.new(index,true,true)
@@ -48,6 +54,7 @@ func pick(who:int):
 	target_yaw=[.52,.22,.36,.30,.34,.47][hero]
 	spin=target_yaw-(1.12 if celebration else .37)
 	spin_time=0.0
+	if celebration:ending=Epilogue.new(self,victorious,finish_reason)
 	update_pose(0.0)
 
 func orbit(angle:float):
@@ -60,11 +67,15 @@ func update_pose(dt:float):
 	spin_time-=dt
 	changing+=dt
 	stage.drift(clock)
+	if ending:
+		ending.present(self,dt)
+		return
 	if spin_time<=0:spin=lerp_angle(spin,target_yaw+sin(clock*.69)*.118,1.-exp(-dt*3.2))
 	actor.rotation.y=spin
 	var ramp=smoothstep(.0,.38,changing)
 	var lift=sin(clock*1.67)*.045
-	var down=[-2.32,-2.536,-2.37,-2.11,-1.87,-2.37][hero]
+	# Leave room for the underside of the cloud when it tilts towards the page.
+	var down=[-2.32,-2.31,-2.226,-2.11,-1.87,-2.37][hero]
 	var center=-2.72 if celebration else (-1.394 if hero==R.BEAST else -1.08)
 	actor.position=Vector3(center-.42*(1-ramp),down+lift-.22*(1-ramp),0)
 	var prep=R.CHARGE[hero]
@@ -114,4 +125,4 @@ func _keep_blade_in_view():
 	page.origin+=shift
 	stage.backdrop.transform=page
 	var shadow=Vector2(8.+(deck.origin.x-pan)*fit,4.87-deck.origin.y*fit-rise)
-	stage.paper.set_shader_parameter("wake_offset",shadow-Vector2(5.28 if celebration else 6.92,7.21))
+	stage.paper.set_shader_parameter("wake_offset",shadow-(Vector2(ending.center,7.41) if ending else Vector2(6.92,7.21)))

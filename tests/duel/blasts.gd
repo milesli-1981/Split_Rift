@@ -64,16 +64,18 @@ func line():
 			found[b.uid]=true
 			damage.append(b.damage)
 			check(b.chain==damage.size(),"continues past the cap")
-			# Test a 17-HP manifestation at the centre of this very blast.
+			# Test a 17-HP enemy behind an invulnerable manifestation at the centre of this very blast.
 			var probe=plain()
 			probe.last_id=900
 			var boss=probe.make(0,D.BOSS,b.pos)
 			boss.scale_hp(17)
-			var other=probe.make(1,D.BOSS,b.pos)
+			var local=probe.make(0,D.FOE,b.pos)
+			local.scale_hp(17)
+			var other=probe.make(1,D.FOE,b.pos)
 			other.scale_hp(17)
 			probe._collide(b)
 			probe._collide(b)
-			check(boss.hp==17-b.damage and other.hp==17,"damage once on this lane")
+			check(boss.hp==17 and local.hp==17-b.damage and other.hp==17,"damage once on this lane")
 	check(damage==[3,4,5,6,7,7,7,7],"actual damage by generation")
 	check(p.best_depth==8 and p.bonus_score==1100 and p.score==2600,"deep bonus capped per foe")
 	check(p.sent==3 and p.kills==8,"no extra sends from blast bonus")

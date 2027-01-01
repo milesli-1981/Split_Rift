@@ -10,6 +10,8 @@ var ready_time := 0.
 var capture := false
 var stopping := false
 var took := {}
+var first_aspect := -1
+var second_aspect := false
 
 func _initialize():
 	start.call_deferred()
@@ -72,6 +74,14 @@ func run():
 			pause_time = 0.
 	elif m.screen == "battle" and m.sim.tick > 132:
 		snap("play")
+		# Exercise two host clocks across a pause and a real socket rejoin.
+		if m.sim.pilots[1].bombs_cast>0:
+			if first_aspect<0:
+				m.sim.summon(m.sim.pilots[0])
+				first_aspect=m.sim.tick
+			elif not second_aspect and m.sim.tick>=first_aspect+36:
+				m.sim.summon(m.sim.pilots[1])
+				second_aspect=true
 	elif m.screen == "result" and not m.direct.room.online:
 		shutdown()
 

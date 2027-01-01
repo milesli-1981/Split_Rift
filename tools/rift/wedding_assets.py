@@ -67,6 +67,8 @@ def write(filename, parts):
                     NORMAL=attach(norm[used],'<f4',5126,3,"VEC3"),
                     COLOR_0=attach(np.asarray(m.colors)[used],'u1',5121,4,"VEC4"),
                     TEXCOORD_0=attach(np.asarray(m.uv)[used],'<f4',5126,2,"VEC2"))
+        if hasattr(m,"thread"):
+            attr['TEXCOORD_1']=attach([m.thread.get(i,(0.,0.)) for i in used],'<f4',5126,2,"VEC2")
         ind = attach(idx,'<u4',5125,1,"SCALAR")
         desc['nodes'].append(dict(name=key,mesh=len(desc['meshes'])))
         desc['meshes'].append(dict(name=key,primitives=[dict(attributes=attr,indices=ind,material=0)]))
@@ -608,109 +610,280 @@ def jewelry():
     write("wedding_pearls",dict(Peony=crown,Drop=drop,Fringe=fringe,Buckle=knot,Wisps=bangs))
 
 def palanquin():
-    # One red silk sedan suspended from two long poles carried by four
-    # porters. Front is +Z; their shoulder cradles lie at +/-0.64 m.
+    """A suspended wedding chair. UV0 packs the material channel and free
+    length. UV1 is the cloth pattern in cutting-table space before pleating."""
     m=Mesh()
-    red,sh,trim="bd161c","570f18","eb9c43"
-    def corners(s,y,k=0.):
-        return [np.array((x*s,y+k,z*s)) for x,z in [(1,1),(1,-1),(-1,-1),(-1,1)]]
-    def bar(a,b,r,color,mat=GOLD):
-        m.band([a,b],r,color,mat,n=7)
-    for s in [-1,1]:
-        bar((s*.635,.0,-1.674),(s*.635,0.,1.674),.049,sh,WOOD)
-        for f in [-1,1]:
-            corner=X*.518*s+Z*.518*f
-            bar(corner-.187*Y,corner+1.204*Y,.051,"6b1518",WOOD)
-            bar(corner+.041*Y,corner+1.267*Y,.021,BRASS,GOLD)
-            o=X*s*.635+Z*f*1.657
-            bar(o,o-Z*f*.145,.057,BRASS)
-            for j in range(4):
-                c=o-Z*f*(.19+.062*j)
-                bar(c,c-.032*f*Z,.051,"d83b1b",EMB)
-            anchor=X*(.619*s)+Z*(.718*f)
-            china(m,anchor,.142,["840f11","e72820","fc8644"])
-            for i in [-1,1]:
-                ribbon(m,cubic(anchor,anchor+X*.22*s-Y*.12,anchor+X*.128*s-Y*.385,anchor+X*(.28+.18*i)*s-Y*.612-Z*.438),
-                       .067,red,EMB,.89,.142)
-    # Internal shimmer. Visible only between the tied curtains and lattice.
-    m.skin([corners(.461,-.064),corners(.461,1.194)],"e04e23",LIGHT)
-    for hh,s in [(-.143,.57),(.0,.565),(1.061,.603),(1.218,.623)]:
-        m.skin([corners(s,hh-.047),corners(s+.014,hh+.039)],"481319",WOOD)
-        for edge in [-.051,.019]:
-            row=corners(s+.017,hh+edge)
-            m.band(row+[row[0]],.012,trim,GOLD,n=6)
-    m.fill(corners(.592,-.189),NIGHT,INK,back=True)
-    for side in (-1,1):
-        for j in range(8):
-            z=-.412+j*.118
-            bar((.504*side,.377,z),(.504*side,1.043,z),.016,sh,WOOD)
-        for j in range(5):
-            y=.411+j*.15
-            bar((.51*side,y,-.507),(.51*side,y,.507),.014,sh,WOOD)
-        for i in range(3):
-            z=-.331+.329*i
-            dl=[(side*.517,y,z+u) for y,u in [(.907,0),(.712,.143),(.517,0),(.712,-.143),(.907,0)]]
-            m.band(dl,.012,BRASS,GOLD,n=6)
-        m.skin([[(side*.478,h,z) for z in [-.478,.478]] for h in [-.113,.394]],sh,WOOD,wrap=False)
-        # Each hem is sewn on a folded surface. Give the bottom more wind
-        # than the rigid panel at the very top of the curtain.
-        for front in (-1,1):
-            rows=[]
-            for j in range(15):
-                u=j/14.
+    m.thread={}
+    DAMASK,ROOF,GAUZE,HANGING,FRILL=range(8,13)
+    lacquer,deep,walnut,vermilion,saffron="841e1b","350f19","50181a","b61420","ffb264"
+    old_gold,glint,ink="ac6930","f1c983","211627"
+    def cord(path,r,c=old_gold,mat=GOLD,n=5,w=0):
+        m.band(path,r,c,mat,w,n,False)
+    def bar(a,b,r,c=walnut,mat=WOOD,n=7):
+        m.band([a,b],r,c,mat,n=n)
+    def point(x,y,z):
+        return np.array((x,y,z),dtype=float)
+    def wrap(y,x,z,chamfer=.058):
+        return [point(a,y,b) for a,b in [(x-chamfer,z),(x,z-chamfer),(x,-z+chamfer),
+            (x-chamfer,-z),(-x+chamfer,-z),(-x,-z+chamfer),(-x,z-chamfer),(-x+chamfer,z)]]
+    def mould(y,dx,dz,h,c):
+        rows=[wrap(y+h*t,dx+d,dz+d) for t,d in [(-.5,-.009),(-.33,.009),(.18,.006),(.31,-.014),(.5,.0)]]
+        m.skin(rows,c,WOOD)
+        for i,r in [(1,.009),(4,.006)]:cord(rows[i]+[rows[i][0]],r)
+    def rose(at,r,normal):
+        # Overlapping scalloped silk petals with a small gilt centre.
+        ax=unit(np.cross(Y,normal))
+        v=unit(np.cross(normal,ax))
+        for tier in range(3):
+            folds=9-2*tier
+            size=(1.-tier*.275)*r
+            strips=[]
+            for k in range(5):
+                u=k*.25
                 row=[]
-                for i in range(22):
-                    v=i/21.
-                    p=.009+.495*v
-                    x=side*(p+(.082+.024*sin(u*11))*(1.-v)*(1.-u)**1.54)
-                    z=front*(.513+.044*(1.+cos(v*5.38*pi+u*.624))+.066*(1.-u))
-                    y=.026+u*1.04+.072*sin(v*2.7)*(1.-u)
-                    row.append(np.array([x,y,z]))
-                rows.append(row)
-            m.skin(rows,"ad121b",EMB,lambda p:.344*(1-p[1]),False,side*front<0)
-            m.band([row[0] for row in rows],.012,trim,GOLD,lambda p:.344*(1-p[1]),n=5)
-            for j in [0,1,12]:m.band(rows[j],.009,BRASS,GOLD,.203 if j!=12 else .014,n=4)
-            for v in [0,1,2]:
-                # Pale arcs stitched over the folds.
-                chain=[rows[j][int(7.8+4.9*sin(.714*j+.217*v))]+Z*front*.035 for j in range(3,12)]
-                m.band(chain,.0068,trim,GOLD,lambda p:.344*(1-p[1]),n=4)
-    # Curved tiled roof with raised gold ridge mouldings.
+                for a in cycle(folds*5):
+                    roll=a+.28*u+.54*tier
+                    flounce=.81+.145*cos(folds*a)
+                    dist=(.27+.73*u)*size*(.93+.16*sin(2*a+1))*flounce
+                    raised=r*(tier*.219+.344*sin(2.32*u)+.135*u*cos(folds*a+.4))
+                    row.append(at+(ax*cos(roll)+v*sin(roll))*dist+normal*raised)
+                strips.append(row)
+            m.skin(strips,["950a19","df1720","ff3920"][tier],EMB,back=True)
+        m.bead(at+.746*r*normal,.104*r,glint,GOLD,n=7,k=4)
+    def fringe(o,r,drop,c):
+        # A knotted silk head and a flared, ridged skirt.
+        m.bead(o,r*.77,c,EMB,n=6,k=4)
+        m.form(o,[(-drop,r*1.09),(-drop*.87,r*1.11),(-drop*.28,r*.61),(-drop*.19,r*.49)],
+               c,FRILL,lambda p:max(0.,(o[1]-p[1])/drop)*.24,n=12,
+               details=lambda j,u:1.+(.19 if j<2 else .07)*cos(6*u))
+        m.form(o,[(-drop*.28,r*.75),(-drop*.18,r*.74)],old_gold,GOLD,n=8)
+    def tassel_lantern(o,r):
+        # One pivot at each eave. All cage ribs, caps and silk panels use
+        # the same pendulum; only the tassel swings on a second joint.
+        def weight(p):return max(0.,o[1]+r*1.83-p[1])
+        rings=[(-1.18,.49),(-1.04,.74),(-.73,.954),(-.38,1.),(.42,1.),(.77,.941),(1.04,.77),(1.18,.51)]
+        m.form(o,[(r*y,r*a) for y,a in rings],"ffc57a",HANGING,weight,n=24,
+               details=lambda j,a:1.+.033*cos(12*a))
+        for a in cycle(10):
+            axis=X*cos(a)+Z*sin(a)
+            cord([o+r*(Y*y+axis*(s+.024)) for y,s in rings],.0048,"91251a",GOLD,4,weight)
+        for sign in [-1,1]:
+            cap=[(1.06,.721),(1.137,.81),(1.236,.715),(1.287,.518),(1.414,.29)]
+            m.form(o,[(sign*r*y,r*s) for y,s in cap][::sign],"7c1818",WOOD,weight,n=10)
+            for y,s in [(1.09,.795),(1.26,.634)]:
+                loop=[o+r*(Y*y*sign+(X*cos(a)+Z*sin(a))*s) for a in cycle(12)]
+                cord(loop+[loop[0]],.008,glint,GOLD,4,weight)
+        cord([o+Y*r*1.31,o+Y*r*1.83],.007,old_gold,GOLD,5,weight)
+        m.bead(o-Y*r*1.51,.032,glint,GOLD,weight,n=7,k=4)
+        m.form(o,[(-r*2.96,.039),(-r*2.87,.045),(-r*1.76,.021),(-r*1.6,.025)],
+               "d62617",FRILL,weight,n=10,details=lambda j,u:1.+.13*cos(5*u))
+    # Ebon lacquer poles aligned to real shoulder joints in wedding_procession.
+    # Stretcher cross braces carry a stepped base with two carved aprons.
+    for d in [-1,1]:
+        bar((d*.635,0.,-1.696),(d*.635,0.,1.696),.047,deep,WOOD,10)
+        bar((-.711,.012,d*.438),(.711,.012,d*.438),.053,lacquer)
+        for f in [-1,1]:
+            joint=point(d*.635,0.,f*1.694)
+            bar(joint,joint-Z*.151*f,.052,old_gold,GOLD,9)
+            for z in [.022,.141,.235]:
+                p=joint-f*Z*z
+                bar(p,p-Z*.023*f,.057,glint if z<.15 else old_gold,GOLD)
+            for z in np.linspace(.494,.84,7):
+                p=point(d*.635,0.,z*f)
+                bar(p,p-.029*Z*f,.054,vermilion,EMB)
+            a=point(d*.53,0,f*.465)
+            bar(a-Y*.174,a+Y*1.282,.054,lacquer,WOOD,10)
+            for h in [.102,.332,1.014,1.166]:
+                bar(a+Y*(h-.027),a+Y*(h+.024),.063,old_gold,GOLD,9)
+            twine=point(d*.622,.025,f*.594)
+            rose(twine,.164,unit(point(d*.62,.24,f)))
+            for j in [-1,1]:
+                end=twine+point((.52+.201*j)*d,-.38+.09*j,-.743-.25*j)
+                path=cubic(twine,twine+point(.53*d,-.47,.05*f),end+point(-.29*d,.35,.241),end,17)
+                ribbon(m,path,.073 if j==1 else .048,"c81520" if j==1 else "7f0f1d",EMB,.76,.131)
+    mould(-.132,.555,.546,.069,deep)
+    mould(-.012,.571,.529,.144,lacquer)
+    mould(1.11,.597,.547,.094,lacquer)
+    mould(1.232,.646,.642,.139,deep)
+    m.fill(wrap(-.174,.551,.54),ink,INK,back=True)
+    m.fill(wrap(.059,.565,.519),deep,WOOD)
+    m.fill(wrap(1.246,.71,.639),ink,WOOD,back=True)
+    # A dark cabin. Only diffused blue reflected light leaks through its gauze.
+    m.skin([wrap(-.03,.437,.363),wrap(1.216,.458,.388)],"392132",GAUZE)
+    # Rounded lattice windows, brass nailheads and cut scrollwork below them.
+    for side in [-1,1]:
+        def window(u,v,offset=0.):return point(side*(.51+offset),.698+v,u)
+        m.skin([[window(u,v) for u in (-.46,.46)] for v in (-.624,-.29)],lacquer,WOOD,wrap=False)
+        for j in [-1,1]:
+            for k in range(3):
+                path=[]
+                for a in np.linspace(0.,pi*1.67,18):
+                    r=.099*(1.-a*.131)
+                    path.append(window(j*(.13*k+.097+r*cos(a)),r*sin(a)-.463,.017))
+                cord(path,.007,old_gold,GOLD,5)
+        for r in [.307,.353]:
+            oval=[window(.99*r*cos(a),.926*r*sin(a),.013) for a in cycle(40)]
+            cord(oval+[oval[0]],.019,old_gold if r<.32 else lacquer,WOOD if r>.34 else GOLD,7)
+        for sign in [-1,1]:
+            for j in range(-3,4):
+                shift=j*.12
+                height=sqrt(.31**2-.5*shift**2)*.707
+                a,b=[window(t+shift*.5,(t-shift*.5)*sign*.926,.004) for t in (-height,height)]
+                bar(a,b,.011,walnut,WOOD,5)
+            for k in [-1,1]:
+                anchor=window(.415*k,.279*sign)
+                arm=window(.286*k,.036*sign)
+                cord(cubic(anchor,anchor-Y*.151*sign,arm+Y*.104*sign,arm,9),.034,lacquer,WOOD,7)
+                m.bead(window(.39*k,.228*sign,.026),.032,glint,GOLD,n=7,k=4)
+        for v in [-.31,.332]:
+            bar(window(-.476,v),window(.476,v),.032,deep)
+        for f in [-1,1]:
+            ribbon(m,cubic(window(f*.408,.52,.055),window(f*.354,.435,.221),window(f*.434,.272,.19),window(f*.462,-.237,.154)),.076,vermilion,SILK,.35,.073)
     for front in [-1,1]:
+        for side in [-1,1]:
+            # Cut the phoenix pattern in half, then gather each half onto its
+            # own curved pleats. The free corners bow away from the door.
+            fabric=[]
+            for j in range(21):
+                u=j/20.
+                row=[]
+                uv=[]
+                for col in range(27):
+                    v=col/26.
+                    bell=(1.-u)**1.83
+                    opening=.011+.046*bell+.016*sin(pi*u)
+                    fold=cos(5.72*pi*v+.59*u+.43*sin(4*u+1.6*v)+.24*side)
+                    p=.508*v+opening*(1.-v)
+                    z=.531+(.026+.011*bell)*fold+.021*sin(pi*v)+.117*bell*(.86-.47*v)
+                    y=.058+1.077*u+(.073*(1.-v)+.021*fold)*bell
+                    row.append(point(side*p,y,front*z))
+                    uv.append((.5+.5*side*v,1.-u))
+                ids=m.row(row,"e7b095",DAMASK,lambda p:max(0.,(1.13-p[1]))**1.7)
+                m.thread.update(zip(ids,uv))
+                if fabric:m.connect(last,ids,False,side*front<0)
+                last=ids
+                fabric.append(row)
+            def pin(p):return max(0.,(1.13-p[1]))**1.7
+            for i in [0,26]:
+                cord([r[i] for r in fabric],.007,old_gold,GOLD,5,pin)
+            # A second, dark silk lining is visible through the lifted split.
+            lining=[[point(x*.76,y-.026,z*.812) for x,y,z in r] for r in fabric[::2]]
+            m.skin(lining,"681020",SILK,lambda p:pin(p)*.53,False,side*front<0)
+            for t in [0,6,12,18,24]:
+                anchor=fabric[0][t]
+                m.bead(anchor,.012,glint,GOLD,pin,n=5,k=3)
+            # Scalloped ru-yi shaped pelmet and side scarves, not straight rails.
+            for level in [0,1]:
+                arc=cubic((side*.012,1.242-level*.066,front*(.685-level*.045)),
+                    (side*.134,.996-level*.038,front*.717),
+                    (side*.456,.951-level*.047,front*.715),
+                    (side*.679,1.304-level*.055,front*.673),24)
+                fold=[]
+                for j in range(6):
+                    u=j/5.
+                    fold.append([p-Y*(.102*(1.-u)*sin(pi*.923*n/24)+.038*(1.-u))+
+                        Z*front*(.018*sin(2.7*pi*u+.18*n)+.015*sin(n*.8)) for n,p in enumerate(arc)])
+                m.skin(fold,"cd1721" if level==0 else "731122",EMB,.028,False,front*side<0)
+                cord(fold[0],.006,glint,GOLD,4,.028)
+                if level:
+                    for n in range(1,24,2):
+                        t=fold[0][n]
+                        dy=.029+.031*sin(pi*n/24)
+                        cord([t,t-dy*Y],.0036,old_gold,GOLD,4)
+                        m.bead(t-dy*Y,.011,glint,GOLD,n=5,k=3)
+            bow=point(side*.593,1.121,front*.662)
+            for tail in [-1,1]:
+                path=cubic(bow,bow+point(.121*side,-.352,front*.177),
+                    bow+point((.05+tail*.141)*side,-.31,front*.043),
+                    bow+point((.242+tail*.121)*side,-.855+.13*tail,-.176),17)
+                ribbon(m,path,.068 if tail==1 else .09,"c7191c" if tail==1 else "911422",SILK,.41,.07)
+        rose(point(0,1.181,front*.704),.171,unit(point(0,.16,front)))
+        # Carved openwork apron below the threshold.
+        for d in [-1,1]:
+            o=point(0,-.097,front*.564)
+            scroll=cubic(o,o+point(.132*d,-.159,.0),o+point(.287*d,-.074,.0),o+point(.54*d,-.021,.0),16)
+            cord(scroll,.024,lacquer,WOOD,7)
+            cord([p+Z*front*.018-Y*.009 for p in scroll],.007,old_gold,GOLD,5)
+            for k in range(3,15):
+                w=scroll[k]
+                bar(w,point(w[0],-.058,w[2]),.007,old_gold if k%3==0 else lacquer,GOLD if k%3==0 else WOOD,4)
+        rose(point(0,-.099,.572*front),.117,unit(point(0,-.25,front)))
+        fringe(point(0,-.192,.585*front),.031,.149,"94101b")
+
+    # The four eaves turn up without rising to a toy-like cone. Separate
+    # the roof planes, dark undercut, tile lips and gilt ridge caps.
+    def roof(u,v,s,swap):
+        shrink=(1.-v)
+        x=(.79*shrink+.307*v)*u if not swap else (.79*shrink+.307*v)*s
+        z=(.752*shrink+.073*v)*s if not swap else (.752*shrink+.073*v)*u
+        y=1.322+.408*v**1.63+.174*abs(u)**3.6*shrink**1.8+.033*v*abs(u)**3
+        # All four adjacent slopes share the corner line.
+        if swap:y+=.052*v*(1.-abs(u))
+        return point(x,y,z)
+    for s in [-1,1]:
         for swap in [0,1]:
-            def roof(u,v):
-                s=.742-.59*v
-                y=1.244+.608*v*v+.152*abs(u)**3*(1.-v)
-                return np.array((s*u,y,s*front) if not swap else (s*front,y,s*u))
-            rows=[[roof(u,v) for u in np.linspace(-1,1,29)] for v in np.linspace(0,1,8)]
-            m.skin(rows,"3f1520",WOOD,wrap=False,back=front*(-1 if swap else 1)<0)
-            for i in range(0,29,2):
-                edge=i in (0,28)
-                m.band([row[i] for row in rows],.026 if edge else .011,trim if edge else "924226",GOLD,n=5)
-            for j in [0,1,-1]:
-                m.band(rows[j],.024 if j==0 else .009,HI if j==0 else BRASS,GOLD,n=6)
-            for i in range(1,28,2):
-                p=rows[0][i]
-                h=.082 if i%4==1 else .114
-                bar(p,p-Y*h,.005,HI)
-                m.bead(p-Y*h,.017,trim,GOLD,n=6,k=4)
+            # A shallow arched upper roof with lacquered half-round tiles.
+            rows=[[roof(u,v,s,swap) for u in np.linspace(-1,1,33)] for v in np.linspace(0,1,10)]
+            orig=rows[0]
+            m.skin(rows,"432027",ROOF,wrap=False,back=s*(-1 if swap else 1)<0)
+            m.skin([[p-Y*h for p in orig] for h in [.085,.046,0]],deep,WOOD,wrap=False,back=s*(1 if swap else -1)<0)
+            m.skin([[p-Y*.085 for p in orig],[p*point(.724,1.,.724)-Y*.101 for p in orig]],deep,WOOD,wrap=False)
+            for k in [0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32]:
+                edge=k in [0,32]
+                if edge and swap:continue
+                path=[row[k] for row in rows]
+                cord(path,.034 if edge else .014,old_gold if edge else "763e29",GOLD if edge else ROOF,7)
+                if edge:cord([p+Y*.028 for p in path],.008,glint)
+                else:m.bead(path[0],.021,"b4632b",GOLD,n=6,k=4)
+            for k in range(2,32,4):
+                # Carved cloud tips on the eave, following its rising edge.
+                motif=[]
+                for t in np.linspace(-1,1,11):
+                    u=(k+t*1.78)/16.-1.
+                    motif.append(roof(u,.093+.082*(.5+.5*cos(t*pi)),s,swap)+Y*.016)
+                cord(motif,.006,"a36932",GOLD,4)
+            for h,r,c,mat in [(.088,.016,old_gold,GOLD),(.049,.018,lacquer,WOOD),(.01,.021,"472121",ROOF)]:
+                cord([p-Y*h for p in orig],r,c,mat,6)
+            for k in range(2,32,2):
+                p=orig[k]-Y*.089
+                ht=.035+.029*(k%4==0)
+                cord([p,p-Y*ht],.004,old_gold,GOLD,4)
+                m.bead(p-Y*ht,.012,old_gold,GOLD,n=5,k=3)
             if not swap:
-                for side in [-1,1]:
-                    p=roof(side,0.)
-                    a=X*side+Z*front
-                    m.band(cubic(p,p+a*.06+Y*.04,p+a*.071+Y*.172,p+a*.039+Y*.162),
-                           lambda t:.038*(1.-t*.79),HI,GOLD,n=7)
-                    lantern(m,p-Y*.325,.139)
                 for d in [-1,1]:
-                    chain=cubic((0.,1.413,front*.774),(.252*d,1.182,front*.829),(.58*d,1.11,front*.799),(.716*d,1.31,front*.766))
-                    m.band(chain,.047,red,EMB,n=7)
-    m.form((0,1.856,0),[(0,.211),(.065,.152),(.122,.069),(.148,.112),(.234,.026)],BRASS,GOLD,n=12)
-    china(m,Z*.795+Y*1.377,.216,["8d0910","ed2422","ff953d"])
+                    p=roof(d,0.,s,0)
+                    f=unit(point(d,0.,s))
+                    horn=cubic(p-Y*.038,p+f*.165,p+f*.169+Y*.176,p+f*.085+Y*.131)
+                    cord(horn,lambda u:.041*(1.-.68*u),"773521",WOOD,8)
+                    cord([a+Y*.027 for a in horn],.008,glint,GOLD,5)
+                    m.bead(horn[-1],.021,"d09142",GOLD,n=7,k=4)
+                    # Pendant lanterns and corner knots float clear of the windows.
+                    origin=p-Y*.46-f*.051
+                    bar(p-Y*.053,origin+Y*.228,.009,old_gold,GOLD)
+                    tassel_lantern(origin,.125)
+                    knot=point(.665*d,.446,.488*s)
+                    cord([p-Y*.086,knot],.009,vermilion,EMB)
+                    fringe(knot,.042,.276,"c81820")
+                    m.bead(knot+Y*.065,.031,old_gold,GOLD,n=6,k=4)
+    peak=[point(t,1.794+.081*abs(t/.384)**3.2,.0) for t in np.linspace(-.384,.384,28)]
+    m.skin([[p+Z*z-Y*h for p in peak] for h,z in [(.095,-.083),(.0,-.058),(-.026,0.),(.0,.058),(.095,.083)]],"61231c",WOOD,wrap=False)
+    for d in [-1,1]:
+        cord([p+Z*.067*d for p in peak],.014,old_gold,GOLD,7)
+        p=peak[0 if d<0 else -1]
+        cord(cubic(p-Y*.028,p+X*.112*d,p+X*.062*d+Y*.123,p+Y*.093),lambda u:.045*(1.-.65*u),old_gold,GOLD,8)
+        for s in [-1,1]:
+            ribbon(m,cubic((.0,1.877,.0),(.23*d,1.907,.087*s),(.45*d,1.568,.392*s),(.825*d,1.419,.768*s),21),
+                   .058,"bd1521",EMB,.029)
+    rose(point(0,1.841,.086),.158,unit(point(0,.56,1)))
     return m
 
 
 if __name__ == "__main__":
-    chest()
     import sys
+    if "--sedan" in sys.argv:
+        write("wedding_litter",dict(Sedan=palanquin()))
+        sys.exit(0)
+    chest()
     if "--chest" in sys.argv:
         sys.exit(0)
     jewelry()

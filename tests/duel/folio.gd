@@ -40,6 +40,52 @@ func touch(id:String):
 		m._press(7,r.get_center(),true)
 		m._press(7,r.get_center(),false)
 
+func menu_hints():
+	var page=m.ui
+	var tips=page.menu_tips
+	var motion=InputEventMouseMotion.new()
+	motion.position=hit("arts").get_center()
+	m._input(motion)
+	check(tips.visible_id(page)=="","no flash while passing over a button")
+	m.clock+=.4
+	check(tips.visible_id(page)=="arts","hover reveals charge hint")
+	for i in 6:
+		m.action("pick"+str(i))
+		check(tips.content(m,"arts")[0]==page.R.DESC[i].trim_suffix("。"),"hero-specific hint "+str(i))
+		check(tips.note(i,false)==page.R.ART_HINT[i],"compact touch hint "+str(i))
+	m.action("pick0")
+	await draw_now()
+	var r:Rect2=hit("bomb_card")
+	motion.position=r.get_center()
+	m._input(motion)
+	check(tips.visible_id(page)=="","moving on clears the previous hint")
+	m.clock+=.4
+	await draw_now()
+	check(tips.visible_id(page)=="bomb_card" and "按 X" in tips.content(m,"bomb_card")[0],"combat X and preview F3 are distinct")
+	check(page.hit_at(r.get_center())=="bomb_card" and page.hit_at(hit("arts").get_center())=="arts","tips never take clicks")
+	m._key(KEY_TAB)
+	check(tips.visible_id(page)=="mode0","Tab shows hints without waiting")
+	tips.pad=true
+	check(tips.content(m,"demo")[1]=="X" and tips.content(m,"study")[1]=="LB","pad shortcuts")
+	var key=InputEventKey.new()
+	key.keycode=KEY_TAB
+	key.pressed=true
+	m._input(key)
+	check(not tips.pad and tips.content(m,"study")[1]=="V","restore keyboard hints")
+	motion.position=hit("turn").get_center()
+	m._input(motion)
+	check(tips.visible_id(page)=="" and page.keyboard=="","pointer takes over")
+	m.clock+=.8
+	check(tips.visible_id(page)=="turn","delayed drag tip")
+	m.clock+=2.
+	check(tips.visible_id(page)=="","drag tip self-dismisses")
+	touch("settings")
+	await draw_now()
+	check(tips.target=="" and not tips.show_notes(m),"modal clears hints")
+	touch("back")
+	await draw_now()
+	page.cursor=Vector2(-10,-10)
+
 func sweep():
 	var room=m.world
 	var a=room.actor
@@ -77,6 +123,8 @@ func run():
 	await draw_now()
 	var ids=usable("selection")
 	check(ids.has("watch") and ids.has("turn") and ids.has("demo"),"view, drag, test")
+	check(ids.has("bomb_card") and not ids.has("ultimate"),"single ultimate preview")
+	await menu_hints()
 	check(m.world.stage.sheet,"paper backdrop")
 	check(page.PLUM.get_width()>=1600 and page.PLUM.get_height()>=900,"paper resolution")
 	check(page.CALLIG.has_char("隙".unicode_at(0)) and page.CALLIG.has_char("剑".unicode_at(0)),"brush glyphs")
@@ -101,6 +149,7 @@ func run():
 	m._press(9,Vector2(687,467),true)
 	m._drag(9,Vector2(777,467),Vector2(90,0))
 	m._press(9,Vector2(777,467),false)
+	check(page.menu_tips.turned,"no more drag hints after rotating")
 	var actor=m.world.actor
 	var yaw=m.world.spin
 	var age=m.world.demo_age
@@ -139,6 +188,7 @@ func run():
 	touch("pick4")
 	await draw_now()
 	check(m.left==0 and m.right==4 and m.selecting==1,"second player")
+	check("按 O" in page.menu_tips.content(m,"bomb_card")[0] and "IJKL" in page.menu_tips.content(m,"start")[0],"second-player hints")
 	m._key(KEY_ESCAPE)
 	await draw_now()
 	check(m.selecting==0 and m.modal=="","back to first player")

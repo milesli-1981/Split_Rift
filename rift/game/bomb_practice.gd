@@ -24,7 +24,10 @@ func _init(game):
 		var orb=game.make(0,D.RETURN if abs(j)==2 else D.ORB,pt)
 		orb.owner=1
 		orb.style=game.pilots[1].hero
-		orb.radius=23.
+		# Show both outcomes of the same sweep. Gold returns for its
+		# third exchange, the blue-white core releases this hero's EX.
+		orb.rally=2 if j==-2 else (D.LAST_RETURN if j==2 else 0)
+		orb.radius=D.BASE_RADIUS+orb.rally*D.RADIUS_GAIN
 		orb.velocity=Vector2(-34.*j,276.)
 		orb.scale_hp(3)
 	for j in range(-4,5):

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#e8ddc9">
+<meta name="description" content="双屏飞行斗法。御剑、引魂、落雷、御兽、炼器、拨弦。蓄满三档或完成专属招式，召唤各自的法相。">
+<title>裂隙斗法 · 鉴光阵 | elevenlabs.io</title>
+<link rel="icon" href="mark.svg">
+<link rel="preload" as="font" type="font/woff2" href="brush.woff2" crossorigin>
+<link rel="preload" as="image" href="plum.webp">
+<link rel="stylesheet" href="trial.css">
+<script src="fflate.js" defer></script>
+<script src="duel.js" defer></script>
+<script type="module" src="trial.js"></script>
+</head>
+<body>
+<canvas id="engine" width="8" height="8" aria-hidden="true" tabindex="-1"></canvas>
+<svg width="0" height="0" aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z M16 8Q20 12 16 16 M19 5Q25 12 19 19"/></symbol>
+ <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z M17 9L23 15 M23 9L17 15"/></symbol>
+ <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></symbol>
+ <symbol id="i-small" viewBox="0 0 24 24"><path d="M4 9H9V4M15 4V9H20M20 15H15V20M9 20V15H4"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><path d="M6 5Q9 4 12 6Q15 4 21 5V19Q15 18 12 20Q9 18 3 19V5H6M12 6V20 M6 9L9 10 M15 10L18 9M6 13L9 14M15 14L18 13"/></symbol>
+ <symbol id="i-stop" viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="3.4"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9L12 16L19 9"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><path d="M3 6H8M13 6H21M3 12H15M20 12H21M3 18H5M10 18H21"/><circle cx="10.5" cy="6" r="2.3"/><circle cx="17.5" cy="12" r="2.3"/><circle cx="7.5" cy="18" r="2.3"/></symbol>
+</svg>
+<main id="game">
+  <section id="home" aria-label="选择出战角色">
+    <div id="petals" aria-hidden="true"></div>
+    <div id="figure" aria-hidden="true">
+      <div class="moon"></div>
+      <svg class="wheel" viewBox="0 0 400 400" aria-hidden="true">
+        <circle cx="200" cy="200" r="188"/><circle cx="200" cy="200" r="182" stroke-dasharray="40 5 2 5"/>
+        <circle cx="200" cy="200" r="175" stroke-dasharray="1 6"/><circle cx="200" cy="200" r="156"/>
+        <path d="M200 12 388 200 200 388 12 200Z M67 67H333V333H67Z" opacity=".52"/>
+      </svg>
+      <div id="discs"></div>
+      <img id="hero" src="hero4.webp" alt="">
+    </div>
+    <div id="nameplate"><span id="epithet">百炼成锋</span><b id="who">炼器师</b></div>
+    <div id="scroll">
+      <h1>裂隙斗法<em>演武</em></h1>
+      <div id="picks" role="group" aria-label="角色"></div>
+      <div class="signature">
+        <span id="special">天工三炼</span><i></i><span id="avatar">鉴光阵</span>
+      </div>
+      <p id="hint">两錾一锤　炉后淬兵</p>
+      <div id="choices">
+        <button id="setup" aria-label="设置对手、场景、难度和射击方式"><svg><use href="#i-gear"/></svg><span id="arena">月夜古宅</span><b>·</b><span id="level">进阶</span></button>
+        <button id="pair" title="两人共用键盘对战">同屏双人</button>
+      </div>
+      <div class="actions">
+        <button id="fight" class="ink primary" disabled>单人论剑</button>
+        <button id="practice" class="ink" disabled>演武试招</button>
+      </div>
+      <div id="drills">
+        <button id="attack" disabled>放鉴光阵</button><i></i>
+        <button id="defend" disabled>躲鉴光阵</button>
+      </div>
+      <div id="loading" role="status"><span id="loadingText">正在接收游戏资源</span><progress max="100" value="1"></progress><button id="retry" hidden>重新加载</button></div>
+    </div>
+  </section>
+  <nav id="top" aria-label="游戏工具">
+    <button id="manual" class="round" title="玩法与按键" aria-label="玩法与按键"><svg><use href="#i-help"/></svg></button>
+    <button id="sound" class="round" title="声音" aria-label="声音" aria-pressed="true"><svg><use href="#i-sound"/></svg></button>
+    <button id="full" class="round" title="全屏" aria-label="全屏"><svg><use href="#i-full"/></svg></button>
+  </nav>
+  <section id="duel" hidden aria-label="双屏斗法">
+    <div id="fields">
+      <div class="lane mine"><canvas width="800" height="900" id="left" aria-label="我方战场"></canvas></div>
+      <div class="lane rival"><canvas width="800" height="900" id="right" aria-label="对方战场"></canvas></div>
+      <button id="switchView" aria-label="切换主视角" title="切换主视角" hidden>换</button>
+      <div id="clock">120</div>
+      <button id="pause" class="round" aria-label="暂停" title="暂停 Esc"><svg><use href="#i-stop"/></svg></button>
+    </div>
+    <div id="controls">
+      <div id="stick"><span></span></div>
+      <div id="skills" hidden><button data-rank="1">一</button><button data-rank="2">二</button><button data-rank="3">三</button></div>
+      <div id="guide"></div>
+      <div class="buttons"><button id="fire">射击</button><button id="charge">蓄力</button><button id="bomb">大招</button></div>
+    </div>
+    <div id="toast" aria-live="polite" hidden></div>
+  </section>
+  <dialog id="dialog" aria-labelledby="heading">
+    <section id="paper">
+      <button id="close" class="round" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
+      <h2 id="heading"></h2>
+      <div id="options" hidden>
+        <label><span>对手</span><select id="foe"></select></label>
+        <label><span>场景</span><select id="map"></select></label>
+        <label><span>难度</span><select id="difficulty"></select></label>
+      </div>
+      <label id="autoline"><span>自动射击</span><input type="checkbox" id="auto" checked></label>
+      <label id="musicline" hidden><span>游戏声音</span><input type="checkbox" id="music"></label>
+      <div id="instructions"></div>
+      <div id="commands"></div>
+    </section>
+  </dialog>
+</main>
+<noscript>请打开浏览器的 JavaScript 后再试。</noscript>
+</body>
+</html>

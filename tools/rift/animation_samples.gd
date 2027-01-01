@@ -3,6 +3,7 @@ extends SceneTree
 ## stay in actor space so camera angle and character-selection scale are
 ## never baked in. The mesh skeleton owns the deformation at each sample.
 const Studio=preload("res://rift/presentation/study.gd")
+const Duel=preload("res://rift/game/duel.gd")
 var output:FileAccess
 
 func _initialize():go.call_deferred()
@@ -28,6 +29,13 @@ func go():
 			s.select(take)
 			var count=ceili(s.duration*60.)
 			clips.append({"take":take,"name":s.ACTIONS[take],"start":cursor,"end":cursor+count-1,"moment":cursor+roundi(s.marker*60.) if s.marker>=0 else -1})
+			if hero==Studio.R.BRIDE:
+				# Match the first frame showing the canopy back in hand.
+				# The viewer stretches only the free flight of the prop.
+				if take==2:
+					clips[-1]["catch_frame"]=cursor+ceili((s.marker+Studio.Actor.Grip.STUDIO_CATCH+Studio.Actor.Grip.LINGER)*60.)
+				if take==3:
+					clips[-1]["sweep_frame"]=clips[-1].moment+Duel.CONTACT[hero]
 			cursor+=count
 		var id="jian" if hero==0 else "bride"
 		output=FileAccess.open(cache+id+"-studio.bin",FileAccess.WRITE)
@@ -59,6 +67,7 @@ func go():
 		output.close()
 		if hero==1:
 			var bank=Resource.new()
+			bank.set_meta("hero",hero)
 			bank.set_meta("sheets",sheets)
 			var err=ResourceSaver.save(bank,Studio.SILK_TRACKS,ResourceSaver.FLAG_COMPRESS)
 			if err!=OK:

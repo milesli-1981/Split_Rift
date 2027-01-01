@@ -41,6 +41,7 @@ func _initialize():
 	fiends()
 	pursuit()
 	drill()
+	bot_routes()
 	repeat()
 	print("Checks: ",count,"  failures: ",failures.size())
 	quit(0 if failures.is_empty() else 2)
@@ -98,8 +99,8 @@ func controls():
 	check(guards.dead,"armor broken")
 
 func skills():
-	var kind=[D.SWORD,D.FAN,D.STAMP,D.FOX,D.WHEEL,D.SOUND]
-	var amounts=[3,1,5,4,2,3]
+	var kind=[D.SWORD,D.FAN,D.STAMP,D.FOX,D.RELIC,D.SOUND]
+	var amounts=[3,1,5,4,1,0]
 	for id in 6:
 		for tier in range(1,4):
 			cues.clear()
@@ -114,28 +115,31 @@ func skills():
 			var fire_tick=ceili(R.RELEASE[id]*60.-.00001)
 			many(s,fire_tick-1)
 			check(amount(s,kind[id])==0,"no premature contact")
-			many(s,1)
+			many(s,1,{"fire":false})
 			check(amount(s,kind[id])==amounts[id],"release quantities %d/%d"%[id,tier])
 			check(p.energy==([30,10,0][tier-1]),"tier cost")
-			check(amount(s,D.ORB,1)==(2 if tier==2 else 0),"tier two fireballs")
-			check(amount(s,D.EXTRA,1)==(2 if tier>=2 else 0),"extra pair")
+			var extra:int=[2,2,2,3,1,3][id]
+			check(amount(s,D.ORB,1)==(4-extra if tier==2 else 0),"tier two fireballs")
+			check(amount(s,D.EXTRA,1)==[0,extra,0 if id==R.FORGE else 2][tier-1],"hero pursuit count")
 			check(amount(s,D.BOSS,1)==(1 if tier==3 else 0),"max tier summon")
 			if tier!=1:continue
-			many(s,50)
+			many(s,50,{"fire":false})
 			var pulses=0
 			for cue in cues:
 				if cue[0] in [&"thunder",&"unfurl",&"strum"]:pulses+=1
 			if id==R.SEAL:check(pulses==5,"all five seals strike")
-			if id==R.QIN:check(pulses==3,"three string pulses")
+			if id==R.QIN:
+				check(pulses==0 and p.qin_ringing.size()==2,"no automatic strum when planting")
+				check(p.qin_uses==Vector2i.ZERO and amount(s,D.SOUND)==0,"silent without fire")
 			if id==R.BRIDE:
 				check(pulses==1,"one unfurl")
 				for q in s.pieces:
 					if q.kind==D.FAN:check(q.velocity==Vector2.ZERO and q.radius>111 and is_equal_approx(q.life-q.phase,R.PARASOL_SECONDS[q.variant]),"hold after full rise")
 			if id==R.FORGE:
-				var volleys=0
+				var recall=false
 				for q in s.pieces:
-					if q.kind==D.WHEEL:volleys+=q.step
-				check(volleys>=9,"staggered turrets")
+					if q.kind==D.RELIC:recall=q.variant==D.HAMMER and q.step==1 and q.velocity.y>0.
+				check(recall,"hammer turns back towards the pilot")
 
 func reflect():
 	var s=blank()
@@ -181,7 +185,7 @@ func reflect():
 	s=blank()
 	for i in 3:
 		s._hit(s.make(0,D.RETURN,Vector2(220,350)),3,s.pilots[0],0)
-	check(amount(s,D.BOSS,1)==1,"triple return summon")
+	check(amount(s,D.BOSS,1)==0 and s.pilots[0].returns==3,"three returns stay independent of summoning")
 
 func waves():
 	var s=blank()
@@ -228,27 +232,38 @@ func bosses():
 		var p=s.pilots[0]
 		s.summon(p)
 		var q=s.pieces[0]
-		check(q.style==id and q.hp==17 and q.side==1,"summon owner")
+		check(q.style==id and q.owner==0 and q.hp==0 and q.side==1,"summon owner and no durability")
 		many(s,58,{"hold":true},{"hold":true})
 		var copies=q.salvo.duplicate()
-		check(copies.size()>=5 and amount(s,D.BOLT)==0,"boss windup")
-		many(s,24,{"hold":true},{"hold":true})
-		check(amount(s,D.BOLT)==copies.size(),"one marker per boss shot")
+		var attack=D.THUNDERFALL if id==D.R.SEAL else D.BOLT
+		if id==D.R.FORGE:
+			check(copies.size()==1+amount(s,D.MIRROR) and q.step==0,"one route per array")
+			many(s,38,{"hold":true},{"hold":true})
+			check(q.step==1 and amount(s,D.BOLT)==0 and q.salvo==copies,"glass releases a continuous pulse")
+		else:
+			check(copies.size()==[5,7,4,6,0,1][id] and amount(s,attack)==0,"boss windup")
+			many(s,24,{"hold":true},{"hold":true})
+			check(amount(s,attack)==copies.size(),"one marker per boss shot")
 		many(s,9,{"hold":true},{"hold":true})
 		var i=0
 		for shot in s.pieces:
-			if shot.kind==D.BOLT:
+			if shot.kind==attack:
 				var v=copies[i]
 				var actual=D.bolt_path(v[0],v[1],id,v[2],shot.age)
 				check(shot.pos.distance_to(actual)<.1,"marker follows bolt")
 				i+=1
+		var previous=amount(s,attack)
+		var age=q.age
 		s.summon(s.pilots[1])
-		check(amount(s,D.BOSS)==0 and amount(s,D.BOLT)==0,"counter dismisses both")
+		check(amount(s,D.BOSS)==2 and amount(s,attack)==previous and q.age==age,"second summon preserves attack and timer")
 		s=blank(id)
 		s.summon(s.pilots[0])
 		q=s.pieces[0]
-		s._hit(q,17,s.pilots[1],0)
-		check(q.dead and s.pilots[1].score==1500,"boss destructible")
+		s._hit(q,maxi(1,q.max_hp),s.pilots[1],0)
+		if id==D.R.FORGE:
+			check(not q.dead and s.pilots[1].score==0 and amount(s,D.MIRROR)>=3,"no damage reward from a mirror")
+		else:
+			check(not q.dead and s.pilots[1].score==0 and s.pilots[1].energy==0,"no reward for hitting a manifestation")
 
 func fiends():
 	var s=blank()
@@ -292,6 +307,49 @@ func pursuit():
 	check(D.contact(challenger,a),"edge of pursuer can hit")
 	challenger.pos+=a.velocity.normalized()*12.
 	check(not D.contact(challenger,a),"wake is safe")
+
+func bot_routes():
+	for side in 2:
+		var s=blank()
+		var p=s.pilots[side]
+		p.pos=Vector2(400,680)
+		var bot=Bot.new(37,2)
+		var orb=s.make(side,D.BOLT,p.pos-Vector2(0,140))
+		orb.velocity=Vector2(0,465)
+		orb.radius=14
+		var state=s.rng.state
+		var cmd=bot.command(s,p)
+		check(not cmd.bomb and cmd.move.length()<=1.0001,"use a legal dodge before bombing")
+		check(s.rng.state==state,"planning does not consume match randomness")
+		for frame in 35:
+			var pair=[{"fire":false},{"fire":false}]
+			pair[side]=cmd
+			s.advance(pair)
+			cmd=bot.command(s,p)
+		check(p.hp==5 and p.bombs_cast==0,"sidestep a lone bolt without spending a bomb")
+		s=blank()
+		p=s.pilots[side]
+		bot=Bot.new(37,2)
+		for i in 12:
+			var dir=Vector2.from_angle(i*TAU/12.)
+			var q=s.make(side,D.BOLT,p.pos+dir*58.)
+			q.velocity=-dir*560.
+			q.radius=15
+		cmd=bot.command(s,p)
+		check(cmd.bomb,"spend the bomb when every escape is blocked")
+		var pair=[{"fire":false},{"fire":false}]
+		pair[side]=cmd
+		s.advance(pair)
+		check(p.guarded() and p.bombs_cast==1,"real bomb input grants protection")
+		s=blank()
+		p=s.pilots[side]
+		p.energy=30
+		s.summon(s.pilots[1-side])
+		bot=Bot.new(37,2)
+		var boss=s.pieces[0]
+		boss.pos=Vector2(400,210)
+		boss.age=1.
+		check(not bot.command(s,p).hold,"do not waste a third tier on a nonexistent counter")
 
 func drill():
 	var s=blank()

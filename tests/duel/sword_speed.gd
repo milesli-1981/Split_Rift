@@ -49,23 +49,22 @@ func shots(side:int):
 	var opposite=theirs.pos
 	displacement(sim,mine,1300.,"existing shot on cast tick")
 	close(theirs.pos.distance_to(opposite),1000.*D.STEP,"opposing sword unchanged")
-	check(sim.peak_owner()==side and sim.shot_rate(side)==1.3,"only the summoner")
+	check(sim.peak_mask()==1<<side and sim.shot_rate(side)==1.3,"only the summoner")
 	check(sim.shot_rate(1-side)==1.,"mirror unaffected")
-	sim.summon(caster)
-	displacement(sim,mine,1300.,"no stacking on replacement")
-	sim.summon(sim.pilots[1-side])
-	displacement(sim,mine,1000.,"counter restores former shot")
-	check(sim.peak_owner()==-1 and caster.bosses>0,"lifetime counter does not grant speed")
-	sim.summon(caster)
 	var peak=find_one(sim,D.BOSS,side)
+	check(not sim.summon(caster) and caster.bosses==1,"no stacking or replacement")
+	displacement(sim,mine,1300.,"unchanged peak")
+	sim.summon(sim.pilots[1-side])
+	opposite=theirs.pos
+	displacement(sim,mine,1300.,"own speed with both peaks")
+	close(theirs.pos.distance_to(opposite),1300.*D.STEP,"opponent also accelerated")
+	check(sim.peak_mask()==3,"two simultaneous peaks")
 	sim._hit(peak,17,sim.pilots[1-side],0)
-	displacement(sim,mine,1000.,"broken peak grants nothing")
-	sim.summon(caster)
-	peak=find_one(sim,D.BOSS,side)
+	displacement(sim,mine,1300.,"attack cannot cancel the effect")
 	peak.age=peak.life-1.5*D.STEP
 	displacement(sim,mine,1300.,"last live step")
 	displacement(sim,mine,1000.,"first expired step")
-	check(peak.dead and sim.peak_owner()==-1,"natural departure")
+	check(peak.dead and sim.peak_mask()==1<<(1-side) and sim.shot_rate(1-side)==1.3,"independent expiry")
 
 func charge(side:int):
 	var sim=duel()
@@ -94,8 +93,8 @@ func charge(side:int):
 				close(q.start.distance_to(q.pos),q.age*1300.,"normal flight")
 	var main=find_one(sim,D.SWORD,side)
 	close(main.velocity.length(),1950.,"charged cap")
-	sim._hit(find_one(sim,D.BOSS,side),17,sim.pilots[1-side],0)
-	displacement(sim,main,1500.,"charged blade after shatter")
+	find_one(sim,D.BOSS,side).age=10.-D.STEP
+	displacement(sim,main,1500.,"charged blade after expiry")
 
 func pursuit(side:int,returned:bool):
 	var sim=duel()
@@ -121,8 +120,8 @@ func pursuit(side:int,returned:bool):
 	var anchor=left.start
 	var aim=left.target
 	displacement(sim,left,1170.,"pursuit in flight")
-	sim._hit(find_one(sim,D.BOSS,side),17,sim.pilots[1-side],0)
-	displacement(sim,left,900.,"no backward jump at shatter")
+	find_one(sim,D.BOSS,side).age=10.-D.STEP
+	displacement(sim,left,900.,"no backward jump at expiry")
 	sim.summon(sim.pilots[side])
 	displacement(sim,left,1170.,"no jump at new summon")
 	check(left.start==anchor and left.target==aim,"rift anchor unchanged")
@@ -135,7 +134,7 @@ func volley(side:int):
 	var bolt=find_one(sim,D.BOLT,side,2)
 	var origin=bolt.start
 	displacement(sim,bolt,624.,"summoned volley at 130%")
-	sim._hit(find_one(sim,D.BOSS,side),17,sim.pilots[1-side],0)
+	find_one(sim,D.BOSS,side).age=10.-D.STEP
 	displacement(sim,bolt,480.,"released bolt slows continuously")
 	sim.summon(sim.pilots[side])
 	displacement(sim,bolt,624.,"released bolt responds to new summon")

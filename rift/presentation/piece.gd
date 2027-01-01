@@ -16,9 +16,11 @@ const Undertow=preload("res://rift/presentation/undertow.gd")
 const Silk=preload("res://rift/presentation/wedding_silk.gd")
 var silk:Silk
 const ThreadFlower=preload("res://rift/presentation/red_thread.gd")
+const Lily=preload("res://rift/presentation/spider_lily.gd")
+var lily:Lily
 const SHADE=preload("res://rift/presentation/soul_shade.gdshader")
 const OPEN_SIZE=1.13/.255 # 113 playfield units to the outer bamboo tips
-const RELEASE_END=.187
+const RELEASE_END=.155
 static var shade_ink:ShaderMaterial
 var shade:MeshInstance3D
 var guide
@@ -30,17 +32,26 @@ var flutter:MeshInstance3D
 static var token:ShaderMaterial
 const Dart=preload("res://rift/presentation/dart.gd")
 static var song:ShaderMaterial
+var harmonics:Array[MeshInstance3D]=[]
 static var trail_ink:ShaderMaterial
 var trail:MeshInstance3D
 var cub:MeshInstance3D
+const QinStrings=preload("res://rift/presentation/qin_strings.gd")
+var snapped:MeshInstance3D
+var overtone:MeshInstance3D
+var dissolving:MeshInstance3D
+var crest:MeshInstance3D
 var dart:Dart
 var fire:Fire
 var relay:Fire
 var burst:Impact
 const Fissure=preload("res://rift/presentation/fissure.gd")
 var rift:Fissure
+var entrance:Fissure
 var blade:Jian
 var relic:Relic
+const Forge=preload("res://rift/presentation/forge.gd")
+var tool:Forge
 var shell:Node3D
 var part:Node3D
 var mask:Node3D
@@ -54,6 +65,8 @@ var type_key:String
 var count=0
 
 static func slot(q) -> String:
+	if q.kind==D.RELIC:return "forge_tool"+str(q.variant)
+	if q.kind==D.SHOT and q.style==R.FORGE:return "forge_hammer" if q.variant==2 else "forge_chisel"
 	if q.kind==D.FOE:return "spirit"+str(q.variant)
 	if q.kind in [D.ORB,D.RETURN]:return "fire"
 	return str(q.kind)+str(q.style)
@@ -61,7 +74,16 @@ static func slot(q) -> String:
 func _init(q):
 	type_key=slot(q)
 	shell=F.anchor(self)
-	tint=R.COLORS[q.style]
+	# A foe uses style for its movement path, independent of the hero palette.
+	if q.kind!=D.FOE:tint=R.COLORS[q.style]
+	if q.style==R.FORGE and q.kind in [D.RELIC,D.SHOT,D.BOLT,D.CINDER,D.EXTRA]:
+		if q.kind==D.EXTRA:
+			relay=Fire.new(true)
+			relay.hide()
+			add_child(relay)
+		tool=Forge.new(q.kind,q.variant)
+		shell.add_child(tool)
+		return
 	match q.kind:
 		D.FOE:
 			soul=Spirit.new()
@@ -84,13 +106,17 @@ func _init(q):
 		D.ORB,D.RETURN:
 			fire=Fire.new()
 			add_child(fire)
-		D.SHOT,D.ARROW,D.BOLT:
+		D.SHOT,D.BOLT:
 			if q.style==R.SWORD and q.kind==D.BOLT:
 				relic=Relic.new()
 				shell.basis=Thunder.FACE
 				shell.add_child(relic)
 			elif q.style==R.SWORD and q.kind==D.SHOT:
 				blade=O.sword(shell,tint)
+			elif q.style==R.QIN and q.kind==D.SHOT:
+				overtone=QinStrings.ribbon(self)
+			elif q.style==R.QIN and q.kind==D.BOLT:
+				crest=QinStrings.ribbon(self)
 			elif q.style==R.BRIDE:_flowers()
 			elif q.style==R.SEAL:_make_seal(q.kind==D.SHOT)
 			else:_dart(q)
@@ -126,34 +152,42 @@ func _init(q):
 		D.STAMP:
 			strike=Thunder.new()
 			add_child(strike)
+		D.THUNDERFALL:
+			strike=Thunder.new(false,false)
+			add_child(strike)
 		D.FOX:
 			_spirit_fox(q)
-		D.WHEEL:
-			part=Fighter.DIAL.instantiate()
-			shell.add_child(part)
-			part.scale=Vector3.ONE*.72
-			glow=O.rune(self,Vector3(.0,.21,.10),R.COLORS[4],1.1,1)
 		D.SOUND:
+			dissolving=QinStrings.ribbon(self)
 			if not song:
 				song=ShaderMaterial.new()
 				song.shader=preload("res://rift/presentation/strings.gdshader")
 				song.render_priority=4
-			glow=F.put(self,F.primitive("quad"),song,Thunder.FACE.y*(-.59))
-			glow.basis=Thunder.FACE
+			# Pooled with the travelling note, even across a replay seek.
+			for i in 3:
+				var arc=F.put(self,F.primitive("quad"),song,Vector3.ZERO)
+				arc.basis=Thunder.FACE
+				arc.hide()
+				harmonics.append(arc)
+			glow=harmonics[0]
 		D.BLAST:
 			burst=Impact.new()
 			add_child(burst)
 		D.EXTRA:
+			if q.style==R.QIN:snapped=QinStrings.ribbon(self)
 			relay=Fire.new(true)
 			relay.hide()
 			add_child(relay)
 			if q.style==R.SWORD:
 				rift=Fissure.new()
 				add_child(rift)
+				entrance=Fissure.new()
+				add_child(entrance)
 				blade=O.sword(shell,tint)
 				return
 			if q.style==R.BRIDE:
-				_flowers()
+				lily=Lily.new()
+				add_child(lily)
 				return
 			if q.style==R.SEAL:
 				_make_seal(false)
@@ -162,28 +196,15 @@ func _init(q):
 				return
 			if q.style==R.BEAST:
 				_spirit_fox(q)
-			elif q.style==R.FORGE:
-				var device=Fighter.DIAL.instantiate()
-				shell.add_child(device)
-				device.rotation.x=.76
-				device.scale=Vector3.ONE*.81
-				for i in 5:
-					var guard=F.anchor(shell)
-					guard.rotation.z=i*TAU/5.
-					var n=F.anchor(guard,Vector3(.084,.29,.0))
-					n.basis=Basis(Vector3.BACK,.714)*Basis(Vector3.RIGHT,PI*.5)
-					var knife=O.sword(n,tint)
-					knife.measure(.403,.082)
-				glow=O.rune(self,Vector3.ZERO,tint,1.64,4)
 			else:_dart(q)
-		D.BOSS:
+		D.BOSS,D.MIRROR:
 			icon=Avatar.new(q.style)
 			shell.add_child(icon)
 
 # A cosmetic wake on the existing ordinary projectile. Clip the length to
 # distance flown so a fresh shot never leaves a stroke behind its owner.
 func paint_trail(q:D.Piece,enabled:bool,low:bool):
-	if not enabled or q.age<=0.0:
+	if overtone or not enabled or q.age<=0.0:
 		if trail:trail.hide()
 		return
 	if not trail:
@@ -199,7 +220,7 @@ func paint_trail(q:D.Piece,enabled:bool,low:bool):
 	# A mid-flight speed change must not extend a fresh trail behind the muzzle.
 	var span=clampf(q.start.distance_to(q.pos)*.01,.01,spacing*(.49 if low else .80))
 	trail.transform=Transform3D(dir.scaled_local(Vector3(.62,span,1.)),dir.y*(-.5*span)-dir.z*.12)
-	var hue=tint.srgb_to_linear()
+	var hue=(Color("ffb64c") if tool and q.tempered else tint).srgb_to_linear()
 	trail.set_instance_shader_parameter("pigment",Vector4(hue.r,hue.g,hue.b,.45 if low else 1.))
 	trail.set_instance_shader_parameter("flow",fmod(q.uid*2.143,TAU)+q.age*6.5)
 
@@ -210,11 +231,14 @@ func sync(q:D.Piece,clock:float,low=false,cut=false,bearer=null):
 	var pt:Vector2=q.pos
 	var moving:Vector2=q.velocity
 	var height=.22
-	if q.transit>0:
+	if q.twin_flower():
+		height=1.35
+	elif q.transit>0:
 		height=1.35
 		var u:float=1.0-q.transit/q.flight
 		moving=q.cross(u+.016)-q.cross(u)
 	if q.kind in [D.BLAST,D.STAMP,D.FAN]:height=-.29
+	if q.kind==D.RELIC and q.variant in [D.ANVIL,D.KILN]:height=-.49
 	position=Realm.lane(q.side,pt,height)
 	if relic:
 		relic.fly(q,low)
@@ -227,6 +251,28 @@ func sync(q:D.Piece,clock:float,low=false,cut=false,bearer=null):
 			relay.carry(q,low)
 			var arrive=q.heading(1.-q.transit/q.flight)
 			moving=arrive.rotated(arrive.angle_to(moving)*smoothstep(.0,.155,t)) if q.transit<=.0 else arrive
+	if tool:
+		tool.fly(q,moving,low)
+		# The optional long trail replaces the short glint on the tool.
+		if trail and trail.visible:tool.wake.hide()
+		return
+	if lily:
+		lily.bloom(q,low)
+		return
+	if overtone:
+		QinStrings.basic(overtone,q,low)
+		return
+	if crest:
+		crest.show()
+		var span=(D.ripple_size(t)+42.) if q.variant==D.RIPPLE else (131. if q.variant==D.QIN_CUT else 185.)
+		var heading=q.velocity.angle()
+		crest.scale=Vector3(span*.02,span*.02,1.)
+		crest.set_instance_shader_parameter("pluck",Vector4(t,q.variant,heading,3.))
+		crest.set_instance_shader_parameter("state",Vector4(float(low),q.pos.x,q.pos.y,span))
+		var size=D.RIPPLE_GAP if q.variant==D.RIPPLE else D.qin_axis(q.velocity,q.variant).length()
+		crest.set_instance_shader_parameter("shape",Vector4(size,q.life,D.wind_amplitude(q.start.y),.0))
+		return
+	if snapped:QinStrings.passage(snapped,q,low)
 	if dart:dart.flick(q,clock,low)
 	if cub:
 		var dir=moving.normalized()
@@ -238,12 +284,9 @@ func sync(q:D.Piece,clock:float,low=false,cut=false,bearer=null):
 		return
 	if dart:return
 	if thread:
-		var size=.413 if q.kind==D.EXTRA else (.206 if q.kind==D.BOLT else .191)
-		if q.kind==D.EXTRA and q.transit<=.0:
-			var direction=Vector2(380.*cos(5.*maxf(.0,t-.4)),318.)
-			moving=moving.lerp(direction,smoothstep(.0,.155,t)) if q.reflected_extra else direction
+		var size=.206 if q.kind==D.BOLT else .191
 		if q.kind==D.BOLT:moving.x+=104.49*q.variant*cos(3.87*t)
-		thread.drift(clock,fmod(q.uid*1.734,36.),moving,size,q.kind==D.EXTRA,low)
+		thread.drift(clock,fmod(q.uid*1.734,36.),moving,size,low)
 		return
 	if flutter:
 		_seal(q,clock,low,moving)
@@ -294,19 +337,30 @@ func sync(q:D.Piece,clock:float,low=false,cut=false,bearer=null):
 			silk.unfurl(q,low)
 		D.STAMP:
 			strike.discharge(t-.22,1.47*q.variant+fmod(q.uid*.419,63.),low)
+		D.THUNDERFALL:
+			strike.fall(q.pos,t,1.47*q.variant+fmod(q.uid*.419,63.),low,D.THUNDER_DANGER)
 
-		D.WHEEL:
-			shell.rotation.y=q.variant*t*6.14
-			O.bright(glow,1+sin(t*41)*.3,t*2)
 		D.SOUND:
-			glow.scale=Vector3(q.radius*.0225,1.98,1.)
-			glow.set_instance_shader_parameter("song",Vector4(t,q.variant,q.radius*.01,float(low)))
+			QinStrings.basic(dissolving,q,low)
+			var elapsed=t-(q.wave_split if q.wave_mask==3 else q.wave_open)
+			for i in 3:
+				var arc=harmonics[i]
+				var side=[0.,-1.,1.][i]
+				var offset=side*q.wing.x
+				var span=q.radius if i==0 else q.wing.z
+				arc.visible=span>=1. and q.pos.x+offset+span>0. and q.pos.x+offset-span<D.WIDTH
+				if not arc.visible:continue
+				var drop=q.wing.y if i else .0
+				arc.position=Thunder.FACE*Vector3(offset*.01,-.59-drop*.01,.0)
+				arc.scale=Vector3(span*.0225,1.98,1.)
+				arc.set_instance_shader_parameter("song",Vector4(t,q.variant,span*.01,float(low)))
+				arc.set_instance_shader_parameter("resonance",Vector4(q.wave_mask,side,elapsed,(q.pos.x+offset)*.01))
 		D.BLAST:
 			burst.chain(q,cut,low)
 		D.EXTRA:
 			shell.basis=Thunder.FACE*Basis(Vector3.BACK,t*7.06)
 			O.bright(glow,1.07,t*2.1)
-		D.BOSS:icon.watch(q,low)
+		D.BOSS,D.MIRROR:icon.watch(q,low)
 
 # The mesh borrows the solved wrist frame at each end of the flight.
 # The circular ward and its ribbons never leave the simulation position.
@@ -336,13 +390,17 @@ func _parasol(q,bearer,opening:float,air:float):
 	# The paper rotates while the grip animation waits for the recall.
 	var hover=t-q.parasol_time()
 	t=q.parasol_time()
-	var depart=smoothstep(.047,RELEASE_END,t)
+	var depart=smoothstep(.0,RELEASE_END,t)
 	var catch=smoothstep(Fighter.Grip.RETURN,home-.075,t)
 	var far=depart*(1.-catch)
-	var gap=smoothstep(.012,.085,t)*(1.-smoothstep(home-.119,home-.012,t))
+	var gap=smoothstep(.0,.064,t)*(1.-smoothstep(home-.119,home-.012,t))
 	var palm:Transform3D=transform.affine_inverse()*bearer.transform*bearer.pivot.transform*bearer.prop.transform
 	var dress:Basis=bearer.basis*bearer.pivot.basis
 	palm.origin+=dress*bearer.changes["RightHand"].z*(.174*gap)
+	# The tilted rim passes the hair on a hard turn out of the rite.
+	# Let the hanging lamps pass outside the wrist, then seat the shaft
+	# at the exact grip. The ward and its hit area never move.
+	palm.origin+=dress*Vector3(-.036,.044,.063)*(catch*gap)
 	# Move along the 45 degree viewing ray so the field stays registered,
 	# even if the wearer is flying directly over the active guard.
 	field-=Vector3(.0,.54,.54)
@@ -426,6 +484,24 @@ func _sword(q:D.Piece,moving:Vector2,low:bool):
 	var age:float=q.age
 	var emerging=rift!=null and q.flight>.0 and not q.reflected_extra
 	if rift:
+		entrance.visible=q.in_gate()
+		if entrance.visible:
+			var pose=q.entry_pose()
+			position=Realm.lane(q.owner,Vector2(pose.x,pose.y),1.69)
+			rift.tear(q,position,low)
+			entrance.swallow(q,position,pose.w,low)
+			blade.visible=pose.w<D.ENTRY_TIME and pose.z<.999
+			if blade.visible:
+				var path=q.entry_path
+				var way=Vector2(path.z,path.w).normalized()
+				var length_=D.ENTRY_LEN*.01
+				var bank=.29*sin(PI*pose.w/D.ENTRY_TIME)*q.variant
+				blade.align_flight(way,.5*length_,length_,.144,bank)
+				blade.steel.set_instance_shader_parameter("buried",-pose.z)
+				blade.shine(pose.w+q.uid*.371,.96,bank)
+				blade.stream(0,pose.w,q.uid*.371,(.5-pose.z)*length_,length_*(1.-pose.z),.119,bank,.9*(1.-pose.z),low)
+				blade.wake.visible=pose.z<.91
+			return
 		rift.tear(q,position,low)
 		blade.visible=not emerging or (q.transit<=.0 and age>=.073)
 		if not blade.visible:return
@@ -451,7 +527,7 @@ func _sword(q:D.Piece,moving:Vector2,low:bool):
 			# It has .40 s to turn and aim. At the first dangerous tick
 			# the long axis is exactly the one used by Duel.contact.
 			if emerging:
-				front=lerpf(.273,.592,smoothstep(.073,.398,age))
+				front=lerpf(.0,.592,smoothstep(.073,.398,age))
 			var release=smoothstep(.31,.4,age)
 			energy=.36+.64*release
 			roll+=.63*sin(PI*age/.4)

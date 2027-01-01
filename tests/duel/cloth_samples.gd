@@ -260,7 +260,7 @@ func sample_turns():
 
 func sample_battle(mode,k,a,skin,sim,offset):
 	a.chest.to_field=true
-	a.duel_pose(k/60.+offset,sim.pilots[0],sim.pieces,1./60.)
+	a.duel_pose(k/60.+offset,sim.pilots[0],sim.pieces,1./60.,sim.tick)
 	if k%(60/rate)==0:sample(mode,k/60.,a,skin,a.canopy,a.canopy.get_blend_shape_value(0),a.prop.visible)
 
 

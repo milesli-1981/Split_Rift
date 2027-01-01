@@ -31,18 +31,71 @@ def pack(label,base,items,overrides=None):
 
 preview_name='看木棺与走马灯.cmd'
 focus_name='看剑仙蓄力.cmd'
-previews={preview_name:'--lanterns',focus_name:'--test --sword-focus'}
+previews={preview_name:'--lanterns',focus_name:'--test --sword-focus',
+          '琴师五音.cmd':'--test --qin-notes','琴师穿弦.cmd':'--test --qin-cross',
+          '试琴师.cmd':'--test --qin-tide','看琴笛合奏.cmd':'--test --qin-duet',
+          '看白狐吞月.cmd':'--test --moon-fox',
+          '看小兵编队.cmd':'--test --formations',
+          '看胜负十二幕.cmd':'--test --endings',
+          '试六人绝技.cmd':'--test --six-arts',
+          '试炼器师.cmd':'--test --forge',
+          '看女鬼冥灯.cmd':'--test --mourning',
+          '看女鬼蓄力.cmd':'--test --paper-bride',
+          '看女鬼赤线劫.cmd':'--test --red-thread'}
 licenses=['Godot-LICENSE.txt','MaShanZheng-OFL.txt']
 
 def check_exe(path):
     # Release EXEs have an embedded PCK. Check the shipped resource names
     # before replacing playable packages with an accidental older export.
     with path.open('rb') as file, mmap.mmap(file.fileno(),0,access=mmap.ACCESS_READ) as image:
-        for marker in (b'sword_focus.gdc',b'condense.gdshader',b'jian_hum.wav.import',
+        # Explicit-resource exports can omit even a nested preload. Check
+        # both the art loaded by name and the controllers which present it.
+        for key in ('jian','bride','seal','beast','forge','qin'):
+            for prefix in ('fate_','tumble_'):
+                name=f'rift/visions/{prefix}{key}.png.import'.encode()
+                if image.find(name)<0:raise SystemExit(f'{path.name} 缺少 {name.decode()}')
+        for marker in (b'epilogue.gdc',b'reversal.gdc',b'epilogue.gdshader',b'falling.gdshader',
+                       b'sedan.gdshader',b'phoenix_silk.png.import',b'sedan.webp',
+                       b'epilogue.js',b'epilogue.css',b'verdict5.webp',b'tumble5.webp',
+                       b'mourning.gdc',b'mourning_paper.gdshader',b'mourning_fog.gdshader',
+                       b'mourning_ash.gdshader',b'mourning_fire.gdshader',b'veil_shadow.svg.import',
+                       b'veil_arrival.wav.import',b'veil_knock.wav.import',b'veil_open.wav.import',
+                       b'veil_snuff.wav.import',b'network/mourning.png.import',
+                       b'mirror_array.gdc',b'bronze_mirror.gdc',b'mirror_glass.gdshader',b'refraction.gdshader',
+                       b'forge.gdc',b'forge_fire.gdshader',b'forge_metal.gdshader',
+                       b'network/forge.png.import',b'arts.gdc',b'sword_formation.gdc',b'sword_ink.gdshader',b'sword_shade.gdshader',
+                       b'thunder_script.gdc',b'cinnabar.gdshader',b'written_charm.gdshader',
+                       b'jian_pair.wav.import',b'jian_crest.wav.import',
+                       b'sword_focus.gdc',b'condense.gdshader',b'jian_hum.wav.import',
+                       b'paper_guide.gdc',b'ghost_attendant.gdc',b'attendant.gdshader',
+                       b'ghost_mist.gdshader',b'attendant.png.import',
+                       b'ruyi_bride.res',b'ruyi_seal.res',b'ruyi_qin.res',
+                       b'leigong.scn',b'leigong.gdc',b'leigong.gdshader',b'leigong.png.import',
+                       b'moon_fox.gdc',b'moon_fox.gdshader',b'moon_fox.png.import',
+                       b'moon_motion.gdshaderinc',b'fox_vapour.gdshader',
+                       b'moon_eclipse.gdshader',b'fox_cloud.gdshader',
+                       b'moon_form.gdshaderinc',b'fox_silk.gdshader',
+                       b'moon_guardian.glb.import',b'fox_pelt.png.import',b'tamer.glb.import',
+                       b'bridal_focus.gdc',b'bridal_focus.gdshader',
+                       b'paper_drift.gdc',b'ash.gdshader',b'paper_cut.svg.import',b'soul_bell.wav.import',
+                       b'sword_resonance.gdc',b'jian_steel.wav.import',b'jian_quiver.wav.import',
+                       b'jian_draw.wav.import',b'blow0.wav.import',
+                       b'spider_lily.gdc',b'lycoris.gdshader',b'red_knot.gdshader',b'fate_silk.gdshader',
                        b'lantern_play.svg.import',b'wedding_chest.glb.import',
-                       b'soul_paper.gdshader',b'returning_soul.gdc',b'duet/browser.js'):
+                       b'qin_seated.glb.import',b'drapery.gdc',b'bride_sleeves.res',b'qin_sleeves.res',
+                       b'soul_paper.gdshader',b'returning_soul.gdc',b'formation.gdc',b'qin_strings.gdc',b'qin_strings.gdshader',b'sky_qin.gdc',
+                       b'qin_gongche.svg.import',b'song_cel.gdshader',b'sky_qin.gdshader',
+                       b'qin_scroll/listen.png.import',b'qin_scroll/pluck.png.import',b'qin_scroll/lift.png.import',
+                       b'qin_scroll/reed.png.import',b'qin_scroll/still.png.import',b'qin_scroll/breath.png.import',
+                       b'qin_scroll/high.png.import',b'qin_scroll/crossing.png.import',
+                       b'duet_player.gdc',b'qin_duet.glb.import',b'network/web/qin_duet.webp',
+                       b'qin_pick.wav.import',b'qin_clean.wav.import',b'qin_harmonic.wav.import',b'qin_poem.wav.import',b'qin_call.wav.import',b'qin_slide.wav.import',b'qin_press.wav.import',b'dizi_reply.wav.import',b'dizi_join.wav.import',b'dizi_turn.wav.import',b'dizi_fall.wav.import',b'dizi_home.wav.import',b'sky_lacquer.gdshader',b'qin_seven.glb.import',b'duet/browser.js'):
             if image.find(marker)<0:
                 raise SystemExit(f'{path} 缺少 {marker.decode()}，请重新导出 Windows Desktop')
+        for name in ('bride_sleeves.res','qin_sleeves.res','mourning_light.res','forge_chisel.res','forge_hammer.res',
+                     'forge_ding.res','forge_lid.res','forge_anvil.res','forge_ring.res'):
+            if image.find((root/'rift/models'/name).read_bytes())<0:
+                raise SystemExit(f'{path} 的 {name} 与工程不一致，请重新导出 Windows Desktop')
 
 def shortcut(folder,app):
     for name,flags in previews.items():
@@ -110,10 +163,14 @@ if '--source' not in sys.argv and '--android-source' not in sys.argv:
         (out/start).write_bytes(b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift-LAN.exe" -- --lan\r\npopd\r\n')
         lan_previews={n:(out/n).read_bytes().replace(b'SplitRift.exe',lan.encode('ascii')) for n in previews}
         pack('SplitRift-LAN-Windows-x64',out,[lan,start,*previews,'试玩说明.txt',*licenses],lan_previews)
+        fire_preview=b'@echo off\r\npushd "%~dp0"\r\nstart "" "%~dp0SplitRift.exe" -- --test --fire-drill --river\r\npopd\r\n'
         fire=out/'火球重做·试玩'
         if (fire/'看火球.cmd').exists():
             for name in ['SplitRift.exe','试玩说明.txt',*previews,*licenses]:sync_file(out/name,fire/name)
             pack('SplitRift-Fire-Windows-x64',fire,['SplitRift.exe','看火球.cmd',*previews,'先看这里.txt','试玩说明.txt',*licenses])
+        else:
+            (out/'看火球.cmd').write_bytes(fire_preview)
+            pack('SplitRift-Fire-Windows-x64',out,['SplitRift.exe','看火球.cmd',*previews,'试玩说明.txt',*licenses])
     if '--skip-blender' not in sys.argv and (out/"动作源文件").exists():
         copyfile(root/"docs/动作索引.txt",out/"动作源文件/动作索引.txt")
         clips=["动作源文件/老剑修 · 六式.blend","动作源文件/嫁衣女鬼 · 六式.blend","动作源文件/动作索引.txt"]
@@ -124,17 +181,42 @@ if '--source' not in sys.argv and '--android-source' not in sys.argv:
 source=[
     "project.godot","export_presets.cfg",".gitignore","README.md","rift","addons/duet",
     "scripts/character_manager.gd","scripts/character_manager.gd.uid",
-    "tests/duel","tools/rift","tools/.gdignore","docs/.gdignore",
+    "tests/duel","tools/rift","tools/bake_phone.gd","tools/.gdignore","docs/.gdignore",
     "docs/3D版开发与验证.md","docs/火球设计.md","docs/火焰山俯视地景.md","docs/立体航线与高低空.md","docs/墨梅底景.md","docs/雷法与法相.md","docs/身段与光影.md","docs/声音设计.md","docs/3D版试玩说明.txt","docs/动作索引.txt","build/.gdignore",
     "docs/art_direction/嫁衣女鬼·舞蹈与伞.md","docs/art_direction/符笔、铜铃与灵狐.md",
+    "docs/art_direction/character_refs/moon_fox_v2.png",
     "docs/手机对战.md","docs/百鬼送嫁.md","build/Godot-LICENSE.txt","build/试玩说明.txt",
 ]
+source.append("docs/Mac试玩.md")
 source.append("docs/安卓试玩.md")
+source.append("docs/六人招式.md")
+source.append("docs/琴笛入境.md")
+source.append("docs/角色技能与梦幻小精灵对照.md")
+source.append("docs/网页试玩.md")
+sync_file(root/"tools/rift/网页试玩.cmd", out/"网页试玩.cmd")
+source.append("build/网页试玩.cmd")
+source.append("docs/御兽师三套试招.md")
+# Keep the portable tuning tools with the editable project. Saved profiles
+# and local test or signing folders never belong to the source archive.
+lab=root/'tools/balance_lab'
+if (lab/'catalog.py').is_file():
+    source.extend(['数值调试.cmd','tools/balance_lab/profiles/.gitignore'])
+    for folder in (lab,lab/'tests'):
+        source.extend(p.relative_to(root).as_posix() for p in folder.iterdir()
+                      if p.is_file() and p.suffix in {'.md','.py','.gd','.js','.cjs','.css','.html'})
+studio=root/'tools/character_editor'
+if (studio/'studio.py').is_file() and '--android-source' not in sys.argv:
+    sync_file(root/'人物编辑器.cmd',out/'人物编辑器.cmd')
+    source.extend(['人物编辑器.cmd','build/人物编辑器.cmd','mods/.gdignore','mods/characters/.gitignore'])
+    source.extend('tools/character_editor/examples/'+name for name in ('赤绡.riftmod','赤绡·流火.riftmod','群狐引火.riftskill'))
+    source.extend(p.relative_to(root).as_posix() for p in studio.rglob('*')
+                  if p.is_file() and p.suffix in {'.md','.py','.gd','.js','.cjs','.css','.html','.txt','.webp'})
 if '--android-source' in sys.argv:
     from android import android_files
     source.remove('build/试玩说明.txt')
     pack("SplitRift-Android-Godot",root,source,android_files(root))
     raise SystemExit(0)
+
 pack("SplitRift-Godot3D",root,source)
 if '--bride-source' in sys.argv:
     # Both editions are derived from one working tree. Only startup and

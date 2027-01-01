@@ -76,6 +76,9 @@ void fragment() {
     } else if(role==4) {
         float angle=atan(q.y,q.x+.00001);
         front=.15+1.1*length(q)+.085*sin(3.*angle+8.*length(q))+.12*n;
+        // Leave the mountains and gold wash around the physical furnace.
+        float screen=1.-smoothstep(.33,.77,length(q*vec2(1.17,.92)+vec2(0.,.27)));
+        c=mix(c,vec3(.017,.043,.062)+vec3(.102,.049,.016)*n,screen*.97);
         float coal=smoothstep(.095,.57,c.r-c.b);
         c*=.87+.32*coal*(.76+.51*sin(9.*t-54.*length(q)+4.*n));
         rim=vec3(.324,1.53,1.41);
@@ -92,12 +95,13 @@ void fragment() {
     if(role>0) {
         float at=role==1?.783:(role==2?.518:(role==3?.734:(role==4?.601:.874)));
         float hit=wisp(t-at,.147);
-        vec2 loc=pt-vec2(400.,role==4?422.:510.);
+        if(role==4)hit*=.096+.42*smoothstep(at,at+.066,t);
+        vec2 loc=pt-vec2(400.,role==4?337.:510.);
         float dist=length(loc);
         float wake=dist-(t-at)*973.;
         float live=arc_time(t,at-.07,at+.043,at+.264,at+.576)*(1.-.76*verse.w);
         c*=1.-(.36*hit+.22*live)*(1.-.6*verse.w);
-        if(role==4)c+=gold*(1.27*hit*wisp(dist,109.)+live*wisp(wake,31.+29.*n)*n*.73);
+        if(role==4)c+=gold*(.64*hit*wisp(dist,109.)+live*wisp(wake,31.+29.*n)*n*.62);
         if(role==1)c+=rim*live*wisp(wake-39.*n,15.)*n*.43;
         if(role==3)c+=rim*live*wisp(dist,116.)*n*.54;
     }

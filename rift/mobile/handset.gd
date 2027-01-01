@@ -165,7 +165,7 @@ func needs_landscape()->bool:
 	return upright and two_local() and game.screen in ["intro","battle"] and game.modal=="" and game.sim.outcome<0
 
 func overlay_only()->bool:
-	return game.modal!="" and not owns_modal()
+	return game.screen=="album" or (game.modal!="" and not owns_modal())
 
 func _process(delta):
 	safe_check-=delta
@@ -215,10 +215,11 @@ func _lift(id):
 func _skill(id,item):
 	if item=="right_cast":
 		r_charge[id]=true
-		if not game.auto_fire:game.charge_pressed[1]=true
+		game.charge_pressed[1]=true
 	elif item=="right_shot":
+		if game.auto_fire:return
 		r_shoot[id]=true
-		if not game.auto_fire:game.pending_shot[1]=true
+		game.pending_shot[1]=true
 	elif item=="right_blast":game.pending_bomb[1]=true
 	else:game._press(id,Vector2(1200,680),true,item)
 
@@ -243,7 +244,7 @@ func pressed(id:int,where:Vector2,down:bool):
 	if hit.begins_with("orient"):
 		set_direction(int(hit.right(1)))
 		return
-	if hit in ["cast","blast","shoot","hold_fire","right_cast","right_shot","right_blast"]:
+	if hit in ["cast","blast","shoot","right_cast","right_shot","right_blast"]:
 		if game.screen=="battle" and game.modal=="" and game.sim.outcome<0 and not game.spectator:
 			_skill(id,hit)
 		return

@@ -18,7 +18,7 @@ class Tiles extends "res://rift/ui/interface.gd":
 			for i in 6:
 				round_portrait(i,Vector2(40+80*i,104+80*row),36.,[TEAL,CRIMSON,PAPER][row])
 		for row in 2:
-			for i in 4:key(i,Vector2(80.+160*i,384.+160*row),row==1,false)
+			for i in 3:key(i,Vector2(80.+160*i,384.+160*row),row==1,false)
 		key(1,Vector2(80,704),false,true)
 		var ring=Vector2(240,704)
 		draw_circle(ring,72.,Color(INK,.54))
@@ -33,12 +33,12 @@ class Tiles extends "res://rift/ui/interface.gd":
 
 	func key(k:int,pos:Vector2,down:bool,spent:bool):
 		var r=74.
-		var c=Color("8e9090") if spent else [TEAL,GOLD,BONE,BONE][k]
+		var c=Color("8e9090") if spent else [TEAL,GOLD,BONE][k]
 		draw_circle(pos,r+2.,Color(INK,.84),true,-1,true)
 		draw_circle(pos,r-3.,Color(OXIDE if k==1 else SEA,.88 if down else (.41 if k==1 and not spent else .18)),true,-1,true)
 		draw_arc(pos,r-3.,-.8,TAU-.8,96,Color(c,.95),3.6 if down else 2.,true)
 		if k<2:draw_arc(pos,r-10.,-.88,4.52,96,Color(c,.58),1.4,true)
-		txt(["蓄力","大招","停射","射击"][k],pos.x-r,pos.y-2.,r*2.,46,c,1,CALLIG,2)
+		txt(["蓄力","大招","射击"][k],pos.x-r,pos.y-2.,r*2.,46,c,1,CALLIG,2)
 
 class Mark extends Control:
 	const TITLE=preload("res://rift/ui/MaShanZheng-Regular.ttf")

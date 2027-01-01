@@ -10,6 +10,7 @@ uniform float power=0.0;
 uniform float impact=0.0;
 uniform float lightness=1.0;
 uniform float vanish=0.0;
+uniform vec3 held_souls=vec3(0.);
 // Seconds from the pose clock, charge, wake of the chest, share of light left.
 // No TIME. A paused battle, a replay and a scrubbed study share the same state.
 instance uniform vec4 ritual=vec4(0.,0.,0.,1.);
@@ -135,6 +136,14 @@ void fragment() {
 	vec3 col=indirect(base,n,eye,rim,.0)+base*vec3(.126,.065,.046)+light_inlay;
 	if (mat>2.5 && mat<3.5)col=col*.669+light_inlay*.331;
 	col+=accent*power*(rim*.41+.045);
+	// A cool binding lights up at the highest affordable tier. The
+	// pigment lives on the carried canopy, never on the launched ward.
+	if(held_souls.y>.5 && mat>.5 && mat<1.5){
+		float trim=smoothstep(.875,.969,UV.y)+.56*(1.-smoothstep(.072,.133,UV.y));
+		float ribs=pow(max(.0,cos(6.2831853*9.*UV.x)),7.)*.28;
+		col+=vec3(.035,.75,.88)*(trim+ribs)*(.71+.39*held_souls.z);
+	}
+	if(mat>3.5 && mat<4.5)col+=vec3(.057,.83,.93)*held_souls.y;
 	col=mix(col,vec3(1.,.57,.38),impact*.76);
 	if (vanish>0.001) {
 		// Re-form from the red grip outwards, spreading across the ribs.

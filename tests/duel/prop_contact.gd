@@ -7,6 +7,7 @@ var failures=0
 var nearest=INF
 var worst=.0
 var ink=0
+var stamps=0
 var frames=0
 var trim=[]
 var watched={}
@@ -77,6 +78,48 @@ func sleeve(a):
 	check(casting.material_override.shader==a.Keeper.BRONZE,"reflective shell")
 	check(a.body.find_child("BeltBell",true,false).material_override.shader==a.Keeper.BRONZE,"belt charm")
 
+func guiding_hand(a):
+	var hand=a.body.find_child("GuideHand",true,false)
+	check(hand!=null,"individually bound guiding hand")
+	if not hand:return
+	var data=hand.mesh.surface_get_arrays(0)
+	var groups=data[Mesh.ARRAY_BONES]
+	var weights=data[Mesh.ARRAY_WEIGHTS]
+	var digits={}
+	var ok=true
+	for v in data[Mesh.ARRAY_VERTEX].size():
+		var total=.0
+		for j in 4:
+			var k=4*v+j
+			var w=weights[k]
+			total+=w
+			if w>.001:
+				var bone=String(hand.skin.get_bind_name(groups[k]))
+				ok=ok and bone.begins_with("LeftHand")
+				digits[bone]=true
+		ok=ok and absf(total-1.)<.001
+	check(ok,"all guide vertices bound to left hand")
+	for digit in ["Thumb","Index","Middle","Ring","Pinky"]:
+		for i in range(1,4):
+			check(digits.has("LeftHand"+digit+str(i)),"independent "+digit+str(i))
+	var sheet=a.inscription.seal
+	for point in Actor.ScriptInk.paper:
+		var mark=Vector2(point.x,point.y)
+		var edge=(mark/Vector2(160.,384.)-Vector2(.5,.5))*sheet.mesh.size
+		var projected=sheet.transform*Vector3(edge.x,-edge.y,.0)
+		check(projected.distance_to(Actor.ScriptInk.on_sheet(mark))<.00001,"seal/ink registration")
+
+	a.pose(1.25,Vector2.ZERO,1.,10.,.0,.0,10.,1.)
+	check(a.inscription.visible and a.inscription.seal.visible,"finishing mark visible at full charge")
+	var palm=a.place("LeftHand")
+	var pointing=a.place("LeftHandIndex4")
+	var center=a.place("LeftHandMiddle4")
+	check(pointing.distance_to(center)<.058,"two fingers together")
+	check(palm.distance_to(center)>.19 and palm.distance_to(pointing)>.18,"extended sign")
+	for d in ["Ring","Pinky"]:
+		check(palm.distance_to(a.place("LeftHand"+d+"4"))<.14,"folded "+d)
+	check(a.place("LeftHandThumb4").distance_to(a.place("LeftHandRing4"))<.059,"thumb opposed")
+
 func sample(a,bell:bool):
 	frames+=1
 	var name_="LeftHand" if bell else "RightHand"
@@ -94,16 +137,16 @@ func sample(a,bell:bool):
 			nearest=minf(nearest,v.distance_to(center))
 		var flight=a.keeper.fox.get_instance_shader_parameter("flight")
 		check(a.pet.transform.is_finite() and flight.is_finite(),"companion")
-	elif a.brush_tip.visible:
+	elif a.inscription.visible and a.inscription.seal.visible:
+		stamps+=1
+	if not bell and a.brush_tip.visible:
 		var tip=a.prop.transform*Vector3(0,0,Actor.NIB)
 		check(tip.distance_to(a.brush_tip.position)<.0001,"tip spark")
-		for i in range(a.ink_segments.size()-1,-1,-1):
-			var node=a.ink_segments[i]
-			if node.visible:
-				ink+=1
-				var end=node.position+node.basis.y*.5
-				check(end.distance_to(tip)<.002,"ink contact")
-				break
+		if a.inscription.visible:
+			ink+=1
+			var points=a.inscription.wet.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var end=a.inscription.position+(points[-1]+points[-2])*.5
+			check(end.distance_to(tip)<.002,"wet stroke at the brush tip")
 
 func run():
 	for role in [R.SEAL,R.BEAST]:
@@ -112,6 +155,7 @@ func run():
 		var bell=role==R.BEAST
 		socket(a,bell)
 		if bell:sleeve(a)
+		else:guiding_hand(a)
 		for action in 6:
 			for i in [300,120,200,146,183,200][action]:
 				var t=i/(30. if action==0 else 60.)
@@ -133,7 +177,8 @@ func run():
 		a.free()
 	check(worst<.0001,"rig/handle drift")
 	check(nearest>.168,"sleeve intersects bronze shell")
+	check(stamps>28,"missing finishing mark")
 	check(ink>28,"no active stroke")
-	print(frames," poses, ",ink," ink contacts. Worst socket error ",worst,", closest sleeve to centre ",nearest)
+	print(frames," poses, ",ink," ink contacts, ",stamps," seal frames. Worst socket error ",worst,", closest sleeve to centre ",nearest)
 	print("Prop contact errors: ",failures)
 	quit(1 if failures else 0)

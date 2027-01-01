@@ -1,5 +1,6 @@
 extends Node3D
 ## Animated porcelain masks. A single mesh per coat, skin and headdress.
+const Formation=preload("res://rift/game/formation.gd")
 const MAT=preload("res://rift/presentation/spirit.gdshader")
 const MODELS=[preload("res://rift/models/pilgrim.res"),preload("res://rift/models/mourner.res"),preload("res://rift/models/vixen.res"),preload("res://rift/models/hound.res"),preload("res://rift/models/warden.res")]
 const F=preload("res://rift/presentation/form.gd")
@@ -41,6 +42,7 @@ func follow(q,clock:float,low:bool,arena:int):
 	if q.style==1 or q.style==3:lean=.22*cos(q.age*(2.06 if q.style==1 else 2.15))
 	elif q.style==2:lean=.18*tanh(6.*cos(q.age*2.52))
 	elif q.style==4:lean=.25*sign(q.target.x-q.start.x)*(1.-smoothstep(1.14,1.35,q.age))
+	elif q.style>=Formation.FIRST:lean=Formation.bank(q.velocity.x)
 	var rhythm=sin(t*[3.29,2.37,6.38,3.1,1.9][design])
 	var size=1.89 if lock else (1.08 if q.variant==1 else .934)
 	if not lock and q.hp<q.max_hp:size*=.94

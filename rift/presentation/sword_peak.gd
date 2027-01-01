@@ -97,8 +97,8 @@ func _draw_sword(i:int,q:D.Piece,after:float,drawing:bool,hit:float,low:bool):
 		# over the locked lane. Hold the final line for the last few frames.
 		var s=D.WINDUP+t-wait
 		var lift=smoothstep(.0,.16,s)
-		var spread=smoothstep(.081,.344+(.069-wait)*.56,s)
-		var turn=smoothstep(.115,.357+(.069-wait)*.5,s)
+		var spread=smoothstep(.058,.309+(.069-wait)*.56,s)
+		var turn=smoothstep(.151,.365+(.069-wait)*.5,s)
 		var shot=q.salvo[i]
 		# Rebase the whole group together. Individual lift delays must not
 		# turn the peak's lateral velocity into overlapping adjacent swords.
@@ -107,10 +107,13 @@ func _draw_sword(i:int,q:D.Piece,after:float,drawing:bool,hit:float,low:bool):
 		var slide:Vector2=(mid-q.pos)*.01*smoothstep(.094,.38,D.WINDUP+t)
 		var end=Vector3(delta.x,-delta.y,Relic.FRONT+delta.y)
 		at+=axis.y*(.249*lift)
-		at=at.lerp(end,spread)+Vector3(.086*(i-2),.174,.328)*sin(PI*spread)
+		at=at.lerp(end,spread)+Vector3(.172*(i-2),.174,.328)*sin(PI*spread)
 		at+=Vector3(slide.x,-slide.y,slide.y)
 		axis=axis.slerp(Relic.point(shot[1]),turn)
 		roll=lerpf(roll,.0,turn)+.64*sin(PI*turn)*cos(i*3.)
 		size=lerpf(length_,1.,turn)
 		lit=smoothstep(.034,.299,s)
+		# The sockets shiver at slightly different rates. Straighten before
+		# handoff so the locked trajectory and the projectile still coincide.
+		roll+=.074*lit*(1.-smoothstep(-.11,-.033,t))*sin((64.+i*1.41)*t+.5*i)
 	blade.pose(i,at,axis,roll,size,t,lit,hit*(1.-lit),low)

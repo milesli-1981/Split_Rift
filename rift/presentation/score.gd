@@ -126,7 +126,7 @@ func listen(dt:float,selection:int,solo:bool):
 	# the user's saved sliders or resetting the playhead when toggled.
 	air.step(dt,-13.,.42,true)
 
-func step(dt:float,game,paused:bool):
+func step(dt:float,game,paused:bool,duet=.0,strings=.0):
 	var stage=game.stage if game.screen in ["menu","study"] else game.live_stage
 	var key="pines"
 	var db=-1.
@@ -166,6 +166,7 @@ func step(dt:float,game,paused:bool):
 		if key!="bride_flow":bridal_beat.stop()
 		else:bridal_beat.stream_paused=paused
 	music.change(key,SONGS[key],key not in CODAS)
-	music.step(dt,db-reduction,fade)
+	var backing=12. if game.screen in ["battle","review"] and game.showing_ultimate else 4.6
+	music.step(dt,db-maxf(reduction,maxf(22.*duet,backing*strings)),fade)
 	air.change(AIR[stage],SONGS[AIR[stage]],true)
-	air.step(dt,bed,.83)
+	air.step(dt,bed-maxf(19.*duet,10.*strings),.83)

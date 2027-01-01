@@ -93,13 +93,33 @@ func play():
 	tap(KEY_ENTER)
 	tap(KEY_4)
 	tap(KEY_F2)
-	require(m.screen=="intro" and m.spectator and m.sim.sim_seed==411,"showcase starts from menu")
+	require(m.screen=="intro" and m.spectator and m.sim.sim_seed==623,"showcase starts from menu")
 	require(m.left==0 and m.right==1 and m.stage==1 and m.level==2,"showcase match")
 	m._write_profile()
 	require(m.saved.get_value("local","mode")==1 and m.saved.get_value("local","right")==3,"showcase preserves profile")
 	tap(KEY_ENTER)
 	advance(258)
 	require(m.sim.pilots[0].casts>0 and m.sim.tick==258,"opening sword volley")
+	# Run real exhibition commands through both sword speeds. Changing
+	# bomb resolution can end the fight before the promised comparison.
+	var speeds={}
+	var swept=[]
+	var heat=[]
+	var rain=[]
+	var listen=func(kind,side,_where,data):
+		if kind==&"reflect":heat.append([side,m.sim.tick])
+		if kind==&"sweep" and [side,m.sim.tick] in heat:swept.append(m.sim.tick)
+		if kind==&"volley" and data.style==Duel.R.SWORD:rain.append(m.sim.tick)
+	m.sim.cue.connect(listen)
+	while m.sim.tick<1650 and m.sim.outcome<0:
+		m._step()
+		for q in m.sim.pieces:
+			if q.kind==Duel.EXTRA and q.style==Duel.R.SWORD and q.variant!=0 and q.age>=.4 and q.transit<=0.:
+				speeds[roundi(q.sword_rate*10.)]=true
+	m.sim.cue.disconnect(listen)
+	require(speeds.has(10) and speeds.has(13) and not rain.is_empty(),"normal and boosted swords, peak volley")
+	require(not swept.is_empty() and m.sim.pilots[0].conversions>0 and m.sim.pilots[1].conversions>0,"sweep reflects, both convert")
+	require(m.sim.pilots[0].bombs_cast>0 and m.sim.pilots[1].bombs_cast>0,"both panic keys")
 	tap(KEY_ESCAPE)
 	m.action("menu")
 	require(m.screen=="menu" and m.mode==1 and m.selecting==1 and m.world.hero==3,"return to second player")

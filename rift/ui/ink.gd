@@ -65,6 +65,16 @@ func txt(message,x,y,w,size_,color=P,align=0,font=null,line=0):
 	if line>0:draw_string_outline(font,p,str(message),h,w,size_,line,SHADOW)
 	draw_string(font,p,str(message),h,w,size_,color)
 
+func last_line(hero:int,won:bool,at:Vector2,pt:int,timed=false):
+	var line=R.AFTER_WIN[hero] if won else R.AFTER_TIME[hero] if timed else R.AFTER_LOSS[hero]
+	if not won and not timed:
+		txt(line,at.x,at.y+15,699,pt,Color("47372c"),1,CALLIG)
+		return
+	var col=Color("b03224") if won else Color("455a66")
+	stamp(Rect2(at-Vector2(0,39),Vector2(44,78)),["剑仙","嫁衣","雷符","御兽","炼器","琴心"][hero],col)
+	txt(line,at.x+59,at.y+3,633,pt,Color(INK,.65),0,CALLIG,4)
+	txt(line,at.x+57,at.y,633,pt,BONE,0,CALLIG)
+
 func cut(rect:Rect2,bevel=10.) -> PackedVector2Array:
 	var a=rect.position
 	var z=rect.end

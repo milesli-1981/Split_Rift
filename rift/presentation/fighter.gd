@@ -63,6 +63,9 @@ var mount:Node3D
 var pet:Node3D
 var guide:GuideLights
 var canopy:MeshInstance3D
+const Forge=preload("res://rift/presentation/forge.gd")
+var forge_next=0
+var forge_rank=0
 var satellites=[]
 var cells=[]
 var rest={}
@@ -73,15 +76,8 @@ var carry=Vector2.ZERO
 var charge=0.0
 var release_load=.98
 var show_scale=1.0
-# A single continuous lightning stroke. The hand is constrained back from the
-# active brush tip so a fully charged seal stops on the actual finishing dot.
-const GLYPH=[
-	Vector3(-.63,1.422,.971),Vector3(-.206,1.451,.966),
-	Vector3(-.49,1.275,1.02),Vector3(-.217,1.289,1.02),
-	Vector3(-.547,1.007,1.065),Vector3(-.415,1.221,1.036),
-	Vector3(-.636,1.203,1.023),Vector3(-.506,1.382,.971)
-]
-var ink_segments=[]
+const ScriptInk=preload("res://rift/presentation/thunder_script.gd")
+var inscription:ScriptInk
 var brush_tip
 var action_age=10.
 var rite_age=10.
@@ -144,10 +140,8 @@ func _init(id:int=0,soft:bool=true):
 			pivot.add_child(mount)
 		R.SEAL:
 			prop=gear(BRUSH,Vector3.ZERO,1.)
-			for j in GLYPH.size()-1:
-				var ink=F.piece(pivot,"rod",Vector3.ZERO,Vector3.ONE*.021,Color("ffc52f"),.91)
-				ink.quaternion=Quaternion(Vector3.UP,GLYPH[j].direction_to(GLYPH[j+1]))
-				ink_segments.append(ink)
+			inscription=ScriptInk.new()
+			pivot.add_child(inscription)
 			brush_tip=F.piece(pivot,"bead",Vector3.ZERO,Vector3.ONE*.063,Color("ffe592"),1.38)
 			mount=Wind.new(id)
 			pivot.add_child(mount)
@@ -162,16 +156,15 @@ func _init(id:int=0,soft:bool=true):
 			keeper=Keeper.new(self)
 		R.FORGE:
 			mount=gear(DIAL,Vector3(0,-.135,0),1.74)
-			for d in [-1,1]:
-				var drone=F.anchor(pivot)
-				F.piece(drone,"stone",Vector3.ZERO,Vector3.ONE*.32,Color("313f56"))
-				F.piece(drone,"ring",Vector3.ZERO,Vector3.ONE*.385,Color("e2a64a"),.1).rotation.x=.7
-				F.piece(drone,"sphere",Vector3(0,0,.14),Vector3.ONE*.125,Color("49cfff"),1.6)
-				satellites.append(drone)
+			for shape in [Forge.CHISEL,Forge.CHISEL,Forge.HAMMER]:
+				var bearer=F.anchor(pivot)
+				Forge.bronze(bearer,shape)
+				satellites.append(bearer)
 		R.QIN:
 			mount=Wind.new(id)
 			pivot.add_child(mount)
 			qin_player=QinPlayer.new(self)
+			sleeves=[DRAPE.new(self,true,true),DRAPE.new(self,false,true)]
 	# Accessory meshes must share the same shadows as the actor.
 	for extra in ([prop,pet] if hero==R.BEAST else (satellites if hero==R.FORGE else [])):
 		for obj in extra.find_children("*","MeshInstance3D",true,false):
@@ -197,7 +190,7 @@ func gear(scene:PackedScene,at:Vector3,s:float) -> Node3D:
 			mat.set_shader_parameter("charm",old.albedo_texture)
 			m.material_override=mat
 			cells.append(mat)
-		elif m.name=="Grip":
+		elif m.name in ["Grip","GuideHand"]:
 			var mat=ShaderMaterial.new()
 			mat.shader=PIGMENT
 			mat.set_shader_parameter("accent",R.COLORS[hero])
@@ -327,7 +320,7 @@ func reach(left:bool,target:Vector3,pole:Vector3,palm:Vector3,back:Vector3,twist
 	# swing from the T pose independently can collapse the inside of a
 	# turning cuff, especially as a hand crosses the centre of the chest.
 	var dir=origin+ray*d-elbow
-	if hero==R.SWORD or (hero==R.SEAL and not left) or (hero==R.BRIDE and left):
+	if hero in [R.SWORD,R.SEAL] or (hero==R.BRIDE and left):
 		var offset:Vector3=rest[hand].origin-rest[fore].origin
 		var aligned=Basis(Quaternion((frame*offset).normalized(),dir.normalized()))*frame
 		if hero==R.SWORD and left:
@@ -378,6 +371,8 @@ var glide=Vector3.ZERO
 # Keep gathering through the second and third beats instead of reaching
 # the closed pose before the first tier. Cast still owns release timing.
 static func focus_for(p)->float:
+	# The last brush hook settles on the first chime.
+	if p.hero==R.SEAL:return minf(1.,p.meter()*1.086)
 	if p.hero!=R.BRIDE:return minf(1.,p.meter()*1.35)
 	return _draw(p.meter())
 
@@ -387,10 +382,23 @@ static func _draw(m:float)->float:
 # Match the palm to the live projectile, even when a hit reset cast_age.
 # Rehearsal holds the beat longer. In play the hand must be free before
 # the next legal first-tier cast. The stationary ward keeps its own clock.
-func duel_pose(t:float,p,pieces:Array,delta:float):
+func duel_pose(t:float,p,pieces:Array,delta:float,tick:int=-1,loop_idle=false):
 	var age=p.cast_age
+	if hero==R.QIN:
+		# The studio's three-stroke exercise is separate from combat.
+		# Rest on the strings until a real ordinary attack moves the hand.
+		qin_player.accompany(p,pieces,tick)
+		age=10.
+	if hero==R.FORGE:
+		forge_next=p.forge_beat
+		forge_rank=p.tier if p.charging else p.cast_level
 	if hero==R.BRIDE:
 		show_scale=1.
+		var ready=p.tier if p.charging else 0
+		var flash=1.-smoothstep(.0,.34,(tick-p.tier_tick)*Duel.STEP) if ready else .0
+		var glow=Vector3(ready/3.,float(ready>0 and ready==p.limit()),flash*(.4 if reduced else 1.))
+		if face:face.material_override.set_shader_parameter("held_souls",glow)
+		canopy.material_override.set_shader_parameter("held_souls",glow)
 		# Continue from the tier actually held instead of briefly snapping
 		# a first-tier throw to the fully closed third-tier pose.
 		release_load=_draw(p.cast_level) if p.cast_level>0 else .98
@@ -404,18 +412,14 @@ func duel_pose(t:float,p,pieces:Array,delta:float):
 				break
 			var flight=age-delay
 			age+=(Grip.STUDIO_CATCH-Grip.CATCH)*smoothstep(.52,Grip.CATCH,flight)
-		# Repeat a smaller version of the catch when she coasts. The
-		# hand yields to steering, a charge, or a hit, without moving the core.
-		var quiet=(1.-smoothstep(.02,.66,p.move.length()))*(1.-smoothstep(.0,.32,p.meter()))
-		quiet*=smoothstep(2.86,3.38,age)*smoothstep(1.66,2.16,p.blast_age)*(1.-smoothstep(.0,.095,p.hurt))
-		var limit=.74*quiet
-		var mix_=move_toward(repose.amount,limit,delta*(1.37 if limit>repose.amount else 4.33))
 		tow.combat=true
 		if chest:
 			chest.limit_at=p.pos.x
 			chest.rail_y=p.pos.y
 			chest.rite_start=p.blast_origin
-		repose.sample(hero,t+.15,mix_)
+	# Keep the canopy inside its lane. The other gestures use the full rig,
+	# including fingertip contact with the beard, brush and bell.
+	repose.sample(hero,p.idle_frame()*Duel.STEP,p.idle_mix()*(.74 if hero==R.BRIDE else 1.),loop_idle)
 	pose(t,Vector2(-p.move.x,p.move.y),focus_for(p),age,p.hurt,p.recoil,p.blast_age,delta)
 
 func pose(t:float, travel=Vector2.ZERO, focus=0.0, age=10.0, pain=0.0, shot=0.0, bomb_age=10.0, delta=1.0, victory=-1., simulate_cloth=true):
@@ -431,8 +435,10 @@ func pose(t:float, travel=Vector2.ZERO, focus=0.0, age=10.0, pain=0.0, shot=0.0,
 	var breathe=sin(t*repose.rate(2.45))
 	var wind=sin(t*repose.rate(3.3)+.5)
 	var delay:float=R.RELEASE[hero]
-	# Lead with the shoulders. The hands arrive at the exact release time.
-	var arc=smoothstep(.0,delay,age)*(1-smoothstep(delay+.04,delay+.46,age))
+	# The lifted umbrella moves first. The long sleeve follows over eight
+	# ticks, including when the motion viewer seeks to a single frame.
+	var extension=.135 if hero==R.BRIDE else delay
+	var arc=smoothstep(.0,extension,age)*(1.-smoothstep(extension+.04,extension+.46,age))
 	var coil=maxf(charge,(1.0-smoothstep(.0,delay,age))*release_load)
 	var recover=sin(clampf((age-delay)/.55,0,1)*PI)
 	if hero==R.BRIDE:
@@ -485,6 +491,13 @@ func pose(t:float, travel=Vector2.ZERO, focus=0.0, age=10.0, pain=0.0, shot=0.0,
 		qin_player.play(self,t,coil,arc,hurt,shot,bomb)
 	else:
 		_other(t,coil,arc,recover,hurt,recoil,bomb)
+	# Both the full parasol performance and the simplified pose ride the same
+	# moving bank. Keep its clock outside _other so cloth never freezes it.
+	if hero in [R.SEAL,R.BRIDE]:
+		var stream=Vector2(-.62*glide.x,-.31*glide.z+.14*glide.y)
+		mount.flow(t,coil,arc,(slide+stream).limit_length(),(carry+stream*.79).limit_length(),reduced)
+		mount.rotation.y=.16*sin(t*repose.rate(3.1))
+		mount.position.y=-.049+.025*sin(repose.rate(2.45)*t-.62)
 	if guide:guide.carried(self,t)
 	if simulate_cloth and not defer_sleeves and not sleeves.is_empty():relax_sleeves(t)
 	for mat in cells:
@@ -521,8 +534,13 @@ func _sword(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 	var hip=Vector3(-.009+slide.x*.022-.047*glide.x*riding,-dip,-.092-.058*c+.117*a+.021*drift-.018*settle)
 	shift("bone_0",hip+repose.hip)
 	hip=rig.get_bone_pose_position(index["bone_0"])-rest["bone_0"].origin
-	step_leg(32,Vector3(.017,.097,.158),hip)
-	step_leg(36,Vector3(-.023,.098,-.197),hip)
+	var stumble=repose.tumble
+	var kick=smoothstep(.613,.767,stumble)
+	var rock=repose.balance_sway
+	var front=maxf(.0,rock)
+	var rear=maxf(.0,-rock)
+	step_leg(32,Vector3(.017,.097+.325*front+.212*kick,.158+.11*front+.16*kick),hip)
+	step_leg(36,Vector3(-.023,.098+.297*rear+.074*kick,-.197-.095*rear-.17*kick),hip)
 	var turn=.32+.55*c-.72*a+.10*slide.x+.047*drift-.27*salute+.042*s
 	var flick=smoothstep(.65,.852,rite_age)
 	var windup=smoothstep(.121,.365,rite_age)
@@ -547,6 +565,9 @@ func _sword(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 	# Place the wrist from that palm, not from the turning shoulder.
 	var palm=belt.basis*_wrist(true,Vector3(-.91,-.362,-.196),Vector3(-.148,-.389,.921))
 	var l=belt*Vector3(.083,.043,.01827)
+	var balance=smoothstep(.0,.138,stumble)
+	l=l.lerp(base+Vector3(.54,.32+.44*rock+.72*kick,-.53+.12*kick),balance)
+	palm=palm.slerp(_wrist(true,Vector3(.53,-.35,-.73),Vector3.UP),balance)
 	reach(true,l,Vector3(.63,-.724,-.579),Vector3.ZERO,Vector3.ZERO,.25,palm)
 	var behind=belt*Vector3(-.093,.022,-.0912)
 	var swing=base+Vector3(-.53,-.047,-.056)
@@ -602,6 +623,17 @@ func _sword(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 			arm_target=hand[0]
 			orientation=hand[1]
 		repose.petal(self)
+	if repose.coda<.0:
+		var tired=-repose.coda
+		var knee=place("bone_37")
+		var reach_out=base+Vector3(-.48,-.083,.083)
+		var rest_hand=knee+Vector3(-.062,.118,.071)
+		arm_target=arm_target.lerp(reach_out,tired).lerp(rest_hand,smoothstep(.62,1.64,repose.final_time))
+		orientation=orientation.slerp(low,tired)
+		# Arms windmill in opposition as his weight changes feet.
+		arm_target=arm_target.lerp(base+Vector3(-.5,.32-.48*rock-.41*kick,.57+.09*kick),balance)
+		orientation=orientation.slerp(_wrist(false,Vector3(-.47,.37-rock,.78),Vector3.UP),balance)
+		open=maxf(open,tired)
 	# Unhook before swinging round the belt. Ordinary automatic shots
 	# do not loosen the resting hands.
 	arm_target+=Vector3(-.195,-.048,-.054)*h
@@ -613,7 +645,7 @@ func _sword(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 	arm_pole=arm_pole.lerp(Vector3(-.21,-1.,-.214),b*windup*(1.-flick))
 	reach(false,arm_target,arm_pole,Vector3.ZERO,Vector3.ZERO,-.21-.14*a,orientation)
 	# Close the left hand as soon as the right hand leaves the sash.
-	sign_hand.fist(self,uncover)
+	sign_hand.fist(self,uncover*(1.-balance))
 	var thumb=lerpf(.042,.21,uncover)+.114*repose.accent-.18*repose.echo
 	var pair=lerpf(.184,.33-.20*open,uncover)+.273*repose.accent-.146*repose.echo
 	var closed=lerpf(.273,.42-.21*open,uncover)+.326*repose.lift-.225*repose.echo
@@ -621,7 +653,8 @@ func _sword(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 	fingers(23,25,thumb)
 	fingers(26,28,pair)
 	fingers(29,31,closed)
-	sign_hand.pose(self,rite_age,thumb,pair,closed,uncover)
+	var sign_time=.58*repose.accent if repose.coda<.0 else rite_age
+	sign_hand.pose(self,sign_time,thumb,pair,closed,uncover)
 
 func _other(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 	var breath=sin(t*repose.rate(2.45))
@@ -639,9 +672,16 @@ func _other(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 				bend+=b*(.135-.274*open_seal)
 			R.BEAST:turn-=b*.328+.08*ringing
 			R.FORGE:bend+=b*(.18-.323*hammer)
+	if hero==R.FORGE:
+		# Counter-rotate the trunk against each reaching hand. The right
+		# shoulder loads once, then falls forward on the heavy stroke.
+		var heavy=s if forge_next==0 else .0
+		turn+=.21*s*(1. if forge_next==1 else -1.)+.32*b*(hammer-.5)
+		bend+=.17*heavy+.061*s-.079*float(forge_next==2)
 	var look=pow(maxf(.0,sin(t*.56-.83)),6.)*(1.-c)*(1.-a)*(1.-slide.length())
 	look*=1.-repose.amount
 	var lean=-slide.x*.09
+	if hero==R.FORGE:lean+=.068*(s-.73*c)
 	if hero==R.BRIDE:
 		repose.follow_parasol(action_age-R.RELEASE[R.BRIDE],c,a,r,h,b,salute,slide,carry,rite_age)
 		var quiet=1.-repose.stillness
@@ -687,6 +727,16 @@ func _other(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 				var paper=satellites[i]
 				paper.position=Vector3(cos(theta)*1.0,1.2+sin(theta*2)*.19+c*.30,sin(theta)*.86)
 				paper.rotation=Vector3(.19*sin(theta),-theta+.6,.16*wind)
+				if repose.coda<.0:
+					var age=repose.final_time
+					var falling=smoothstep(.18+.23*i,1.46+.28*i,age)
+					var rest_at=Vector3((i-1)*.83,.14+.064*i,.66-.12*i)
+					rest_at.y+=.052*sin(1.42*t+2*i)
+					paper.position=paper.position.lerp(rest_at,falling)
+					paper.rotation=paper.rotation.lerp(Vector3(1.286+.26*wind,-.61+.407*i,.136),falling)
+				elif repose.coda>.0:
+					paper.position.y+=repose.coda*(.34+.137*cos(theta))
+					paper.rotation.z+=.23*repose.coda
 				paper.get_child(0).set_instance_shader_parameter("breeze",Vector3(t,i*2.163,c))
 		R.BEAST:
 			keeper.play(self,t,c,a,b,ringing,wind,sway,breath)
@@ -696,24 +746,60 @@ func _other(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 				aim(side+"UpLeg",side+"Leg",Vector3(sign_*.5,-.35,.90))
 				aim(side+"Leg",side+"Foot",Vector3(sign_*.21,-.95,.12+.16*wind))
 				rotate_bone(side+"Foot",Basis(Vector3.RIGHT,-.12))
-		R.FORGE:
-			mount.basis=Basis(Vector3.UP,t*repose.rate(.39))*Basis(Vector3.RIGHT,-.53)
-			mount.scale=Vector3.ONE*1.74
-			for i in 2:
-				var d=i*2-1
-				var wave=repose.accent if i==1 else repose.echo
-				var forge=b*(1.-hammer)
-				wave+=b*(.55+.44*hammer)
-				arm(i==1,Vector3(d*.84,-.48,.33).lerp(Vector3(d*.41,.06,1),maxf(a,forge)),Vector3(d*.15,-.22+.5*c+.94*wave,.96),Vector3(d*.14,.57*wave,1),d*(.12+.41*wave))
-				satellites[i].position=Vector3(d*(.87+.17*sway),1.48+.10*sin(t*repose.rate(3.7)+i*PI)+.14*c,.21+.86*a)+Vector3(d*.124,.58,-.04)*salute_wrist
-				satellites[i].position+=Vector3(-.13*d,.29,.41)*wave
-				satellites[i].position+=Vector3(d*b*(-.522+.892*hammer),.1*b,.27*forge)
-				satellites[i].rotation=Vector3(0,d*.38*sin(repose.rate(2.)*t),t*repose.rate(2.)*d+wave*2.+d*TAU*hammer)
-	if hero in [R.SEAL,R.BRIDE]:
-		var stream=Vector2(-.62*glide.x,-.31*glide.z+.14*glide.y)
-		mount.flow(t,c,a,(slide+stream).limit_length(),(carry+stream*.79).limit_length(),reduced)
-		mount.rotation.y=.16*wind
-		mount.position.y=-.049+.025*sin(repose.rate(2.45)*t-.62)
+		R.FORGE:_smith(t,c,a,s,b,hammer,sway)
+
+func _smith(t:float,c:float,a:float,s:float,b:float,down:float,sway:float):
+	mount.basis=Basis(Vector3.UP,t*repose.rate(.39))*Basis(Vector3.RIGHT,-.53)
+	mount.scale=Vector3.ONE*1.74
+	var primed=forge_next==2
+	var heavy=s if forge_next==0 else .0
+	var load=maxf(float(primed)*(1.-s),c)
+	var finish=absf(repose.coda)
+	var spent=maxf(.0,-repose.coda)
+	load=maxf(load,finish)
+	var drive=maxf(a,maxf(heavy,b*down))
+	var lift=maxf(b*(1.-down),load*(1.-b))*(1.-drive)*(1.-spent)
+	for i in 2:
+		var d=i*2-1
+		var last=forge_next==(i+1)
+		var jab=(s if last else .0)*(1.-b)
+		var push=maxf(jab,drive*(1. if i==0 else .48))
+		var reach_up=lift*(1. if i==0 else .41)
+		var quiet=repose.accent if i==1 else repose.echo
+		var wind=.065*sin(t*repose.rate(3.7)+i*PI)
+		var upper=Vector3(d*(.79+.14*quiet),-.52+.98*reach_up+wind,.18+.14*c)
+		var lower=Vector3(d*(.09-.29*lift),.17+.97*reach_up+.82*quiet,.92-.72*reach_up)
+		upper=upper.lerp(Vector3(d*.39,-.071,.94),push)
+		lower=lower.lerp(Vector3(-d*.18,-.46*drive,1.),push)
+		if spent>.0:
+			upper=upper.lerp(Vector3(.51*d,-.978,.09),spent)
+			lower=lower.lerp(Vector3(d*.156,-.642,.861),spent)
+			if i==0:
+				upper=upper.lerp(Vector3(-.791,.368,.37),repose.echo)
+				lower=lower.lerp(Vector3(-.065,.917,.44),repose.echo)
+		arm(i==1,upper,lower,Vector3(d*.08,.37*reach_up-.46*drive,1.),d*(.24+.39*reach_up-.53*push))
+		# The chisels ride just outside the palms. They dip on their own
+		# release, then stay lit until the pair has loaded the hammer.
+		var chisel=satellites[i]
+		var lit=float(forge_next>i)
+		var wrist=place("LeftHand" if i==1 else "RightHand")
+		chisel.position=wrist+Vector3(d*(.291-.14*jab),.127+wind+.21*quiet,.22+.181*jab)
+		chisel.rotation=Vector3(.85+.58*jab+.27*a-.41*reach_up,.21*d+sway*.16,-.31*d-.23*quiet)
+		# The hammer replaces the glowing chisel over the right hand.
+		var replace=load if i==0 else .0
+		chisel.scale=Vector3.ONE*(.69+.14*lit+.16*c)*(1.-.82*jab)*(1.-.92*b)*(1.-.99*replace)
+		chisel.visible=replace<.86
+		Forge.heat(chisel.get_child(0),t,.048+.56*lit+.22*c)
+	var mallet=satellites[2]
+	var size=maxf(smoothstep(.03,.76,load),b)*(1.-drive*.86)
+	mallet.visible=size>.059
+	if mallet.visible:
+		var wrist=place("RightHand")
+		mallet.rotation=Vector3(.29+drive,.27-.51*lift,.53-.88*drive)
+		mallet.rotation.z+=1.873*spent+.071*sin(t*2.1)*finish
+		mallet.scale=Vector3.ONE*(.67+.063*forge_rank+.2*b)*size
+		mallet.position=wrist+mallet.basis*Vector3.UP*.773+Vector3(-.099,.066,.11)
+		Forge.heat(mallet.get_child(0),t,(.44+.12*forge_rank+.23*b+.19*finish)*(1.-.95*spent))
 
 func _bride(t:float,c:float,a:float,r:float,h:float,s:float,b:float):
 	var quiet=1.-repose.stillness
@@ -908,15 +994,47 @@ func _pen_frame(nib:Vector3,knuckles:Vector3)->Basis:
 	var x=-knuckles.slide(z).normalized()
 	return Basis(x,z.cross(x),z)
 
+# Hold the two guiding fingers clear of the brush. The ring and little
+# fingers curl into the palm, then the thumb settles across them.
+func _guide_seal(t:float,writing:float,send:float,recoil:float):
+	var lift=smoothstep(.02,.79,writing)
+	var settle=smoothstep(.08,.98,send)
+	var breathe=sin(t*2.34)
+	var idle=Vector3(.513,1.156+.019*breathe,.365)
+	var wrist=idle.lerp(Vector3(.37,1.434,.402),lift)
+	wrist=wrist.lerp(Vector3(.458,1.335,.512),settle)
+	wrist.y+=.045*recoil
+	var low=_wrist(true,Vector3(-.08,-.24,.94),Vector3(.63,.85,.04))
+	var high=_wrist(true,Vector3(-.265,.89,.53),Vector3(.92,.05,-.44))
+	var push=_wrist(true,Vector3(-.28,.24,.91),Vector3(.81,.52,.12))
+	var orient=low.slerp(high,lift).slerp(push,settle)
+	reach(true,wrist,Vector3(.81,-.92,-.21),Vector3.ZERO,Vector3.ZERO,-.11,orient)
+	var palm:Basis=changes["LeftHand"]
+	var fold=smoothstep(.0,.63,writing)
+	for j in 4:
+		var digit="LeftHand"+["Index","Middle","Ring","Pinky"][j]
+		var joints:Vector3=[Vector3(-.042,-.025,.018),Vector3(-.061,-.029,-.036),
+			Vector3(.42,.625,.325),Vector3(.469,.648,.347)][j]
+		var soft=Vector3(.2,.24,.112) if j<2 else Vector3(-.133,-.24,-.13)
+		joints=soft.lerp(joints,fold)
+		var base=palm*Basis(Vector3.UP,[.069,-.02,.005,-.024][j]*fold)
+		for i in 3:
+			base=base*Basis(Vector3.BACK,-joints[i])
+			rotate_bone(digit+str(i+1),base,true)
+	for i in 3:
+		var angle=Vector2(.08,.04).lerp(
+			[Vector2(.285,.39),Vector2(.35,.982),Vector2(.34,1.325)][i],fold)
+		var thumb=palm*Basis(Vector3.BACK,-angle.x)*Basis(Vector3.UP,angle.y)
+		rotate_bone("LeftHandThumb"+str(i+1),thumb,true)
+
 func _inscribe(t,c,a,recoil):
 	var after=1.-smoothstep(.10,.5,action_age)
 	var writing=clampf(maxf(c,after),0,1)
-	var phase=smoothstep(.18,.982,c) if after<.005 else 1.
+	var phase=clampf((c-.18)/.80,.0,1.) if after<.005 else 1.
 	var dismissal=rite_age>.54 and rite_age<1.49
 	if dismissal:phase=1.
-	var speed=phase*(GLYPH.size()-1)
-	var index_=clampi(floori(speed),0,GLYPH.size()-2)
-	var tip=GLYPH[index_].lerp(GLYPH[index_+1],speed-index_)
+	var speed=ScriptInk.progress(phase)
+	var tip=ScriptInk.at(speed)
 	var lift=repose.accent
 	var drop=repose.echo
 	var start=Vector3(-.435,1.237+.026*sin(t*repose.rate(2.1)),.323)
@@ -934,6 +1052,13 @@ func _inscribe(t,c,a,recoil):
 	hand+=Vector3(.089,.194,.043)*lift+Vector3(-.086,-.085,.097)*drop
 	var finish=_pen_frame(Vector3(.025,-.57,.85),Vector3(.23,.66,.96))
 	var frame=ready.slerp(trace,press).slerp(finish,a)
+	if repose.coda<.0:
+		hand=hand.lerp(Vector3(-.49,.748,.321),-repose.coda)
+		frame=frame.slerp(_pen_frame(Vector3(-.64,-.82,.12),Vector3(.36,-.24,.75)),-repose.coda)
+	elif repose.coda>.0:
+		var flick=smoothstep(.74,1.21,repose.final_time)
+		hand+=repose.coda*Vector3(-.129,.14+.082*flick,.034)
+		frame=Basis(Vector3.BACK,.81*repose.coda*flick)*frame
 	reach(false,hand,Vector3(-.65,-.88,-.12),Vector3.ZERO,Vector3.ZERO,-.12,frame)
 	# Use the actual post-IK wrist. Even an interrupt that limits bone speed
 	# must not let the fingers slide off the pen.
@@ -941,24 +1066,12 @@ func _inscribe(t,c,a,recoil):
 	prop.position=place("RightHand")+palm*PEN_GRIP
 	prop.basis=Basis(-palm.x,palm.y,-palm.z)
 	var nib=prop.position+prop.basis.z*NIB
-	arm(true,Vector3(.81,-.53,.08),Vector3(.24,.58*c-.21+.095*recoil,.91),Vector3(.24,.35,.89),.32)
+	_guide_seal(t,writing,a,recoil)
 	var burst=smoothstep(.0,.45,action_age) if action_age<.68 else 0.
 	if action_age>=.52 and action_age<.68:burst=1.
 	var ink_out=smoothstep(.30,.51,action_age) if action_age<.68 else 0.
 	if dismissal:ink_out=maxf(ink_out,smoothstep(.55,.76,rite_age))
 	var offset=Vector3(.22,.24,1.6)*burst
-	for i in ink_segments.size():
-		var from=GLYPH[i]
-		var to=from.lerp(GLYPH[i+1],clampf(speed-i,0.,1.))
-		var node=ink_segments[i]
-		node.visible=speed>i+.0001 and ink_out<.99 and writing>.001
-		if node.visible:
-			if i==index_ and action_age>.51 and a<.01 and speed<GLYPH.size()-1:
-				to=nib
-			if from.distance_squared_to(to)>.0000001:
-				node.quaternion=Quaternion(Vector3.UP,from.direction_to(to))
-			var diameter=.023*(1.-ink_out)
-			node.position=from.lerp(to,.5)+offset
-			node.scale=Vector3(diameter,maxf(.0001,from.distance_to(to)),diameter)
 	brush_tip.visible=press>.98 and action_age>.51 and c<.98 and a<.01 and not dismissal
+	inscription.write(speed,nib,brush_tip.visible,offset,ink_out if writing>.001 else 1.)
 	brush_tip.position=nib

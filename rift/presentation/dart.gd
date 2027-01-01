@@ -17,14 +17,14 @@ func _init(q):
 		mat.render_priority=5
 	arc=F.put(self,F.primitive("quad"),mat,Vector3.ZERO)
 	style=R.BEAST if q.kind==D.FOX else q.style
-	if style in [R.SWORD,R.FORGE]:
+	if style==R.SWORD:
 		steel=Jian.new(Jian.VERMILION if q.kind==D.BOLT else Jian.AZURE)
 		add_child(steel)
 
 func flick(q,clock:float,low:bool):
 	var age=q.age
 	var hostile=q.kind in [D.BOLT,D.EXTRA]
-	var full=q.kind in [D.ARROW,D.EXTRA,D.FOX]
+	var full=q.kind in [D.EXTRA,D.FOX]
 	var moving:Vector2=q.velocity
 	if q.kind==D.BOLT:
 		var before=D.bolt_path(q.start,moving,q.style,q.variant,maxf(.0,age-.021))
@@ -41,9 +41,15 @@ func flick(q,clock:float,low:bool):
 	if full:size=.231 if q.kind==D.EXTRA else .19
 	var rot=FACE*Basis(Vector3.BACK,dir.angle_to(Vector2.UP))
 	var extent=Vector3(6.,9.,1.)*size
-	arc.transform=Transform3D(rot.scaled_local(extent),rot.y*(-.258*extent.y)-rot.z*.114)
-	arc.set_instance_shader_parameter("dart",Vector4(clock,fmod(.41*q.uid,27.),style,float(hostile)))
-	arc.set_instance_shader_parameter("intensity",Vector2(.53 if style==R.BEAST else (.69 if not full else .89),float(low)))
+	# Start on the camera side of the nine plumes, at the same depth as
+	# their two gathering flames. A shift along the view ray keeps aim true.
+	var burning=style==R.BEAST and q.kind==D.BOLT
+	var depth=1.04 if burning else -.114
+	arc.transform=Transform3D(rot.scaled_local(extent),rot.y*(-.258*extent.y)+rot.z*depth)
+	arc.set_instance_shader_parameter("dart",Vector4(clock,fmod(.41*q.uid,27.),style,2. if burning else float(hostile)))
+	var energy=.53 if style==R.BEAST else (.69 if not full else .89)
+	if burning:energy=.81
+	arc.set_instance_shader_parameter("intensity",Vector2(energy,float(low)))
 	if steel:
 		var roll=.67*sin(13.*age+q.uid)
 		var span=.749 if full else (.53 if hostile else .387)

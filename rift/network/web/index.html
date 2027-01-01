@@ -8,6 +8,7 @@
   <title>裂隙斗法 · 手机对战</title>
   <link rel="icon" href="/p1.png">
   <link rel="stylesheet" href="/mobile.css">
+  <link rel="stylesheet" href="/epilogue.css">
   <script type="module" src="/game.js"></script>
 </head>
 <body>
@@ -44,6 +45,7 @@
         <div class="pilot">
           <span id="me"></span>
           <div id="mylife" class="life"></div>
+          <div id="meter" aria-label="灵气与蓄力"><i></i><i></i><i></i></div>
         </div>
         <div class="clock"><b id="clock">2:00</b><small id="delay">局域网</small></div>
         <div class="pilot opponent">
@@ -60,12 +62,10 @@
         <span id="score"></span>
         <span id="chain"></span>
         <span id="chargeInfo"></span>
-        <div id="meter"><div></div></div>
       </div>
       <div id="controls">
         <div id="stick" aria-label="移动摇杆"><div id="base"><div id="knob"></div></div></div>
         <div id="actions">
-          <button id="stop">停射</button>
           <button id="bomb">大招<small id="stock"></small></button>
           <button id="hold">蓄力<small id="level"></small></button>
         </div>

@@ -8,13 +8,21 @@ const ReturningSoul=preload("res://rift/presentation/returning_soul.gd")
 const Realm=preload("res://rift/stages/realm.gd")
 const Item=preload("res://rift/presentation/piece.gd")
 const Impact=preload("res://rift/presentation/impact.gd")
-const SwordFocus=preload("res://rift/presentation/sword_focus.gd")
+const SwordFormation=preload("res://rift/presentation/sword_formation.gd")
+const Drift=preload("res://rift/presentation/paper_drift.gd")
+const Attendant=preload("res://rift/presentation/ghost_attendant.gd")
+const BridalFocus=preload("res://rift/presentation/bridal_focus.gd")
 const Bomb=preload("res://rift/presentation/bomb.gd")
 const Peak=preload("res://rift/presentation/sword_peak.gd")
-var parting_mist:MeshInstance3D
-var parting_at=0.
+var parting_mist=[null,null]
+var parting_at=Vector2.ZERO
+const Lantern=preload("res://rift/presentation/mourning.gd")
+var last_guest=[null,null]
+var snuffed_at=Vector2.ZERO
 var arts=[]
 var closeup:Fighter
+var close_paper:Drift
+var close_guide:Attendant
 var sign_lights=[]
 var hand_glint:MeshInstance3D
 const POOL_LIMIT=28
@@ -23,10 +31,14 @@ const SIZE=[.835,.68,.62,.52,.625,.776]
 const Thunder=preload("res://rift/presentation/thunder.gd")
 const Undertow=preload("res://rift/presentation/undertow.gd")
 var waters=[]
+const WRITTEN=preload("res://rift/presentation/written_charm.gdshader")
+var charmed=[]
 var discharges=[]
 var flashes=[]
 var sim
 var stage
+const QinStrings=preload("res://rift/presentation/qin_strings.gd")
+var strings=[]
 var actors=[]
 var souls=[]
 var focus=[]
@@ -34,6 +46,10 @@ var aura=[]
 var defenses=[]
 var streamers=[]
 var gathered=[]
+var sword_forms=[]
+var paper_wind=[]
+var guides=[]
+var bridal_lights=[]
 var views={}
 var pool={}
 var afterburn=[]
@@ -78,6 +94,9 @@ func _init(game,level:int,low_fx=false):
 			for mat in hero.cells:mat.set_shader_parameter("lightness",.841 if p.hero in [R.SWORD,R.BRIDE] else .899)
 		add_child(hero)
 		actors.append(hero)
+		var score=QinStrings.new() if p.hero==R.QIN else null
+		strings.append(score)
+		if score:add_child(score)
 		var soul=ReturningSoul.new(p.side,level) if hero.chest else null
 		souls.append(soul)
 		if soul:add_child(soul)
@@ -91,29 +110,47 @@ func _init(game,level:int,low_fx=false):
 		var holder=F.anchor(self)
 		focus.append(holder)
 		var wake_water
+		var flock
+		var page
+		var lights
 		if p.hero==R.BRIDE:
+			lights=BridalFocus.new()
+			holder.add_child(lights)
+			page=Attendant.new()
+			holder.add_child(page)
+			flock=Drift.new()
+			holder.add_child(flock)
 			wake_water=Undertow.new()
 			holder.add_child(wake_water)
 			wake_water.position=Vector3(0,-.132,.438)
 		waters.append(wake_water)
+		paper_wind.append(flock)
+		guides.append(page)
+		bridal_lights.append(lights)
 		var dye=R.COLORS[p.hero]
 		aura.append(O.rune(holder,Vector3(0,.21,.21),dye,1.74,4))
 		defenses.append(O.rune(holder,Vector3(0,.24,.24),Color("fff3bf"),1.37,3))
 		var wake=[]
-		var ready_blades=[]
+		var form:SwordFormation
+		var mark:MeshInstance3D
+		if p.hero==R.SEAL:
+			var letter=ShaderMaterial.new()
+			letter.shader=WRITTEN
+			letter.set_shader_parameter("paper",O.WRITING)
+			mark=F.put(holder,F.primitive("quad"),letter,Vector3.ZERO)
+			mark.hide()
+		charmed.append(mark)
 		if p.hero==R.SWORD:
-			for j in 3:
-				var blade=SwordFocus.new()
-				blade.hide()
-				holder.add_child(blade)
-				ready_blades.append(blade)
+			form=SwordFormation.new()
+			holder.add_child(form)
 		elif p.hero not in [R.BRIDE,R.QIN,R.SEAL]:
 			for d in [-1,1]:
 				var trail=O.rune(holder,Vector3(d*.144,-.08,1.13),dye,1.25,5,.67)
 				trail.scale=Vector3(.42,1.53,1)
 				wake.append(trail)
 		streamers.append(wake)
-		gathered.append(ready_blades)
+		sword_forms.append(form)
+		gathered.append(form.blades if form else [])
 	if sim.touring:
 		actors[1].hide()
 		focus[1].hide()
@@ -163,6 +200,14 @@ func _light_fingers(n,actor,age:float,large:bool):
 func study_bomb():
 	var role=sim.pilots[0].hero
 	closeup=Fighter.new(role)
+	if role==R.BRIDE:
+		close_paper=Drift.new()
+		add_child(close_paper)
+		close_paper.scale=Vector3.ONE*2.54
+		close_paper.position=Vector3(4.,0.,0.)+Bomb.FACE*Vector3(0.,-.31,3.3)
+		close_guide=Attendant.new()
+		add_child(close_guide)
+		close_guide.transform=close_paper.transform
 	if role==R.SWORD:hand_glint=_fingertip()
 	add_child(closeup)
 	actors[1].hide()
@@ -203,7 +248,10 @@ func _portrait_pose(delta:float):
 	if closeup.chest:
 		closeup.chest.home_age=actors[0].chest.home_age
 		closeup.chest.handoff_age=p.soul_handoff
-	closeup.duel_pose(local_clock,p,sim.pieces,delta)
+	closeup.duel_pose(local_clock,p,sim.pieces,delta,sim.tick)
+	if close_paper:
+		close_guide.follow(p,sim.tick,reduced,true)
+		close_paper.follow(p,sim.tick,reduced,true)
 	_light_fingers(hand_glint,closeup,age,true)
 	for mat in closeup.cells:
 		var lamp=Vector4(4.85,.37,[0,3,5,2,0,4][role],lift*1.35)
@@ -214,13 +262,16 @@ func _portrait_pose(delta:float):
 func _prepare():
 	for k in 12:preload_list.append([D.FOE,0,1 if k%4==2 else 0,0])
 	for index_ in [2,3]:preload_list.append([D.FOE,0,index_,0])
-	var attacks=[D.SWORD,D.FAN,D.STAMP,D.FOX,D.WHEEL,D.SOUND]
+	var attacks=[D.SWORD,D.FAN,D.STAMP,D.FOX,D.RELIC,D.SOUND]
 	for p in sim.pilots:
 		for k in 4:preload_list.append([D.SHOT,p.hero,0,p.side])
 		for k in 2:preload_list.append([D.ORB,0,0,p.side])
 		for key in [attacks[p.hero],D.EXTRA,D.BOSS,D.RETURN,D.BOLT]:
-			preload_list.append([key,p.hero,0,p.side])
-		if p.hero==R.FORGE:preload_list.append([D.ARROW,p.hero,0,p.side])
+			preload_list.append([key,p.hero,D.HAMMER if key==D.RELIC else 0,p.side])
+		if p.hero==R.FORGE:
+			preload_list.append([D.SHOT,p.hero,2,p.side])
+			for rank in [D.BRAZIER,D.ANVIL,D.KILN,D.SUNDER]:preload_list.append([D.RELIC,p.hero,rank,p.side])
+			for j in 9:preload_list.append([D.CINDER,p.hero,0,p.side])
 
 func prime(limit=2):
 	for index_ in limit:
@@ -244,6 +295,15 @@ func _flash(side:int,pt:Vector2,mode:int,radius:float,life:float,tint:Color=Colo
 	else:n=spare.pop_back()
 	n.pulse(Realm.lane(side,pt,.47),local_clock,mode,radius,life,tint)
 	accents.append(n)
+
+func _ink_drops(side:int,point:Vector2):
+	# Cosmetic ink flecks, without consuming combat or particle RNG.
+	var where=Realm.lane(side,point,.45)
+	for j in (3 if reduced else 8):
+		var angle=j*2.4+local_clock
+		var v=Vector3(cos(angle),.37,sin(angle))*(1.58+.57*(j%4))
+		var dye=Color("88f9ec") if j%3==0 else Color("0a3644")
+		dust.append([local_clock,where,v,.19+.039*(j%4),dye,.065+.019*(j%3),1])
 
 func _burst(side:int,pt:Vector2,c:Color,count:int,strength:float,kind:int,mark=true):
 	if reduced:count=ceili(count*.42)
@@ -291,6 +351,8 @@ func _atmosphere():
 		if q.kind==D.STAMP:
 			var age=q.age-.22
 			if age>=.0 and age<.20:flashes.append([q.side,q.pos,Thunder.light(age)])
+		elif q.kind==D.THUNDERFALL and q.age<.20:
+			flashes.append([q.side,q.pos,.86*Thunder.light(q.age)])
 		elif q.kind==D.EXTRA and q.style==R.SEAL and q.transit<=.0:
 			var age=q.age-1.62
 			if age>=.0 and age<.20:flashes.append([q.side,q.start+q.velocity*.88,Thunder.light(age)])
@@ -308,8 +370,7 @@ func _atmosphere():
 			var frost=maxf(build,linger)
 			veil[i]=.081+.41*frost
 			chill[i]=.17+.83*frost
-			# Let the ashes gather, but keep the broad water ripples
-			# for the actual opening rather than the charge meter.
+			# Reserve the broad ripples for the actual opening.
 			waters[i].ebb(local_clock,.217+.75*frost,reduced)
 			waters[i].pond.visible=not p.charging
 		if reduced:
@@ -338,7 +399,7 @@ func _margin(lane:int,pos:Vector2)->Vector2:
 			if d==sign_:score+=15.
 			for q in sim.pieces:
 				if q.side!=lane or q.kind not in [D.FOE,D.BOSS,D.EXTRA,D.RETURN,D.ORB,D.BOLT,D.FIEND]:continue
-				var start=q.target if q.transit>.0 else q.pos
+				var start=q.target if q.transit>.0 and not q.twin_flower() else q.pos
 				var close=Geometry2D.get_closest_point_to_segment(candidate,start,start+q.velocity*.64)
 				score-=144.*(1.-smoothstep(106.,232.,candidate.distance_to(close)))
 			if score>best:
@@ -351,9 +412,21 @@ func _cue(kind:StringName,lane:int,point:Vector2,info:Dictionary):
 	var p=sim.pilots[lane]
 	var c=R.COLORS[p.hero]
 	match kind:
+		&"strike":
+			var hot=info.rank!=0 or info.get("hot",false)
+			var dye=Color("ffa32d") if hot else Color("96dffa")
+			_flash(lane,point,Impact.FORGE,.01*info.radius,.29,dye)
+			_burst(lane,point,dye,11 if info.rank==0 else 22,1.12,2,false)
+		&"stoke":
+			if not reduced:_burst(lane,point,Color("ffbd6e"),4,.52,2,false)
+		&"recall":
+			_burst(lane,point,Color("ffb544"),9,.87,2,false)
+		&"temper":
+			_burst(lane,point,Color("ffb540"),8 if info.heavy else 5,.72,2,false)
 		&"shoot":
-			if not reduced and p.hero!=R.BRIDE:_burst(lane,point,c,3,.53,2)
+			if not reduced and p.hero not in [R.BRIDE,R.QIN]:_burst(lane,point,c,3,.53,2)
 		&"pop":
+			if p.hero==R.QIN:_ink_drops(lane,point)
 			_burst(lane,point,O.GOLD,11,.76,2,false)
 		&"break",&"hit":
 			if info.get("target") in [D.ORB,D.RETURN]:
@@ -363,6 +436,7 @@ func _cue(kind:StringName,lane:int,point:Vector2,info:Dictionary):
 				var dye=R.BEADS[rank-1] if rank>0 else (Color("ce69ff") if lane==0 else Color("ff9222"))
 				if not reduced:_flash(lane,point,Impact.SINGE,.85+.124*rank,.158,dye)
 				_burst(lane,point,dye,5,.48,2)
+			elif p.hero==R.QIN:_ink_drops(lane,point)
 			else:_burst(lane,point,c,5,.42,2)
 		&"end":
 			if info.result!=2:
@@ -395,6 +469,10 @@ func _cue(kind:StringName,lane:int,point:Vector2,info:Dictionary):
 				retiring.position=Realm.lane(lane,point,.22)
 				afterburn.append([retiring,local_clock])
 			var last=info.pursuit
+			if last and info.get("hero",p.hero)==R.BRIDE:
+				_burst(lane,point,Color("ff3942"),13,1.03,2,false)
+				if not reduced:_burst(lane,point,Color("ffbc65"),7,.76,2,false)
+				return
 			var n:int=D.LAST_RETURN+1 if last else info.rally
 			var hue:Color=c if last else R.BEADS[info.rally-1]
 			_flash(lane,point,Impact.PURSUIT if last else Impact.REBOUND,.79+.18*n,.26+.022*n,hue)
@@ -402,31 +480,48 @@ func _cue(kind:StringName,lane:int,point:Vector2,info:Dictionary):
 			if not last:return
 		&"banish":
 			_burst(lane,point,O.MINT,17,1.12,4)
-		&"fever",&"shatter",&"counter",&"summon":
-			if kind==&"summon" and info.hero==R.SWORD:
-				# The sword peak has its own entrance at the skyline.
+		&"fever",&"depart",&"summon":
+			if kind==&"summon" and info.hero in [R.SWORD,R.BRIDE]:
+				# The peak and the lantern each have their own entrance.
 				pass
-			elif kind==&"shatter" and info.get("style",-1)==R.SWORD:
-				if not parting_mist:parting_mist=Peak.remnants(self)
-				parting_mist.position=Realm.lane(lane,point,.22)
-				parting_at=local_clock
-				Peak.part(parting_mist,.0,reduced)
+			elif kind==&"depart" and info.get("style",-1)==R.BRIDE:
+				if not last_guest[lane]:last_guest[lane]=Lantern.remnants(self)
+				last_guest[lane].position=Realm.lane(lane,point,.22)
+				snuffed_at[lane]=local_clock
+				Lantern.part(last_guest[lane],.0,reduced)
+			elif kind==&"depart" and info.get("style",-1)==R.SWORD:
+				if not parting_mist[lane]:parting_mist[lane]=Peak.remnants(self)
+				parting_mist[lane].position=Realm.lane(lane,point,.22)
+				parting_at[lane]=local_clock
+				Peak.part(parting_mist[lane],.0,reduced)
 				_burst(lane,point,Color("9ccdb1"),22,1.49,1,false)
 				_burst(lane,point,O.GOLD,11,1.91,2,false)
+			elif kind==&"depart":
+				_burst(lane,point,R.COLORS[info.style],12,.83,1,false)
 			else:
 				_burst(lane,point,R.COLORS[info.hero] if kind==&"summon" else c,32,1.87,1,kind!=&"summon")
+		&"glass":
+			_burst(lane,point,Color("ffd383"),8,.72,2,false)
 		&"volley":
-			if info.get("style",-1)!=R.SWORD:
+			# Keep the generic red ring off the bespoke release animations.
+			if info.get("style",-1)==R.QIN:
+				if not reduced:_burst(lane,point,O.GOLD,8,.65,2,false)
+			elif info.get("style",-1) not in [R.SWORD,R.BRIDE,R.SEAL,R.BEAST,R.FORGE]:
 				_burst(lane,point,O.RED,23,1.4,4)
 		&"pickup":
 			_burst(lane,point,O.GOLD,19,1,2)
-	if kind in [&"cast",&"hurt",&"reflect",&"bomb",&"counter",&"summon",&"fever",&"warning",&"aim",&"death",&"moon",&"shatter",&"tier",&"pickup",&"banish"]:
+	if kind in [&"cast",&"hurt",&"reflect",&"bomb",&"summon",&"fever",&"warning",&"aim",&"death",&"moon",&"tier",&"pickup",&"banish"]:
 		var life=.78
 		if kind==&"aim":life=.4
-		if kind==&"cast" and info.level==3:life=1.33
-		if kind in [&"summon",&"death",&"counter",&"fever"]:life=1.45
+		if kind==&"summon":life=1.33
+		if kind in [&"death",&"fever"]:life=1.45
 		var event={"kind":kind,"lane":lane,"pos":point,"info":info,"at":local_clock,"life":life}
-		if kind==&"cast" and info.level==3:event.bank=_margin(lane,point)
+		if kind==&"summon":
+			# The enemy field receives the entity. The owner's field carries
+			# its calligraphy, once, only for an actual new manifestation.
+			event.lane=1-lane
+			event.pos=sim.pilots[event.lane].pos
+			event.bank=_margin(event.lane,event.pos)
 		# Several simultaneous conversions share one technique name.
 		if kind==&"reflect":
 			for prev in ui_events:
@@ -441,7 +536,9 @@ func jump_to(clock:float):
 	local_clock=clock
 	for entry in afterburn:_recycle(entry[0])
 	afterburn.clear()
-	if parting_mist:parting_mist.hide()
+	for lane in 2:
+		if parting_mist[lane]:parting_mist[lane].hide()
+		if last_guest[lane]:last_guest[lane].hide()
 	finish_time=0.
 	dust.clear()
 	for n in discharges:n.hide()
@@ -511,11 +608,14 @@ func present(delta:float,absolute=false):
 			a.chest.home_age=(sim.tick-p.soul_arrival)*D.STEP if p.soul_start>=0 else 10.
 			a.chest.handoff_age=p.soul_handoff
 			souls[i].hide()
+		if strings[i]:
+			strings[i].visible=p.hp>0 or sim.practice
+			strings[i].play(p,sim.tick,reduced)
 		if p.hp<=0 and not sim.practice:
 			if sign_lights[i]:sign_lights[i].hide()
 			_depart(p,a,delta)
 			continue
-		a.duel_pose(local_clock+i*1.53,p,sim.pieces,1. if absolute else delta)
+		a.duel_pose(local_clock+i*1.53,p,sim.pieces,1. if absolute else delta,sim.tick)
 		# Bank about the rider's centre of mass, rather than around the tip of
 		# the mount. Keep the marked core inside the turned silhouette.
 		var tilt=a.pivot.basis*Vector3.UP-Vector3.UP
@@ -534,6 +634,11 @@ func present(delta:float,absolute=false):
 		var spin=local_clock*2
 		focus[i].position=Realm.lane(i,p.pos,-.28+.98*lift)
 		if p.hero==R.SWORD:_gather(i,p,lift)
+		if p.hero==R.SEAL:_seal_script(i,p)
+		if p.hero==R.BRIDE:
+			guides[i].follow(p,sim.tick,reduced)
+			paper_wind[i].follow(p,sim.tick,reduced)
+			bridal_lights[i].follow(p,sim.tick,reduced)
 		# Fever and damage protection remain independent status effects.
 		aura[i].visible=p.fever>0
 		if aura[i].visible:O.bright(aura[i],1.6,-spin*1.48)
@@ -549,20 +654,31 @@ func present(delta:float,absolute=false):
 	for i in range(ui_events.size()-1,-1,-1):
 		if local_clock-ui_events[i].at>ui_events[i].life:ui_events.remove_at(i)
 
-# Freeze the orbit phase at key-up, gather into the three firing lanes
-# during the hand gesture, and hand over to the projectiles on their tick.
+# A larger imprint rises out of the nib. The physical mark stays at the
+# hand, while the duplicate stays legible when seen from above.
+func _seal_script(i:int,p):
+	var mark=charmed[i]
+	mark.visible=p.charging or p.cast_age<.29
+	if not mark.visible:return
+	var held=p.meter() if p.charging else p.release_meter
+	var age=.0 if p.charging else p.cast_age
+	var room=smoothstep(143.,263.,p.pos.y)
+	var flight=smoothstep(.0,.29,age)
+	var drift=sin((sim.tick-p.focus_tick)*D.STEP*2.82)
+	var rise=lerpf(40.,103.,room)+flight*room*76.
+	var offset=(1.-room)*62.+26.
+	var target=Vector2(clampf(p.pos.x+offset,54.,740.),p.pos.y-rise)
+	var size=lerpf(.7,1.,room)*(1.+.16*flight+.025*drift)
+	mark.position=Realm.lane(i,target,.14)-focus[i].position
+	mark.basis=Thunder.FACE*Basis(Vector3.BACK,-.069+.03*drift)
+	mark.scale=Vector3(.558*size,1.24*size,1.)
+	mark.set_instance_shader_parameter("script",Vector4(held,age,float(p.tier),float(reduced)))
+
 func _gather(side:int,p,lift:float):
-	var holding:bool=p.charging
-	if not holding and p.cast_level==0:
-		for n in gathered[side]:n.hide()
-		return
-	var age=p.held_time(sim.tick)
 	var depth=.37+1.34*lift
-	var offset=Vector3(0,1,1)*(depth-focus[side].position.y)
-	for j in 3:
-		var n=gathered[side][j]
-		n.circle(age,j,-1. if holding else p.cast_age,p.pos.x,depth,reduced)
-		if n.visible:n.position+=offset
+	var group=sword_forms[side]
+	group.position=Vector3(0,1,1)*(depth-focus[side].position.y)
+	group.follow(p,sim.tick,depth,reduced)
 
 # The pilots fly in low from opposite banks. Offset the rendered
 # transforms only, so skipping cannot affect the first live input.
@@ -620,9 +736,17 @@ func _sync_items():
 	var prev_count=river_used
 	river_used=Vector2i.ZERO
 	for q in sim.pieces:
-		if closeup and q.side==1:continue
+		# A return belongs to lane two as soon as it is struck. Keep
+		# drawing its departure over lane one until it crosses the seam.
+		var departing=closeup!=null and q.side==1
+		if departing and (q.transit<=.0 or q.pos.x>=.0):continue
 		if q.age<0 and q.kind!=D.SWORD: continue
 		var view=views.get(q.uid)
+		# The same ID can change between pitch and wave in either
+		# direction when scrubbing through a replay.
+		if view and q.style==R.QIN and q.kind in [D.SHOT,D.SOUND] and view.type_key!=Item.slot(q):
+			_recycle(view)
+			view=null
 		if not view:
 			var key=Item.slot(q)
 			if pool.has(key) and not pool[key].is_empty():
@@ -632,7 +756,7 @@ func _sync_items():
 				add_child(view)
 			views[q.uid]=view
 		view.arena=stage.stage
-		if view.icon and not view.icon.mountain:
+		if view.icon and not view.icon.mountain and not view.icon.reflector and not view.icon.zither:
 			view.icon.basis=stage.courses[q.side].attitude(q.pos)*Item.Avatar.FACE
 		if view.soul:
 			view.soul.in_pass(stage.courses[q.side],q.pos)
@@ -641,8 +765,10 @@ func _sync_items():
 				if light[0]==q.side:flash+=light[2]*(1.-smoothstep(44.,326.,q.pos.distance_to(light[1])))
 			view.soul.thunder=flash
 		view.count=sim.tick
+		if view.icon and view.icon.zither:view.icon.zither.yield_lane(sim.pilots[q.side].pos)
 		if q.kind==D.SHOT:view.paint_trail(q,shot_trails,reduced)
 		view.sync(q,local_clock,reduced,q.kind==D.BLAST and sim.pilots[q.side].hero==R.SWORD,actors[q.side] if q.kind==D.FAN else null)
+		if departing and view.rift:view.rift.hide()
 		if view.fire and stage.stage==1 and not reduced and q.transit<=.0 and not q.dead:
 			_river_glint(q)
 	for id in views.keys():
@@ -691,8 +817,12 @@ func _reflections(side:int):
 		first=stage.courses[side].reflection
 		if stage.stage==3:first=stage.wakes[side].firelight
 		for q in sim.pieces:
-			if q.side!=side or q.dead or q.age<.0 or q.transit>0.:continue
+			if q.dead or q.age<.0:continue
 			var spot:Vector2=q.pos
+			if q.twin_flower():
+				spot.x+=(q.side-side)*D.WIDTH
+				if spot.x<0. or spot.x>D.WIDTH:continue
+			elif q.side!=side or q.transit>0.:continue
 			var hue:int
 			var gain=1.
 			match q.kind:
@@ -756,8 +886,11 @@ func _update_sparks():
 			afterburn.remove_at(i)
 		else:
 			piece.fire.cool(maxf(.001,progress))
-	if parting_mist and parting_mist.visible:
-		Peak.part(parting_mist,local_clock-parting_at,reduced)
+	for lane in 2:
+		if last_guest[lane] and last_guest[lane].visible:
+			Lantern.part(last_guest[lane],local_clock-snuffed_at[lane],reduced)
+		if parting_mist[lane] and parting_mist[lane].visible:
+			Peak.part(parting_mist[lane],local_clock-parting_at[lane],reduced)
 	for i in range(accents.size()-1,-1,-1):
 		var n=accents[i]
 		if not n.play(local_clock,reduced):

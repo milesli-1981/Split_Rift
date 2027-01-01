@@ -1,128 +1,119 @@
 shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, blend_mix, fog_disabled;
-// Orthographic integration in the mount's own coordinates. Its silhouette,
-// ambient occlusion and optical depth all change with the camera angle.
-uniform sampler3D field : repeat_enable, filter_linear;
-uniform sampler2D depths : hint_depth_texture, repeat_disable, filter_nearest;
+render_mode unshaded, cull_back, depth_prepass_alpha, blend_mix, fog_disabled;
+// Volutes are sculpted into the silhouette, including the uphill curls facing
+// the battle camera. Red stores baked visibility, green the curvature of each fold.
+uniform sampler2D billow : repeat_enable, filter_linear_mipmap;
+uniform float haze : hint_range(0.,1.)=.78;
 uniform vec3 soot : source_color;
 uniform vec3 dye : source_color;
 uniform vec3 silk : source_color;
 uniform vec3 thread : source_color;
-uniform float spirit=1.0;
-uniform float spread=1.0;
-instance uniform vec4 phase; // time, wind-up, strike, cheap path
-instance uniform vec4 escort=vec4(0.); // moving parasol shade in the bride's mist
+uniform float style=1.;
+instance uniform vec4 phase; // actor clock, wind-up, strike, reduce effects
+instance uniform vec4 escort=vec4(0.); // parasol position, shade and presence
 instance uniform vec4 flow; // filtered horizontal wake, speed, steering
-varying vec3 start_at;
-varying vec3 ray;
-varying float units;
-const vec3 half_box=vec3(1.75,0.77,1.87);
-const vec3 offset=vec3(0.0,0.129,-0.384);
+varying vec3 local;
+varying vec3 norm;
+varying float drift;
 
 void vertex() {
-	start_at=VERTEX*half_box*2.0;
-	VERTEX=start_at+offset;
-	ray=-normalize(vec3(MODELVIEW_MATRIX[0].z,MODELVIEW_MATRIX[1].z,MODELVIEW_MATRIX[2].z));
-	units=length(MODELVIEW_MATRIX[1].xyz);
-}
-
-float billow(vec3 p,vec3 scale){
-	vec3 d=p*scale;
-	float f=max(1.0-dot(d,d),0.0);
-	return f*f;
+	vec3 p=VERTEX;
+	local=p;
+	float t=phase.x;
+	float side=abs(p.x);
+	float edge=smoothstep(.47,1.08,length(p.xz*vec2(.97,1.23)));
+	float curl=smoothstep(.73,1.22,side+.56*max(0.,p.y));
+	float wake=clamp(.12-.81*p.z-.44*p.y+.2*side,0.,1.);
+	float trail=edge*wake;
+	float breath=sin(2.*t+3.2*p.x+1.63*p.z);
+	float ripple=sin(3.*t+4.1*p.z-2.1*p.x);
+	drift=breath*.54+ripple*.46;
+	// A stable contact patch, then a bank of rolling cloud and a free tip.
+	p.y+=edge*(.03*breath+.018*ripple)+curl*(.069*ripple+.054*phase.y);
+	p.y+=NORMAL.y*edge*(.012*ripple+.024*phase.y);
+	p.xz*=1.+edge*(.024*drift+.046*phase.y+.087*phase.z);
+	p.x+=.06*curl*breath-.08*flow.w*trail;
+	p.y-=.048*curl*smoothstep(.148,.48,p.y);
+	p.x+=.052*sign(p.x)*curl*smoothstep(.152,.46,p.y);
+	p.xz-=flow.xy*(trail*.51+.22*curl);
+	p.z-=trail*(.15*flow.z+.14*phase.z);
+	// Keep the base off the action buttons at every camera angle.
+	vec2 radius=style<1.5?vec2(.79,.785):(style<4.?vec2(.646,.65):vec2(.722,.753));
+	p.xz*=radius;
+	p.y*=style<1.5?.724:.793;
+	VERTEX=p;
+	norm=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 
 void fragment(){
-	float raw_z=textureLod(depths,SCREEN_UV,0.).r;
-	vec4 scene=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,raw_z,1.0);
-	float depth=(VERTEX.z-scene.z/scene.w)/max(.001,units);
-	vec3 remain=(half_box-sign(ray)*start_at)/max(abs(ray),vec3(.00001));
-	float distance_=min(depth,min(remain.x,min(remain.y,remain.z)));
-	if(distance_<=.001)discard;
-	float t=phase.x;
-	float pulse=phase.y;
-	float burst=phase.z;
-	float swift=flow.z;
-	float drag=flow.w;
-	float radius=spread*(.971+.07*pulse+.115*burst);
-	float swell=1.+.087*sin(t*.79);
-	vec2 wind=flow.xy;
-	float step_count=clamp(ceil(distance_/.059),5.,phase.w>.5?15.:39.);
-	float step_length=distance_/step_count;
-	vec3 yaw=vec3(sin(.73*t),cos(.97*t+.49),sin(1.71*t));
-	vec3 drift=vec3(.076*t,-.094*t,.19*t);
-	vec3 start=start_at+offset;
-	vec3 total=vec3(0.0);
-	float alpha=.0;
-	for(int i=0;i<39;i++){
-		if(float(i)>=step_count||alpha>.992)break;
-		vec3 p=start+ray*((float(i)+.5)*step_length);
-		if(p.y<-.43||p.y>.77)continue;
-		// The underside trails the hips. Old smoke drifts a little longer
-		// than the fresh wisps each time the rider changes course.
-		float age=clamp(.21-.41*p.y-.65*p.z+.12*abs(p.x),0.,1.);
-		p.xz=(p.xz+wind*age)/radius;
-		p.z+=.093;
-		p.z/=1.+(.23*swift+.21*burst)*age;
-		if(abs(p.x)>1.39||p.z>1.19||p.z< -1.8)continue;
-		// Twist the wake in the direction of the last turn.
-		p.x+=drag*.17*age*age;
-		p.y+=.029+.023*yaw.z-.046*p.x*yaw.x;
-		vec3 n=textureLod(field,p*.431+drift*.56,0.).rgb-.5;
-		vec3 v=p+.39*n;
-		float curl=dot(v.xz,v.xz);
-		vec3 u=vec3(v.x-v.z*.59*(1.-curl),v.y,v.z+v.x*.59*(1.-curl));
-		vec4 f=textureLod(field,u*.69+drift*.86+.23*n,0.)-.5;
-		vec4 detail=textureLod(field,(u+f.xyz*.11)*1.59+drift,0.)-.5;
-		vec3 w=p+vec3(.42,.22,.36)*n+vec3(.26,.13,.2)*f.xyz+detail.xyz*.058;
-		float side=sign(w.x+.0001);
-		float corner=abs(w.x);
-		float body=billow(w,vec3(1.35,3.64,1.37));
-		float left=billow(w-vec3(-.477,.046+.053*yaw.y,-.06),vec3(1.96,3.44,1.83));
-		float right=billow(w-vec3(.475,.04+.058*yaw.x,.117),vec3(2.09,3.89,2.02));
-		float tail=billow(w-vec3(.02,-.03,-.568),vec3(1.48,3.96,1.24));
-		vec3 wings=vec3(corner,w.y,w.z)-vec3(.71+.11*yaw.y*side,.16+.10*yaw.z*side,-.51-.25*side);
-		wings.y-=max(.0,wings.x)*.43;
-		wings.y+=.064*cos(7.*wings.x+side*1.71+2.07*t);
-		float roll=billow(wings,vec3(2.09,3.58,1.7));
-		float trailing=billow(w-vec3(.28*yaw.y,.09,-.95),vec3(1.97,3.69,1.43));
-		// Loose, back-lit curls fold around the core as it rises.
-		vec3 tongue=vec3(corner-.72,w.y-.075,w.z+.09);
-		tongue.y-=.091*side*yaw.x+.091*sin(8.*tongue.x-.69*t);
-		float arc=billow(tongue,vec3(1.79,7.07,3.31));
-		float cloud=body*.91+left*.68+right*.66+tail*.51+roll*(.45+.24*spirit)+trailing*.27+arc*.38;
-		cloud*=swell*clamp(.92+f.r*.71-n.y*.39,.51,1.3);
-		float mist=billow(w-vec3(0.,.02,-.19),vec3(.78,2.31,.756));
-		float ripple=f.z*.54+f.a*.32+detail.g*.27;
-		float coverage=clamp(2.*cloud+.67*mist+ripple-.19,0.,1.);
-		float fume=mix(.04,.25,coverage)*mist*(.75+f.x);
-		float smoke=coverage*(cloud+fume)+.054*mist;
-		if(smoke<.002) continue;
-		float light=clamp(.57+w.y*2.38-.168*w.x+.15*w.z-.756*cloud-.58*n.y+.37*detail.z+.27*f.x,.0,1.);
-		float surface=smoothstep(.04,.31,cloud)*(1.-smoothstep(.25,.87,cloud));
-		float vein=1.-smoothstep(.009,.096,abs(ripple+cloud*.26-.11));
-		float edge=surface*vein*clamp(.53+.64*f.z+.71*w.y,.0,1.);
-		vec3 col=mix(soot,dye,smoothstep(.02,.57,light));
-		col=mix(col,silk,clamp(light*light*1.18+edge*.4,.0,1.));
-		float ember=.044*max(0.,ripple+.36)+.93*edge*edge;
-		ember+=smoothstep(.21,.65,pulse)*.17*surface+.38*burst*surface;
-		col+=thread*ember*(phase.w>.5?.36:1.);
-		if(escort.w>.01){
-			vec2 q=p.xz-escort.xy+.07*n.xz;
-			vec2 rim=abs(q);
-			float canopy=max(max(rim.x,rim.y),.7071*(rim.x+rim.y));
-			float eclipse=1.-smoothstep(.392,.549,canopy);
-			float edge_light=1.-smoothstep(.0,.047,abs(canopy-.464));
-			col*=1.-eclipse*escort.w*(.27+.47*escort.z);
-			col+=thread*edge_light*escort.z*.156*surface;
-		}
-		float density=(6.17+1.45*spirit)*step_length*smoke;
-		density*=smoothstep(.0,.15,depth-(float(i)+.12)*step_length);
-		float amount=(1.-exp(-density))*(1.-alpha);
-		total+=col*amount;
-		alpha+=amount;
+	vec3 n=normalize(norm);
+	vec3 eye=normalize((INV_VIEW_MATRIX*vec4(VIEW,0.)).xyz);
+	float fresnel=1.-clamp(dot(n,eye),.0,1.);
+	float rim=fresnel*fresnel;
+	float sun=dot(n,vec3(-.52,.831,.195));
+	float height=smoothstep(-.34,.225,local.y);
+	float open=COLOR.r;
+	float crest=smoothstep(.49,.96,COLOR.g);
+	float valley=1.-smoothstep(.07,.47,COLOR.g);
+	float shade=(.264*valley+.66*(1.-open))*(1.-.21*haze);
+	float light=clamp(.207+.297*height+.34*sun+.026*drift+.152*crest-shade,.0,1.);
+	light=mix(light,.51+.305*sun+.094*height+.052*crest-shade,haze*.445);
+	float glint=smoothstep(.18,.92,sun)*crest;
+	float fold=smoothstep(.57,.86,COLOR.g)*smoothstep(-.3,.82,sun);
+	float rimlight=rim*(.16+.67*height)*open;
+	vec3 col=mix(soot,dye,smoothstep(.0,.53,light));
+	col=mix(col,silk,smoothstep(.421,.994,light));
+	// Light reflected off the lower roll, and a fine warm edge along the fold.
+	col+=dye*.057*open*(1.-height);
+	col+=silk*(.21*rimlight+.054*glint+.017*open);
+	col+=thread*(.037*rimlight+.07*glint+.048*fold)*(.56+height*.44);
+	float center=1.-smoothstep(.21,.714,length(local.xz*vec2(.95,1.32)));
+	float shadow=center*smoothstep(-.15,.121,local.y);
+	col*=1.-(.49-.17*haze)*shadow;
+	// The raised lip of a roll scatters the warm light in a narrow band.
+	float bounce=smoothstep(.29,.73,open)*smoothstep(.56,.99,COLOR.g);
+	col+=thread*.047*bounce*max(.0,.74-fresnel)*height;
+	col*=.63+.37*open;
+	float pulse=(.084*phase.y+.24*phase.z)*(1.-.7*phase.w);
+	col+=thread*(.024+rimlight*.48+glint*.23)*pulse;
+	if(escort.w>.01){
+		vec2 rim2=abs(local.xz-escort.xy);
+		float canopy=max(max(rim2.x,rim2.y),.7071*(rim2.x+rim2.y));
+		float eclipse=1.-smoothstep(.327,.598,canopy);
+		float light=1.-smoothstep(.0,.067,abs(canopy-.464));
+		col*=1.-eclipse*escort.w*(.28+.39*escort.z);
+		col+=thread*light*escort.z*.084*height;
 	}
-	if(alpha<.004)discard;
-	ALBEDO=total/max(alpha,.001);
-	ALPHA=min(.998,alpha);
+	// The convex top of the roll catches light. Only its evaporating lower
+	// half and outside tips pick up the thin, moving strata in the fringe.
+	float t=phase.x;
+	vec2 wave=vec2(sin(t),cos(t));
+	vec2 uv=vec2(local.x+.32*local.z,local.y*1.46-.71*local.z);
+	vec2 st=uv*vec2(.62,.84)+wave*.058;
+	float roll=texture(billow,st).r-.5;
+	float silk_noise=texture(billow,st*1.87+vec2(roll*.49,roll*.27)+wave.yx*.14).r-.5;
+	float wisps=roll*.68+silk_noise*.47;
+	float dist=length(local.xz*vec2(.91,1.13));
+	float outer=smoothstep(.46,1.07,dist+.15*wisps);
+	float root=1.-smoothstep(.21,.68,dist);
+	float under=1.-smoothstep(-.36,.017,local.y+.12*wisps);
+	float scroll=crest*smoothstep(-.27,.16,local.y+.081)*(.59+.41*open);
+	float tip=smoothstep(.817,1.22,abs(local.x)+.087*wisps);
+	float thin=outer*.417+.93*under+.647*rim+.054*valley+.576*tip;
+	thin-=(.35*scroll+.298*valley)*(1.-tip)+.57*root+.895*wisps;
+	thin=clamp(thin+.102*outer+.12*flow.z*under+.085*phase.z-.109*phase.y,.0,1.);
+	float body=1.-haze*thin;
+	body*=1.-smoothstep(.19,.835,tip+.352*wisps)*smoothstep(.0,.71,haze);
+	float feather=1.-smoothstep(.46,1.,fresnel+.14*wisps);
+	float core=root*smoothstep(-.12,.045,local.y);
+	// Occlude the back of each carved roll wherever it meets the seat.
+	// Let the thin lower folds catch the background through their edges.
+	float bank=1.-smoothstep(.5,.939,dist-.056*wisps);
+	bank*=smoothstep(-.16,-.014,local.y+.089*wisps);
+	bank*=1.-smoothstep(.31,.917,fresnel);
+	float density=mix(body*mix(1.,feather,haze),1.,max(core,bank));
+	col=mix(col,mix(dye,silk,.58+.22*sun),haze*(.042+.203*thin+.043*wisps));
+	col+=silk*haze*(.103*wisps+.077*rimlight);
+	ALBEDO=col;
+	ALPHA=mix(density,1.,smoothstep(.791,.937,density));
 }

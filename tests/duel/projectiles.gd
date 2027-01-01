@@ -70,6 +70,29 @@ func projected_steel():
 			check(tip.distance_to(ex.pos)<33.+ex.radius and end.distance_to(ex.pos)<33.+ex.radius,"outside capsule")
 		sword.free()
 
+func forge_trails():
+	for lane in 2:
+		for beat in 3:
+			var q=D.Piece.new(42+beat,lane,D.SHOT,Vector2(338,712))
+			q.style=R.FORGE
+			q.variant=beat
+			q.velocity=Vector2.UP*817.
+			q.age=.24
+			q.pos.y-=q.age*817.
+			var v=Item.new(q)
+			root.add_child(v)
+			for hot in [false,true,false]:
+				q.tempered=hot
+				for enabled in [true,false]:
+					v.paint_trail(q,enabled,hot)
+					v.sync(q,q.age,hot)
+					check(v.trail.visible==enabled and v.tool.wake.visible!=enabled,"no stacked or missing wakes")
+					check(v.tool.body.mesh==(Item.Forge.HAMMER if beat==2 else Item.Forge.CHISEL),"matching bronze mesh")
+					if gpu and enabled:
+						var pigment=v.trail.get_instance_shader_parameter("pigment")
+						check((pigment.x>pigment.z)==hot,"quench and reset trail colour")
+			v.free()
+
 func projected_fire():
 	var game=D.new(0,1,0,14)
 	game.waves=false
@@ -116,7 +139,8 @@ func returns_across_lanes():
 				shot.style=R.BRIDE
 				sim.advance([{},{}])
 				var p=sim.pilots[lane]
-				check(incoming.dead and sim.pieces.size()==1 and p.returns==int(not final) and p.conversions==int(final),"one return or conversion")
+				var pair=final and hero==R.BRIDE
+				check(incoming.dead and sim.pieces.size()==(2 if pair else 1) and p.returns==int(not final) and p.conversions==int(final),"one return or conversion")
 				var q=sim.pieces[0]
 				check(q.side==1-lane and q.kind==(D.EXTRA if final else D.RETURN) and q.rally==mini(depth+1,3),"correct receiver and tier")
 				check(q.style==hero and q.owner==lane and q.reflected_extra==final,"breaker's art from the first frame")
@@ -127,8 +151,20 @@ func returns_across_lanes():
 				for k in 62:
 					view.sync(q,sim.time,k%2==0)
 					var f=view.relay if final else view.fire
+					if final and hero==R.BRIDE:
+						check(view.lily and not view.thread and view.lily.petals.is_visible_in_tree(),"distinct blooming head")
+						near(plane(q.side,view.lily.knot.global_position),q.pos,"fire, bud and lily share the danger centre")
+						var state=Item.Lily.timing(q,k%2==0)
+						check(is_equal_approx(state.x,q.age) and is_equal_approx(state.y,q.opening_age()) and state.z==1.,"one bloom clock")
+						if k==7:check(q.pos.distance_to(q.home)<80.,"split at the impact")
+						if k==29:check(q.pos.is_equal_approx(q.start) and state.y>.35,"opens before launch")
+						if k==52:check(q.pos.distance_to(q.start)>80.,"already flying laterally")
+						if gpu:
+							check(view.lily.petals.get_instance_shader_parameter("bloom")==state,"real shader phase")
+							view.sync(q,sim.time+71.,k%2==0)
+							check(view.lily.knot.get_instance_shader_parameter("claim")==state,"pause cannot advance the bloom")
 					if q.transit>0.:
-						check(f.is_visible_in_tree() and q.pos.y>=114.99,"visible across the HUD")
+						check(f.is_visible_in_tree() and q.pos.y>=(106. if pair else 114.99),"visible across the HUD")
 						var core=f.global_position if final else f.global_transform*Vector3(.0,-1.6/8.6,.0)
 						near(plane(q.side,core),q.pos,"unbroken moving core")
 						if final:
@@ -138,14 +174,15 @@ func returns_across_lanes():
 					if final and hero==R.SWORD:
 						check(view.blade.is_visible_in_tree(),"sword already visible on the breaker's side")
 					sim.advance([{},{}])
-				check(q.transit<=0. and not q.dead,"landed")
-				check(entry.is_equal_approx(q.heading(1.)) and q.cross(1.).is_equal_approx(q.start),"aiming cannot bend the completed flight")
+				check((q.transit>0.)==pair and not q.dead,"horizontal flight or normal landing")
+				check(entry.is_equal_approx(q.heading(1.)) and q.cross(1.).is_equal_approx(q.target if pair else q.start),"aiming cannot bend the completed flight")
 				if final:
 					q.reflected_extra=false
 					q.transit=.31
 					view.sync(q,sim.time)
 					check(not view.relay.visible,"ordinary pursuit has no return flame")
 					if hero==R.SWORD:check(not view.blade.visible,"ordinary sword still waits for the rift")
+					if hero==R.BRIDE:check(Item.Lily.timing(q,false).z==0.,"no borrowed cyan fire on a normal paired cast")
 				view.free()
 
 func reuse():
@@ -164,6 +201,12 @@ func reuse():
 		q.radius=12. if kind==D.BOLT else 21.+i%9
 		q.velocity=Vector2.DOWN*377.
 		q.age=.342+i*.019
+		if kind==D.BOLT and q.style==R.QIN:
+			var take=floori(float(i)/24.)
+			q.variant=[D.QIN_CUT,D.DIZI,D.RIPPLE][take]
+			q.velocity=[Vector2(233,574),Vector2(-664,0),Vector2(.8,-.6)][take]
+			q.age=.197+take*.11
+			q.pos=D.bolt_path(q.start,q.velocity,q.style,q.variant,q.age)
 		q.flash=.081 if i%3==2 else .0
 		sim.tick+=1
 		scene.reduced=i%3==1
@@ -187,11 +230,31 @@ func reuse():
 				check(item.thread and not item.fire,"lantern throws petals")
 			elif q.style==R.SEAL:
 				check(item.flutter and not item.fire,"tallies fall from the sky")
+			elif q.style==R.FORGE:
+				check(item.tool and not item.dart and not item.fire,"ding volleys use hot cinders")
+				check(item.tool.core.visible and item.tool.wake.visible,"red rim and iron trail remain visible on reuse")
+				if gpu:
+					var molten=item.tool.core.get_instance_shader_parameter("flow")
+					var alert=item.tool.wake.get_instance_shader_parameter("flow")
+					check(molten.y==4. and molten.w==1. and alert.y==2. and alert.z>1.,"hostile ember and warning")
+			elif q.style==R.QIN:
+				check(item.crest and item.crest.visible and not item.dart and not item.fire,"duet has a dedicated ribbon")
+				near(plane(q.side,item.crest.global_position),q.pos,"aligned tip or ring centre")
+				var span=D.ripple_size(q.age)+42. if q.variant==D.RIPPLE else (131. if q.variant==D.QIN_CUT else 185.)
+				check(is_equal_approx(item.crest.scale.x,span*.02),"reset ribbon bounds")
+				if gpu:
+					var stroke=item.crest.get_instance_shader_parameter("pluck")
+					var mark=item.crest.get_instance_shader_parameter("state")
+					var edge=item.crest.get_instance_shader_parameter("shape")
+					var size=D.RIPPLE_GAP if q.variant==D.RIPPLE else D.qin_axis(q.velocity,q.variant).length()
+					check(stroke.is_equal_approx(Vector4(q.age,q.variant,q.velocity.angle(),3.)),"beat, shape and bearing")
+					check(mark.is_equal_approx(Vector4(float(scene.reduced),q.pos.x,q.pos.y,span)),"exact playfield bounds")
+					check(is_equal_approx(edge.x,size),"same opening and length on GPU")
 			else:
 				check(item.dart and not item.fire,"school-specific volley")
 				if gpu:
 					var data=item.dart.arc.get_instance_shader_parameter("dart")
-					check(data.z==q.style and data.w==1.,"hostile tell")
+					check(data.z==q.style and data.w==(2. if q.style==R.BEAST else 1.),"fox fire and hostile tell")
 		else:
 			check(item.fire!=null,"reflectable plume")
 			if gpu:
@@ -266,7 +329,6 @@ func fading_embers():
 		scene.reduced=pass_==3
 		sim.pieces.clear()
 		sim.tick+=1
-		sim.pilots[0].rapid_returns=0
 		sim.pilots[0].course.w=.95 if pass_==1 else .12
 		var bodies=[]
 		for depth in [0,3]:
@@ -346,6 +408,7 @@ func study():
 func run():
 	gpu=DisplayServer.get_name()!="headless"
 	projected_steel()
+	forge_trails()
 	projected_fire()
 	returns_across_lanes()
 	reuse()

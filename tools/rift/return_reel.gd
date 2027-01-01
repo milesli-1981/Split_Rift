@@ -1,6 +1,6 @@
 extends SceneTree
 ## Two normal F4 rallies in opposite directions. Then demonstrate the
-## choice exercise with the same stop-fire and movement inputs as a player.
+## choice exercise using movement alone while automatic fire continues.
 ## --flames keeps battle sounds, mutes music and appends the nine-ball serve.
 const Game=preload("res://rift/Rift.tscn")
 const D=preload("res://rift/game/duel.gd")
@@ -58,13 +58,10 @@ func go():
 		if k==SWITCH:
 			m._key(KEY_4)
 			m.sim.cue.connect(_cue)
-			Input.action_press("p1_shoot")
 		if k==SWITCH+97:Input.action_press("p1_left")
 		if k==SWITCH+113:Input.action_release("p1_left")
 		if k==SWITCH+199:Input.action_press("p1_right")
-		if k==SWITCH+215:
-			Input.action_release("p1_right")
-			Input.action_release("p1_shoot")
+		if k==SWITCH+215:Input.action_release("p1_right")
 		m._process(D.STEP)
 		await process_frame
 	var expected=[[1,1,false],[0,2,false],[1,3,false],[0,3,true],[0,1,false],[1,2,false],[0,3,false],[1,3,true],[0,3,true]]

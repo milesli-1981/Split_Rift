@@ -53,6 +53,7 @@ varying vec3 highlight;
 uniform vec3 uplight=vec3(.0);
 uniform float casket_light=.0;
 uniform float soul_light=.0;
+uniform vec3 held_souls=vec3(0.);
 uniform vec2 eye_target=vec2(.0);
 uniform vec3 casket_source=vec3(.0);
 void vertex() {
@@ -405,6 +406,9 @@ void fragment(){
 	col+=vec3(.014,.204,.249)*(.19+fire)*soul_light/(1.+8.2*dot(wick,wick));
 	if(lamp_a.w>.001)col+=reflected_light(place,n,thread)*(.71-.27*skin)*(1.-vanish);
 	col+=accent*power*(rim*.387+.016)*(1.-skin*.61);
+	// Blue reflection follows the folds and the two lines of veil trim.
+	float charge=held_souls.x+.43*held_souls.y+.91*held_souls.z;
+	col+=vec3(.015,.41,.49)*charge*(.39*rim+.32*filigree+.11*thread)*(1.-skin);
 	col=mix(col,vec3(1.,.52,.34),impact*.71);
 	if(vanish>.001){
 		vec2 p=floor(UV*94.);

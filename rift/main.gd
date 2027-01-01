@@ -3,6 +3,7 @@ extends Node
 const Tape=preload("res://rift/game/tape.gd")
 const Direct=preload("res://rift/network/direct.gd")
 const BombPractice=preload("res://rift/game/bomb_practice.gd")
+const ArtStudy=preload("res://rift/game/arts.gd")
 const Lesson=preload("res://rift/game/lesson.gd")
 const Study=preload("res://rift/presentation/study.gd")
 const UI=preload("res://rift/ui/interface.gd")
@@ -24,7 +25,26 @@ var judged=null
 var guest
 var auto_tier=0
 var showing_ultimate=false
+var moon_preview=false
+var moon_close=false
+var moon_framed=false
+var arts:ArtStudy
+# Only the sword showcase schedules extra time at each rank.
+# Ordinary F3, manual holds, replays and combat have no timing overrides.
+const SWORD_LEAD=21
+const SWORD_STAY=39
+const SWORD_WATCH=111
+var sword_preview=false
+var sword_sequence=false
+var forge_sequence=false
+var qin_sequence=false
+var duet_only=false
+var duet_close=false
+var duet_framed=false
+var sword_release=0
 var lantern_preview=false
+var paper_preview=false
+var formation_preview=-1
 var fire_drill=0
 var touring=false
 var clear_sky=false
@@ -34,6 +54,11 @@ var server_side=0
 var choice_rank=2
 var bomb_pattern:BombPractice
 var passive=false
+# F2 keeps the original battlefield seed. These two opponent seeds play
+# through all three sword ranks with the new waves using normal controls.
+# The fixed F2 exhibition needs an unboosted rift *before* the shrine.
+# Opponent intelligence and seeds for every normal match are untouched.
+const SHOWCASE_BOT_SEED=7953
 var replay_ticket=-1
 var preview_choices={}
 var ui
@@ -94,6 +119,9 @@ var tap=[false,false]
 var saved=ConfigFile.new()
 var pad_axis=[false,false]
 var result_age=.0
+var result_side=0
+var album_auto=false
+const ALBUM_HOLD=4.8
 
 func _ready():
 	get_tree().auto_accept_quit=false
@@ -121,7 +149,8 @@ func _ready():
 func _launch_options():
 	var args=OS.get_cmdline_user_args()
 	# Optional actor shortcuts use the existing no-save study profile.
-	var preview=args.has("--lanterns")
+	var paper=quiet_test and args.has("--paper-bride")
+	var preview=args.has("--lanterns") or paper
 	var bride_demo=preview or args.has("--tug") or (args.is_empty() and ProjectSettings.get_setting("application/config/bride_edition",false))
 	if bride_demo:
 		left=R.BRIDE
@@ -129,18 +158,78 @@ func _launch_options():
 		stage=1
 		menu()
 	if preview:
+		paper_preview=paper
 		action("lanterns")
+		if paper_preview:auto_tier=2
 		lantern_preview=true
 		return
 	var qin_demo=quiet_test and args.has("--qin")
 	var hand_demo=quiet_test and args.has("--study") and (args.has("--beast") or args.has("--seal"))
 	if qin_demo:_pick(R.QIN)
 	elif hand_demo:_pick(R.BEAST if args.has("--beast") else R.SEAL)
-	if quiet_test and args.has("--sword-focus"):
+	if quiet_test and args.has("--endings"):
+		_album(R.BRIDE,false,true)
+		return
+	if quiet_test and args.has("--formations"):
+		for key in ["left","right","mode","stage","passive","auto_fire"]:
+			preview_choices[key]=get(key)
+		left=R.SWORD
+		right=R.BRIDE
+		mode=3
+		stage=1
+		passive=true
+		auto_fire=false
+		formation_preview=0
+		_start_match()
+	elif quiet_test and args.has("--moon-fox"):
+		# Show the ordinary third charge on the opposite field, leaving
+		# the target free of auto-fire so all three gestures can play.
+		left=R.BEAST
+		right=R.SEAL
+		stage=1
+		auto_fire=false
+		action("ultimate")
+		action("auto3")
+	elif quiet_test and args.has("--mourning"):
+		left=R.BRIDE
+		right=R.BEAST
+		stage=1
+		auto_fire=false
+		action("ultimate")
+		action("auto3")
+	elif quiet_test and (args.has("--qin-tide") or args.has("--qin-duet") or args.has("--qin-notes") or args.has("--qin-cross")):
+		duet_only=args.has("--qin-duet")
+		duet_close=duet_only and args.has("--qin-close")
+		left=R.QIN
+		right=R.BRIDE
+		stage=1
+		qin_sequence=true
+		if args.has("--qin-notes") or args.has("--qin-cross"):auto_fire=false
+		action("arts")
+	elif quiet_test and args.has("--forge"):
+		left=R.FORGE
+		right=R.BRIDE
+		stage=1
+		forge_sequence=true
+		action("arts")
+	elif quiet_test and args.has("--six-arts"):
+		left=R.SWORD
+		right=R.BRIDE
+		action("arts")
+	elif quiet_test and args.has("--sword-focus"):
 		left=R.SWORD
 		right=R.BRIDE
 		stage=1
+		auto_fire=false
 		action("sword_focus")
+	elif quiet_test and args.has("--red-thread"):
+		# A normal F4 exchange. Neither the finishing hit nor the flower
+		# is scripted. Moving out of the path can still change the rally.
+		left=R.BRIDE
+		right=R.SWORD
+		stage=1
+		auto_fire=true
+		action("fire_drill")
 	elif args.has("--lan"):
 		action("lan")
 	elif args.has("--flight"):
@@ -206,6 +295,9 @@ func _save_data():
 		message_time=4.
 
 func _notification(what):
+	if what in [NOTIFICATION_WM_MOUSE_EXIT,NOTIFICATION_APPLICATION_FOCUS_OUT] and ui!=null:
+		ui.cursor=Vector2(-10,-10)
+		ui.menu_tips.clear()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui!=null and not quiet_test:
 		if modal=="" and screen in ["battle","intro"]:_open("pause")
 		if screen=="review":tape.playing=false
@@ -328,8 +420,22 @@ func menu():
 	run_score=0
 	for key in preview_choices:set(key,preview_choices[key])
 	preview_choices.clear()
+	formation_preview=-1
 	showing_ultimate=false
+	moon_preview=false
+	moon_close=false
+	moon_framed=false
+	arts=null
+	auto_tier=0
+	sword_preview=false
+	sword_sequence=false
+	forge_sequence=false
+	qin_sequence=false
+	duet_only=false
+	duet_close=false
+	duet_framed=false
 	lantern_preview=false
+	paper_preview=false
 	touring=false
 	clear_sky=false
 	fire_drill=0
@@ -372,7 +478,7 @@ func _begin(resume=false):
 		run_score=progress[5]
 	_start_match()
 
-func _start_match(demo_tier:=0):
+func _start_match(demo_tier:=0,show_arts:=false):
 	if direct:
 		if not direct.available():return
 		_clear_inputs()
@@ -385,7 +491,8 @@ func _start_match(demo_tier:=0):
 	finish_age=0.
 	bank=0.
 	new_record=false
-	var foe=right
+	var compare=quiet_test and show_arts and left==R.QIN and demo_tier==1 and OS.get_cmdline_user_args().has("--qin-cross")
+	var foe=R.QIN if compare else right
 	live_stage=stage
 	var difficulty=level
 	if mode==2:
@@ -397,6 +504,15 @@ func _start_match(demo_tier:=0):
 	sim=D.new(left,foe,difficulty,sim_key)
 	if mode==2:sim.formation_start=[0,1,3,5,9][round_no]
 	sim.practice=mode==3
+	if formation_preview>=0:
+		sim.formation_start=formation_preview
+		# Keep watching files without a timeout or an idle enforcer.
+		sim.death_sent=true
+		sim.moon_sent=true
+		screen="battle"
+	if not (showing_ultimate and left==R.SWORD and demo_tier>0):
+		sword_preview=false
+		sword_sequence=false
 	auto_tier=0
 	sim.passive=passive and sim.practice
 	sim.touring=touring
@@ -408,7 +524,7 @@ func _start_match(demo_tier:=0):
 		for p in sim.pilots:p.energy=30
 	bot=Bot.new(sim.sim_seed+113,difficulty) if mode!=1 else null
 	if spectator:
-		var first_key=sim.sim_seed+114 if replay_ticket<0 else 11+9*replay_ticket
+		var first_key=sim.sim_seed+114 if replay_ticket<0 else SHOWCASE_BOT_SEED
 		guest=Bot.new(first_key,difficulty)
 		bot=Bot.new(first_key+1,difficulty)
 		if replay_ticket>=0:
@@ -428,11 +544,31 @@ func _start_match(demo_tier:=0):
 		if fire_drill==4:serve_at=87
 		_clear_inputs()
 	bomb_pattern=null
+	arts=null
+	moon_preview=showing_ultimate and quiet_test and not show_arts and demo_tier==3 and left==R.BEAST and OS.get_cmdline_user_args().has("--moon-fox")
+	duet_close=duet_only and duet_close
+	duet_framed=false
+	moon_close=moon_preview and moon_close
+	moon_framed=false
 	if showing_ultimate:
 		sim.waves=false
 		auto_tier=demo_tier
-		if demo_tier==0:
+		if show_arts:
+			var options=OS.get_cmdline_user_args()
+			arts=ArtStudy.new(sim,demo_tier,duet_only,qin_sequence and quiet_test and options.has("--qin-notes"),compare)
+		elif demo_tier==0:
 			bomb_pattern=BombPractice.new(sim)
+		elif sword_preview:
+			# No target wave here: embers from kills would hide the two orbs
+			# unique to the second cast. All spells are still created by Duel.
+			sword_release=SWORD_LEAD+roundi(demo_tier*R.CHARGE[R.SWORD]/D.STEP)+SWORD_STAY
+		elif moon_preview:
+			# Keep the real seeking pair, but leave the nine dummy targets
+			# out of this take so their embers never cross the fox's face.
+			sim.pilots[1].pos.x=259.
+		elif demo_tier==3 and left==R.BRIDE and quiet_test and OS.get_cmdline_user_args().has("--mourning"):
+			# Direct both real blossoms away from the first reveal.
+			sim.pilots[1].pos.x=212.
 		else:
 			# Keys 1/2/3 still demonstrate the three charge levels.
 			for j in 3:
@@ -445,7 +581,7 @@ func _start_match(demo_tier:=0):
 	audio.follow(sim)
 	_replace(Battle.new(sim,live_stage,reduced))
 	if not showing_ultimate and not touring:audio.sound("start",-1,-10.)
-	if bomb_pattern:world.study_bomb()
+	if bomb_pattern or (paper_preview and showing_ultimate):world.study_bomb()
 	_save_data()
 
 func _review():
@@ -474,8 +610,7 @@ func _review_done():
 	judged=null
 	screen="result"
 	result_age=0.
-	if sim.outcome<2:
-		_replace(Lobby.new(live_stage,sim.pilots[sim.outcome].hero,reduced,true))
+	if sim.outcome<2:_result_pose(result_side)
 	else:
 		_replace(Battle.new(sim,live_stage,reduced))
 
@@ -501,14 +636,60 @@ func _frame_step(count):
 	tape.playing=false
 	_seek_review(sim.tick+count)
 
+# F8 uses the real lobby and camera. No fake match, opponent inputs, score,
+# checkpoint, victory flag or recording are created for the album.
+func _album(id:int,won:bool,autoplay=false):
+	if direct or modal!="" or screen not in ["menu","album"]:return
+	screen="album"
+	album_auto=autoplay
+	_replace(Lobby.new(stage,posmod(id,R.NAMES.size()),reduced,true,won))
+	fade=.36
+
+func _album_action(id:String):
+	var who=world.hero
+	var victory=world.victorious
+	if id=="back" or id=="menu":
+		screen="menu"
+		album_auto=false
+		_replace(Lobby.new(stage,choice(),reduced))
+	elif id.begins_with("portrait"):
+		_album(int(id.right(1)),victory)
+	elif id=="roll":
+		album_auto=not album_auto
+		if album_auto and world.clock>=ALBUM_HOLD:_album(who+int(not victory),not victory,true)
+	elif id in ["wins","loses","repeat_pose"]:
+		_album(who,victory if id=="repeat_pose" else id=="wins")
+
+func _ending_play(dt):
+	var before=world.clock
+	world.update_pose(dt)
+	var ending=world.ending
+	if ending and ending.knockout:
+		audio.fumble(world.hero,before,world.clock,ending.HIT,ending.impact)
+
+# Each seated player sees their own ending. Shared-screen duels and
+# spectators open on the winner. The portraits can show either performance.
+func _enter_ending(side:int):
+	var pilot=sim.pilots[side]
+	var cause:StringName=pilot.ko_by if sim.ended_by==&"ko" and pilot.ko_by!=&"" else sim.ended_by
+	_replace(Lobby.new(live_stage,pilot.hero,reduced,true,side==sim.outcome,cause))
+
+func _result_pose(side:=-1):
+	if screen!="result" or not sim or sim.outcome not in [0,1]:return
+	if side<0:side=sim.outcome if spectator or (mode==1 and not direct) else 0
+	if side not in [0,1]:return
+	if world is Lobby and world.ending and result_side==side:return
+	result_side=side
+	_enter_ending(side)
+	if result_age>.0:fade=.29
+
 func _complete():
 	screen="result"
 	result_age=0.
 	ui.hits.clear()
 	ui.keyboard=""
 	_clear_inputs()
-	if sim.outcome<2:
-		_replace(Lobby.new(live_stage,sim.pilots[sim.outcome].hero,reduced,true))
+	if sim.outcome<2:_result_pose()
 	var value=sim.pilots[0].score
 	if mode in [0,2] and value>record and not spectator:
 		record=value
@@ -565,6 +746,27 @@ func _back():
 
 func action(id:String):
 	if id.is_empty() or id in ["cast","shoot","blast","turn"]:return
+	if screen=="album" and modal=="" and id!="fullscreen":
+		_album_action(id)
+		return
+	if id=="repeat_pose" and screen=="result" and modal=="" and world is Lobby and world.ending and not world.victorious:
+		_enter_ending(result_side)
+		fade=.23
+		return
+	if id in ["result0","result1"] and screen=="result" and modal=="":
+		_result_pose(int(id.right(1)))
+		return
+	if screen=="menu":
+		if id=="moves" and modal=="":
+			ui.keyboard=""
+			ui.menu_tips.toggle_notes(clock)
+			ui.queue_redraw()
+			return
+		ui.menu_tips.clear()
+	if (forge_sequence or qin_sequence) and not (duet_only and id=="auto3") and id in ["ultimate","bomb_card","prev","next","auto1","auto2","auto3","bomb0"]:
+		forge_sequence=false
+		qin_sequence=false
+		duet_only=false
 	if lantern_preview and id in ["ultimate","bomb_card","prev","next","auto1","auto2","auto3","bomb0"]:
 		lantern_preview=false
 	if modal=="listen":
@@ -646,7 +848,7 @@ func action(id:String):
 				_start_match()
 		"flight_hud":
 			if touring:clear_sky=not clear_sky
-		"ultimate","bomb_card","fire_drill","lanterns","sword_focus":
+		"ultimate","bomb_card","fire_drill","lanterns","sword_focus","arts":
 			var drill=id=="fire_drill"
 			if (fire_drill and not drill) or (showing_ultimate and drill):return
 			if not showing_ultimate and not fire_drill:
@@ -662,8 +864,14 @@ func action(id:String):
 				if drill:fire_drill=1
 			passive=not drill
 			spectator=false
+			if id=="arts":
+				lantern_preview=false
+				paper_preview=false
 			if id=="lanterns" and handset:lantern_preview=true
-			_start_match(1 if id=="lanterns" else 2 if id=="sword_focus" else 0)
+			sword_preview=id=="sword_focus" and left==R.SWORD
+			sword_sequence=sword_preview
+			if id=="arts":_start_match(3 if duet_only else (1 if forge_sequence or qin_sequence else 2),true)
+			else:_start_match(1 if id=="lanterns" or sword_preview else 0)
 			screen="battle"
 		"watch","showcase":
 			# F2 features three bounces, a finish, paired swords and both bombs.
@@ -677,11 +885,16 @@ func action(id:String):
 				right=R.BRIDE
 				stage=1
 				level=2
-				replay_ticket=9
+				replay_ticket=221
 			spectator=true
 			_start_match()
 		"start":_begin()
 		"again":_again()
+		"wave_prev","wave_next","wave_retry":
+			if formation_preview<0 or screen!="battle" or modal!="":return
+			var shift_wave=1 if id=="wave_next" else (-1 if id=="wave_prev" else 0)
+			formation_preview=posmod(preview_wave()+shift_wave,D.WAVES.size())
+			_start_match()
 		"retry":_start_match()
 		"skip":
 			screen="battle"
@@ -698,12 +911,22 @@ func action(id:String):
 					p.hurt=0.
 			bot=Bot.new(sim.sim_seed+113,level)
 		"prev","next":
+			if formation_preview>=0:formation_preview=preview_wave()
 			var last=left
 			left=posmod(left+(1 if id=="next" else -1),6)
 			if left==right:right=last
 			if showing_ultimate:passive=true
-			_start_match()
+			if arts:_start_match(arts.rank,true)
+			else:_start_match()
 			screen="battle"
+		"duet_lens":
+			if duet_only and arts and arts.running and not arts.defending and screen=="battle" and modal=="":
+				duet_close=not duet_close
+				_frame_duet()
+		"moon_lens":
+			if moon_preview and screen=="battle" and modal=="":
+				moon_close=not moon_close
+				_frame_moon()
 		"auto1","auto2","auto3","auto4":
 			if id=="auto4" and not fire_drill:return
 			if fire_drill:
@@ -711,7 +934,8 @@ func action(id:String):
 				_start_match()
 				screen="battle"
 			elif showing_ultimate:
-				_start_match(int(id.right(1)))
+				sword_sequence=false
+				_start_match(int(id.right(1)),arts!=null)
 				screen="battle"
 			else:auto_tier=int(id.right(1))
 		"bomb0","bomb1":
@@ -742,7 +966,7 @@ func action(id:String):
 			audio.stop_preview()
 			world.demo_age=.0
 			demo_cued=false
-			audio.sound("ready",-1,-12.)
+			audio.sound("ready",-1,-21. if world.hero==R.SWORD else -12.)
 		"settings","help","pause","quit":_open(id)
 		"back","resume":_back()
 		"confirm":_close_game()
@@ -802,7 +1026,24 @@ func _cycle(d=1):
 	ui.cursor=Vector2(-10,-10)
 	audio.sound("leaf",-1,-14)
 
+func preview_wave()->int:
+	return (formation_preview+maxi(0,sim.wave-1))%D.WAVES.size()
+
 func _key(k,shift=false):
+	if k==KEY_F8 and screen=="menu" and modal=="":
+		_album(choice(),false)
+		return
+	if screen=="album" and modal=="" and k not in [KEY_TAB,KEY_F11]:
+		if k in [KEY_ESCAPE,KEY_F8]:action("back")
+		elif k>=KEY_1 and k<=KEY_6:action("portrait"+str(k-KEY_1))
+		elif k in [KEY_LEFT,KEY_RIGHT]:action("wins" if k==KEY_LEFT else "loses")
+		elif k in [KEY_UP,KEY_DOWN]:_album(world.hero+(1 if k==KEY_DOWN else -1),world.victorious)
+		elif k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_R]:action(ui.keyboard if ui.keyboard!="" and k!=KEY_SPACE else "repeat_pose")
+		elif k==KEY_A:action("roll")
+		return
+	if k==KEY_F7 and ((screen=="menu" and modal in ["","help"]) or (showing_ultimate and modal=="")):
+		action("arts")
+		return
 	if k==KEY_F6 and screen=="menu" and modal=="":
 		action("lan")
 		return
@@ -897,6 +1138,7 @@ func _key(k,shift=false):
 	elif screen=="result":
 		if confirm and result_age>.12:action("again")
 		elif k==KEY_R:action("review")
+		elif k in [KEY_LEFT,KEY_RIGHT]:action("result0" if k==KEY_LEFT else "result1")
 	elif screen=="review":
 		match k:
 			KEY_R:
@@ -908,6 +1150,15 @@ func _key(k,shift=false):
 	elif screen=="battle":
 		if k in [KEY_P,KEY_PAUSE]:
 			action("pause")
+			return
+		if duet_only and k==KEY_V:
+			action("duet_lens")
+			return
+		if moon_preview and k==KEY_V:
+			action("moon_lens")
+			return
+		if formation_preview>=0 and k in [KEY_PAGEUP,KEY_PAGEDOWN,KEY_R]:
+			action("wave_prev" if k==KEY_PAGEUP else ("wave_next" if k==KEY_PAGEDOWN else "wave_retry"))
 			return
 		if touring:
 			if k>=KEY_1 and k<=KEY_4:action("route"+str(k-KEY_1))
@@ -925,7 +1176,7 @@ func _key(k,shift=false):
 			elif k==KEY_E:action("next")
 			elif k==KEY_T and not fire_drill:action("dummy")
 			elif k in [KEY_SPACE,KEY_Z]:auto_tier=0
-		if k in [KEY_X,KEY_K] and (k!=KEY_K or mode!=1):pending_bomb[0]=true # edge, no repeat
+		if k==KEY_X or (k==KEY_K and mode!=1 and not duet_only):pending_bomb[0]=true # edge, no repeat
 		if k==KEY_O and mode==1:pending_bomb[1]=true
 		if k in [KEY_LEFT,KEY_UP,KEY_DOWN,KEY_RIGHT,KEY_W,KEY_A,KEY_S,KEY_D]:tap[0]=true
 		if k in [KEY_I,KEY_J,KEY_K,KEY_L]:tap[1]=true
@@ -944,6 +1195,7 @@ func _press(pointer,pos,down,element_override=null):
 		triggers.erase(pointer)
 		return
 	var element=ui.hit_at(pos) if element_override==null else element_override
+	if screen=="menu" and element!="moves":ui.menu_tips.clear()
 	if element=="position" and modal=="listen":
 		var pair=audio.score.music
 		var player=pair.players[pair.current]
@@ -956,11 +1208,11 @@ func _press(pointer,pos,down,element_override=null):
 	if screen=="battle" and modal=="" and touch_ui and (mode!=1 or handset!=null) and not spectator:
 		if element=="cast":
 			holds[pointer]=true
-			if not auto_fire:charge_pressed[0]=true
+			charge_pressed[0]=true
 			return
-		if element==("hold_fire" if auto_fire else "shoot"):
+		if element=="shoot" and not auto_fire:
 			triggers[pointer]=true
-			if not auto_fire:pending_shot[0]=true
+			pending_shot[0]=true
 			return
 		if element=="blast":
 			pending_bomb[0]=true
@@ -988,6 +1240,7 @@ func _press(pointer,pos,down,element_override=null):
 
 func _drag(pointer,pos,relative):
 	if turn_pointer==pointer and (not sim or screen=="result"):
+		if screen=="menu" and absf(relative.x)>.0:ui.menu_tips.turned=true
 		world.orbit(relative.x*.012)
 	if pointer==scrubber and screen=="study":world.seek((pos.x-343.)/632.*world.duration)
 	if pointer==scrubber and screen=="review":
@@ -999,21 +1252,26 @@ func _drag(pointer,pos,relative):
 func _input(ev):
 	if ui==null:return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
+		ui.menu_tips.pad=false
+		ui.cursor=Vector2(-10,-10)
 		# Preserve a tap shorter than one simulation step.
-		if not auto_fire and screen=="battle" and modal=="" and not spectator:
+		if screen=="battle" and modal=="" and not spectator:
 			var code=ev.physical_keycode if ev.physical_keycode!=0 else ev.keycode
 			if code in [KEY_SPACE,KEY_Z,KEY_ENTER]:charge_pressed[0]=true
 			if mode==1 and (code==KEY_U or ev.is_action_pressed("p2_fire")):charge_pressed[1]=true
-			if ev.is_action_pressed("p1_shoot"):pending_shot[0]=true
-			if mode==1 and ev.is_action_pressed("p2_shoot"):pending_shot[1]=true
+			if not auto_fire and ev.is_action_pressed("p1_shoot"):pending_shot[0]=true
+			if (duet_only or (not auto_fire and mode==1)) and ev.is_action_pressed("p2_shoot"):pending_shot[1]=true
 		_key(ev.keycode if ev.keycode!=0 else ev.physical_keycode,ev.shift_pressed)
 	elif ev is InputEventMouseMotion and ev.device!=-1:
+		ui.menu_tips.pad=false
 		ui.cursor=ev.position
 		ui.keyboard=""
 		_drag(99,ev.position,ev.relative)
 	elif ev is InputEventMouseButton and ev.pressed and screen=="study" and ev.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		action("larger" if ev.button_index==MOUSE_BUTTON_WHEEL_UP else "smaller")
 	elif ev is InputEventMouseButton and ev.device!=-1 and ev.button_index==MOUSE_BUTTON_LEFT:
+		ui.menu_tips.pad=false
+		ui.keyboard=""
 		ui.cursor=ev.position
 		_press(99,ev.position,ev.pressed)
 	elif ev is InputEventScreenTouch and ev.device!=-1:
@@ -1023,6 +1281,8 @@ func _input(ev):
 	elif ev is InputEventJoypadButton and ev.pressed:
 		var who=mini(1,Input.get_connected_joypads().find(ev.device))
 		if who<0:return
+		ui.menu_tips.pad=true
+		ui.cursor=Vector2(-10,-10)
 		if screen=="review":
 			var review_keys={JOY_BUTTON_A:KEY_SPACE,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_X:KEY_R,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN}
 			if review_keys.has(ev.button_index):_key(review_keys[ev.button_index])
@@ -1045,7 +1305,7 @@ func _input(ev):
 				elif ev.button_index==JOY_BUTTON_B:action("menu")
 				elif ev.button_index==JOY_BUTTON_Y:action("school_reset")
 				return
-			if not auto_fire and ev.button_index==JOY_BUTTON_A:charge_pressed[who]=true
+			if ev.button_index==JOY_BUTTON_A:charge_pressed[who]=true
 			if sim.practice and not lesson:
 				if ev.button_index==JOY_BUTTON_Y:action("dummy")
 				if ev.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
@@ -1064,7 +1324,7 @@ func _held(k):
 func _player(side):
 	var v=Vector2.ZERO
 	var charging=false
-	var shooting=pending_shot[side] or Input.is_action_pressed("p1_shoot" if side==0 else "p2_shoot")
+	var shooting=auto_fire or pending_shot[side] or Input.is_action_pressed("p1_shoot" if side==0 else "p2_shoot")
 	if side==0:
 		v=Input.get_vector("p1_left","p1_right","p1_up","p1_down")
 		charging=_held(KEY_SPACE) or _held(KEY_Z) or _held(KEY_ENTER) or not holds.is_empty()
@@ -1087,22 +1347,21 @@ func _player(side):
 		shooting=shooting or Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)>.35
 		if not pad_axis[side] and jv.length()>.6:tap[side]=true
 		pad_axis[side]=jv.length()>.6
-	# With autofire the same trigger suppresses the next shot. Already
-	# airborne shots, chain blasts, charge and bombs resolve as usual.
-	if auto_fire:shooting=not shooting
+	var pilot=sim.pilots[side]
+	var order=charge_pressed[side] and pilot.hero==R.BEAST and (pilot.call_ready or pilot.cast_level>0) and not pilot.charging
+	if auto_fire:charge_pressed[side]=false
 	else:
-		var pilot=sim.pilots[side]
 		# A press can begin and end between two simulation steps. Resolve it
 		# here so the replay records the same fire command as a regular shot.
 		if not charging and charge_pressed[side]:
 			charge_pressed[side]=false
-			if pilot.tier==0 and pilot.cast_level==0 and pilot.stun<=0:
+			if pilot.tier==0 and pilot.qin_stops.is_empty() and pilot.cast_level==0 and pilot.stun<=0:
 				pending_shot[side]=true
 				shooting=true
 		# Buffer at most one tap during the normal weapon interval.
 		if charging or pilot.tier>0 or pilot.cast_level>0 or pilot.stun>0 or pilot.fire_timer<=D.STEP:
 			pending_shot[side]=false
-	var cmd={"move":v,"hold":charging,"fire":shooting,"bomb":pending_bomb[side],"shake":tap[side]}
+	var cmd={"move":v,"hold":charging or order,"fire":shooting,"bomb":pending_bomb[side],"shake":tap[side]}
 	pending_bomb[side]=false
 	tap[side]=false
 	return cmd
@@ -1141,19 +1400,47 @@ func _step():
 	if lantern_preview:
 		# The shortcut only stages the normal practice inputs. Let the
 		# player take over immediately without restarting their duel.
-		if one.move.length_squared()>.0 or one.hold or one.bomb or (not one.fire if auto_fire else one.fire):
+		if one.move.length_squared()>.0 or one.hold or one.bomb or (not auto_fire and one.fire):
 			lantern_preview=false
 		else:
 			one.fire=false
 	if touring:
 		sim.advance([{"move":one.move,"fire":false},{"fire":false}])
 		return
+	if (forge_sequence or qin_sequence) and (one.move.length_squared()>.0 or one.hold or one.bomb or (not auto_fire and one.fire)):
+		forge_sequence=false
+		qin_sequence=false
+		duet_only=false
 	if bomb_pattern:bomb_pattern.input(sim,one)
-	if sim.practice and auto_tier>0:
+	if arts:
+		arts.drive(sim,one,auto_fire)
+		if not arts.running:auto_tier=0
+	elif sword_preview and auto_tier>0:
+		if one.move.length_squared()>.0 or one.hold or one.bomb or (not auto_fire and one.fire):
+			auto_tier=0
+			sword_sequence=false
+		else:
+			one.fire=false
+			one.hold=sim.tick>=SWORD_LEAD and sim.tick<sword_release
+	elif sim.practice and auto_tier>0:
 		one.hold=sim.pilots[0].tier<auto_tier
 		if not one.hold:auto_tier=0
 	var two={}
-	if fire_drill:
+	if arts:
+		sim.passive=not arts.running
+		if duet_only:
+			# The left hand can continue the rehearsed input while a human
+			# tries the right-hand opening. No invulnerability or auto aim.
+			var walk=Input.get_vector("p2_left","p2_right","p2_up","p2_down")
+			var fire=pending_shot[1] or Input.is_action_pressed("p2_shoot")
+			if walk.length_squared()>.0 or fire:
+				arts.defending=true
+				duet_close=false
+			two={"move":walk,"fire":fire,"shake":tap[1]} if arts.defending else arts.reply(sim)
+			tap[1]=false
+			pending_shot[1]=false
+		else:two=arts.reply(sim)
+	elif fire_drill:
 		_serve()
 		two={"fire":true}
 	elif direct:two=direct.command()
@@ -1163,6 +1450,40 @@ func _step():
 	sim.advance([one,two])
 	if lesson:lesson.tick(sim)
 
+# Optional inspection lens for the dedicated preview. Follow the rendered
+# guardian after its entrance, leaving every simulation coordinate intact.
+func _frame_moon():
+	var camera=world.stage.camera
+	if moon_close:
+		for q in sim.pieces:
+			if q.kind!=D.BOSS or q.dead or q.side!=1 or q.style!=R.BEAST or q.age<.48:continue
+			if not world.views.has(q.uid):continue
+			camera.position=world.views[q.uid].position+camera.basis.z*23.-camera.basis.y*.054
+			camera.size=2.91
+			moon_framed=true
+			return
+	if moon_framed:
+		camera.position=world.stage.origin
+		camera.size=9.
+		moon_framed=false
+
+# Optional rehearsal lens. Stay on the lane, never follow a projectile or
+# the human player's stick. Restore both lanes before returning control.
+func _frame_duet():
+	var camera=world.stage.camera
+	if duet_only and duet_close and arts and arts.running and not arts.defending:
+		for q in sim.pieces:
+			if q.kind!=D.BOSS or q.dead or q.side!=1 or q.style!=R.QIN or q.age<.08 or q.age>9.78:continue
+			camera.position=world.stage.origin+camera.basis.x*2.59+camera.basis.y*2.97
+			camera.size=2.88
+			duet_framed=true
+			return
+	if duet_framed:
+		camera.position=world.stage.origin
+		camera.size=9.
+		duet_framed=false
+	if not duet_only:duet_close=false
+
 func _process(delta):
 	var dt=minf(.12,delta)
 	clock+=dt
@@ -1171,7 +1492,8 @@ func _process(delta):
 	if direct and direct.poll() and modal=="" and screen in ["intro","battle"] and sim.outcome<0:
 		_open("pause")
 	var waiting=direct and screen=="battle" and sim.outcome<0 and not direct.can_advance()
-	if modal=="" and not waiting and not (handset and handset.needs_landscape()):
+	var frozen=bool(waiting or (handset and handset.needs_landscape()))
+	if modal=="" and not frozen:
 		match screen:
 			"study":
 				var before=world.time
@@ -1184,7 +1506,7 @@ func _process(delta):
 				var preview_age=world.demo_age
 				world.update_pose(dt)
 				if world.hero==R.SWORD and preview_age<R.CHARGE[R.SWORD] and world.demo_age>=R.CHARGE[R.SWORD]:
-					audio.sound("jian_hum",-1,-8.5)
+					audio.glint()
 				if world.hero==R.BRIDE and world.rest_mix>.93:audio.casket_idle(previous,world.rest_age)
 				var audible=R.CHARGE[choice()]+R.RELEASE[choice()]
 				if not demo_cued and world.demo_age>=audible and world.demo_age<2.0:
@@ -1200,28 +1522,53 @@ func _process(delta):
 					ui.hits.clear()
 			"battle":
 				if sim.outcome<0:
+					if arts and arts.finished(sim.tick):
+						if forge_sequence or qin_sequence:
+							if duet_only:_start_match(3,true)
+							elif arts.notes or arts.crossing:_start_match(1,true)
+							elif arts.rank<3:_start_match(arts.rank+1,true)
+							else:_start_match()
+							screen="battle"
+						else:action("next")
+					elif (forge_sequence or qin_sequence) and bomb_pattern and sim.tick>=BombPractice.FIRE_AT+184:
+						_start_match(1,true)
+						screen="battle"
 					# Switch between F3+1 and F3 outside the fixed-step loop.
 					# Ordinary matches and manually selected rehearsals never cycle.
+					if sword_preview and auto_tier>0 and sim.tick>=sword_release+SWORD_WATCH:
+						if sword_sequence and auto_tier<3:
+							_start_match(auto_tier+1)
+							screen="battle"
+						else:
+							auto_tier=0
+							sword_sequence=false
 					if lantern_preview and sim.tick>=(258 if bomb_pattern else 334):
-						_start_match(1 if bomb_pattern else 0)
+						if paper_preview:_start_match(2)
+						else:_start_match(1 if bomb_pattern else 0)
 						screen="battle"
 					bank+=dt
 					while bank>=D.STEP and sim.outcome<0:
 						bank-=D.STEP
 						_step()
 					world.present(dt)
+					if moon_preview:_frame_moon()
+					if duet_only or duet_framed:_frame_duet()
 				else:
 					finish_age+=dt
 					world.finish_time=finish_age
 					world.present(dt*(.71 if finish_age>.19 else .17))
 					if finish_age>=.87:_complete()
 			"review":_play_review(dt)
+			"album":
+				_ending_play(dt)
+				if album_auto and world.clock>=ALBUM_HOLD:
+					_album(world.hero+int(not world.victorious),not world.victorious,true)
 			"result":
 				result_age+=dt
-				if world is Lobby:world.update_pose(dt)
+				if world is Lobby:_ending_play(dt)
 	if direct:
 		var phase="lobby" if screen=="menu" else screen
 		if screen in ["battle","intro"] and modal!="":phase="pause"
 		direct.publish(phase,judged if screen=="review" else sim,intro,dt)
-	audio.present(dt,self)
+	audio.present(dt,self,frozen)
 	ui.queue_redraw()

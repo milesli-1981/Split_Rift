@@ -18,7 +18,25 @@ const CALL_TRIM=[
 	[7.2,5.2,6.0,0.],
 	[4.5,3.9,5.4,0.]
 ]
+const Swords=preload("res://rift/presentation/sword_resonance.gd")
 const BANK={
+	"qin_pick":preload("res://rift/music/foley/qin_pick.wav"),
+	"qin_clean":preload("res://rift/music/foley/qin_clean.wav"),
+	"qin_harmonic":preload("res://rift/music/foley/qin_harmonic.wav"),
+	"qin_poem":preload("res://rift/music/foley/qin_poem.wav"),
+	"qin_slide":preload("res://rift/music/foley/qin_slide.wav"),
+	"qin_press":preload("res://rift/music/foley/qin_press.wav"),
+	"qin_call":preload("res://rift/music/foley/qin_call.wav"),
+	"dizi_reply":preload("res://rift/music/foley/dizi_reply.wav"),
+	"dizi_join":preload("res://rift/music/foley/dizi_join.wav"),
+	"dizi_turn":preload("res://rift/music/foley/dizi_turn.wav"),
+	"dizi_fall":preload("res://rift/music/foley/dizi_fall.wav"),
+	"dizi_home":preload("res://rift/music/foley/dizi_home.wav"),
+	"veil_arrival":preload("res://rift/music/foley/veil_arrival.wav"),
+	"veil_knock":preload("res://rift/music/foley/veil_knock.wav"),
+	"veil_open":preload("res://rift/music/foley/veil_open.wav"),
+	"veil_snuff":preload("res://rift/music/foley/veil_snuff.wav"),
+	"jian_draw":preload("res://rift/music/foley/jian_draw.wav"),
 	"casket_knock":preload("res://rift/music/foley/casket_knock.wav"),
 	"casket_clasp":preload("res://rift/music/foley/casket_clasp.wav"),
 	"casket_lid":preload("res://rift/music/foley/casket_lid.wav"),
@@ -50,6 +68,9 @@ const BANK={
 	"guard":preload("res://rift/music/foley/guard.wav"),
 	"iron":preload("res://rift/music/foley/iron.wav"),
 	"jian_hum":preload("res://rift/music/foley/jian_hum.wav"),
+	"jian_pair":preload("res://rift/music/foley/jian_pair.wav"),
+	"jian_crest":preload("res://rift/music/foley/jian_crest.wav"),
+	"soul_bell":preload("res://rift/music/foley/soul_bell.wav"),
 	"leaf":preload("res://rift/music/foley/leaf.wav"),
 	"moon":preload("res://rift/music/foley/moon.wav"),
 	"open":preload("res://rift/music/foley/open.wav"),
@@ -82,24 +103,35 @@ const BANK={
 }
 const UI=["leaf","token","choose","start"]
 const VALLEY=["thunderclap","crackle","birth","gong","blow2","iron"]
-const COURT=["shade","art1","art5","wave","sheath","open","frost","pluck","blow1","blow5"]
+const COURT=["qin_slide","qin_press","qin_call","dizi_reply","dizi_join","dizi_turn","dizi_fall","dizi_home","shade","art1","art5","wave","sheath","open","frost","pluck","blow1","blow5",
+	"veil_arrival","veil_knock","veil_open","veil_snuff"]
 const SHOT_DB=[-21.,-22.,-19.,-23.,-21.,-19.]
 const CONTACT_DB=[-1.,.3,-2.,-1.5,-1.,.7]
 # Each row follows Duel.ACCENTS. The empty slot is the real CONTACT tick,
 # not a timer started by the player's key press.
 const RESONANCE=[
-	[["sheath",-6.,.91],["cloth",-8.,1.5],[],["frost",-11.,.83]],
+	[["sheath",-16.5,.91],["jian_draw",-7.5,1.],[],["frost",-14.,.83]],
 	[["shade",-10.,1.],["cloth",-9.,.78],[],["casket_lid",-5.,.84]],
 	[["art2",-6.,1.18],[],["crackle",-8.,.89],["thunderclap",-14.,.75]],
 	[["collar",-10.,.97],["art3",-13.,1.2],[],["embers",-10.,1.38]],
 	[["ratchet",-5.,.81],[],["iron",-9.,1.23],["embers",-9.,.86]],
-	[["pluck",-4.,1.05],["surge",-11.,1.12],[],["wave",-11.,.81]]
+	[["qin_clean",-6.,1.],["surge",-11.,1.12],[],["wave",-11.,.81]]
 ]
 var last={}
 var voices=[]
 var head=0
 var score:Score
 var sfx_level=.7
+# One recording, independent of the polyphony of the weapons. The five
+# horizontal bands are the same F-gong pentatonic scale as the ensemble.
+const QIN_TONES=R.QIN_TONES
+var poem=AudioStreamPlayer.new()
+var poem_id=-1
+var poem_at=-1.
+var pick_at=[-999,-999]
+var pick_count=[0,0]
+var duet_mix=.0
+var string_mix=.0
 var speech_level=.6
 var ids=[0,1]
 var timeline:WeakRef
@@ -110,6 +142,9 @@ var flights=[]
 const Airflow=preload("res://rift/presentation/airflow.gd")
 var airflows=[]
 var approaches=[]
+var blades:Array[Swords]=[]
+var peaks:Array[Swords]=[]
+var preview:Swords
 var dispatched=false
 var paused=false
 var silent=false
@@ -160,9 +195,15 @@ func _ready():
 	_bus("Music","Master")
 	_bus("Foley","Master")
 	_bus("Battle","Foley")
+	poem.bus="Battle"
+	poem.stream=BANK.qin_poem
+	poem.volume_db=-6.1
+	add_child(poem)
 	_bus("Dialogue","Master")
 	for lane in 2:
 		_pan(_bus("Lane"+str(lane),"Battle"),-.43 if lane==0 else .43)
+	preview=Swords.new(self,-1)
+	for i in 2:peaks.append(Swords.new(self,i))
 	for lane in [-1,0,1]:
 		_room("Valley"+str(lane),lane,true)
 		_room("Court"+str(lane),lane,false)
@@ -194,6 +235,7 @@ func _ready():
 	# One continuous wind bed per receiving lane. Twenty overlapping
 	# embers must never turn into twenty copies of the same approaching roar.
 	for lane in 2:
+		blades.append(Swords.new(self,lane))
 		var label="Passing"+str(lane)
 		airflows.append(Airflow.new(self,lane,label,_pan(_bus(label,"Battle"),.0)))
 		var wind=AudioStreamPlayer.new()
@@ -218,6 +260,8 @@ func mix(song,fx,speech:float=-1.):
 	_level("Dialogue",speech_level)
 	if speech_level<=.001:_stop_lines()
 	if fx<=.001:
+		_stop_poem()
+		string_mix=.0
 		last.clear()
 		score.reset()
 		stop_preview()
@@ -235,6 +279,8 @@ func follow(sim):
 
 func _clear_flights():
 	dispatched=false
+	for peak in peaks:peak.stop()
+	for group in blades:group.stop()
 	for air in airflows:air.stop()
 	for slot in flights:
 		slot.player.stop()
@@ -246,6 +292,10 @@ func _clear_flights():
 		slot.pitch=.8
 
 func rewind():
+	_stop_poem()
+	string_mix=.0
+	pick_at.fill(-999)
+	pick_count.fill(0)
 	score.bridal_beat.stop()
 	last.clear()
 	score.reset()
@@ -263,7 +313,11 @@ func _stop_lines():
 func _pause(value:bool):
 	if value==paused:return
 	paused=value
+	if poem_id>=0:poem.stream_paused=value
 	for air in airflows:air.pause(value)
+	for group in blades:group.pause(value)
+	for peak in peaks:peak.pause(value)
+	preview.pause(value)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Battle"),paused)
 	for player in lines:
 		if player.playing or player.stream_paused:player.stream_paused=paused
@@ -274,20 +328,78 @@ func _pause(value:bool):
 	for slot in approaches:
 		if slot.player.playing or slot.player.stream_paused:slot.player.stream_paused=paused
 
-func present(dt:float,game):
+func _stop_poem():
+	if poem_id>=0:
+		poem.stop()
+		poem.stream_paused=false
+	poem_id=-1
+	poem_at=-1.
+	duet_mix=.0
+
+# The skiff plays the whole phrase. Neither a warning nor a volley can
+# retrigger it. In a mirror match we hear a single perspective, even when
+# the second moon appears several seconds after the first.
+func _chamber(dt:float,game,waiting:bool,review:bool):
+	var lead=null
+	if sfx_level>.001 and game.screen in ["battle","review"] and game.sim.outcome<0:
+		for q in game.sim.pieces:
+			if q.kind==D.BOSS and q.style==R.QIN and not q.dead:
+				if not lead or q.age>lead.age:lead=q
+	var focus=.0
+	if lead:
+		focus=minf(1.,sfx_level/.42)
+		var rate:float=game.tape.SPEEDS[game.tape.speed] if review else 1.
+		var changed=lead.uid!=poem_id or lead.age<poem_at-.02 or lead.age>poem_at+maxf(.21,dt*rate+.089)
+		poem.pitch_scale=rate
+		if changed:
+			poem.stop()
+			poem_id=lead.uid
+			if lead.age<poem.stream.get_length()-.015:
+				poem.play(lead.age)
+				poem.stream_paused=waiting
+		poem_at=lead.age
+	elif poem_id>=0:
+		poem.stop()
+		poem.stream_paused=false
+		poem_id=-1
+		poem_at=-1.
+	if not waiting:duet_mix=move_toward(duet_mix,focus,dt*(5.4 if focus>duet_mix else 1.46))
+
+func _pick(lane:int,x:float,soft:float):
+	var at=_clock(lane)
+	if at-pick_at[lane]>335 or at<pick_at[lane]:pick_count[lane]=0
+	var beat:int=pick_count[lane]%4
+	pick_at[lane]=at
+	pick_count[lane]+=1
+	var pitch:float=QIN_TONES[R.qin_degree(x)]
+	var level:float=[-12.9,-17.3,-14.4,-18.1][beat]-soft-5.8*duet_mix
+	sound("qin_pick",lane,level,pitch)
+	if beat==2:sound("qin_harmonic",lane,level-10.,pitch)
+
+
+func present(dt:float,game,frozen:bool=false):
 	if silent:return
 	if game.modal=="listen":
 		_pause(false)
 		_listen(dt)
 		return
 	var review=game.screen=="review"
-	var waiting=game.modal!="" or (review and not game.tape.playing) or (game.screen=="study" and not game.world.playing)
+	var waiting=frozen or game.modal!="" or (review and not game.tape.playing) or (game.screen=="study" and not game.world.playing)
 	_pause(waiting)
-	score.step(dt,game,waiting)
+	_chamber(dt,game,waiting,review)
+	# Hold back the flight and rain beds so the repeated plucks stay
+	# audible. Never change fireball warnings or dialogue levels.
+	var notes=.0
+	if sfx_level>.001 and game.screen in ["battle","review"] and game.sim.outcome<0:
+		for p in game.sim.pilots:
+			if p.hero==R.QIN and (game.showing_ultimate or p.recoil>.0 or p.charging or p.cast_age<.95):
+				notes=1. if game.showing_ultimate else .68
+	if not waiting:string_mix=move_toward(string_mix,notes,dt*(6. if notes>string_mix else 1.09))
+	score.step(dt,game,waiting,duet_mix,string_mix)
 	if not waiting and game.screen=="menu" and game.world.rest_mix>=.999:
 		var actor=game.world.actor
 		var t=actor.repose.t
-		if actor.hero==R.QIN and actor.qin_player.idle_struck(t-dt,t):sound("pluck",-1,-18.,.92)
+		if actor.hero==R.QIN and actor.qin_player.idle_struck(t-dt,t):sound("qin_clean",-1,-18.)
 		elif actor.hero==R.BEAST:_bell_at(actor,t-dt,t,-6.)
 	if game.screen in ["battle","review"] and game.sim.outcome<0:
 		if not waiting and sfx_level>.001:
@@ -295,12 +407,29 @@ func present(dt:float,game):
 			_flying(game.sim,rate)
 			_approach(game.sim,rate,dt)
 			for i in 2:
-				airflows[i].flow(dt,game.world.stage.courses[i],game.sim.pilots[i],game.touring,rate,approaches[i].gain)
+				airflows[i].flow(dt,game.world.stage.courses[i],game.sim.pilots[i],game.touring,rate,approaches[i].gain,maxf(duet_mix,string_mix*.59))
 	elif dispatched or not active_empty():
 		_clear_flights()
-	if game.screen in ["menu","study"]:timeline=null
+	if game.screen in ["menu","study"]:
+		timeline=null
+		if not waiting and sfx_level>.001:
+			var view=game.world
+			var age=.0
+			var rate=1.
+			if view.hero==R.SWORD:
+				if game.screen=="menu":age=view.demo_age
+				elif view.take==2:
+					age=view.time-(view.marker-R.RELEASE[R.SWORD]-R.CHARGE[R.SWORD])
+					rate=view.SPEEDS[view.rate]
+			if age>=R.CHARGE[R.SWORD]:age=.0
+			preview.hold(dt,age,age/R.CHARGE[R.SWORD],rate,1.)
 
 func active_empty()->bool:
+	if poem_id>=0:return false
+	for peak in peaks:
+		if peak.active:return false
+	for group in blades:
+		if group.active:return false
 	for air in airflows:
 		if air.active:return false
 	for slot in flights:
@@ -363,6 +492,7 @@ func _flying(sim,speed:float):
 	if dispatched:
 		dispatched=false
 		for q in sim.pieces:
+			if q.twin_flower() and q.variant>0:continue
 			if q.transit>0. and q.age<=.13 and (q.kind in [D.ORB,D.RETURN] or q.reflected_extra):
 				_track(q)
 	for slot in flights:
@@ -373,6 +503,7 @@ func _flying(sim,speed:float):
 			slot.piece=null
 			continue
 		var u=1.-q.transit/q.flight
+		if q.twin_flower():u=clampf((q.age-q.bloom_time())/(q.flight-q.bloom_time()),.0,1.)
 		var x=q.pos.x/D.WIDTH+q.side-1.
 		slot.pan.pan=clampf(x*1.36,-.86,.86)
 		var speed_scale=.66 if sim.pilots[q.side].winding() else 1.
@@ -382,7 +513,10 @@ func _flying(sim,speed:float):
 func _approach(sim,speed:float,dt:float):
 	var rush=Vector2.ZERO
 	var pitch=Vector2(.82,.82)
+	var drawing=[null,null]
 	for q in sim.pieces:
+		if q.kind==D.BOSS and q.style==R.SWORD and not q.dead and q.salvo.size()==5:
+			drawing[q.side]=q
 		if q.kind not in [D.ORB,D.RETURN] or q.age<.0 or q.transit>0. or q.dead:continue
 		var i=q.side
 		var p=sim.pilots[i]
@@ -409,7 +543,29 @@ func _approach(sim,speed:float,dt:float):
 		v.volume_db=-9.+linear_to_db(slot.gain)
 		if not v.playing:v.play(.13)
 
+	# Charge and sword volleys come from the committed duel, including on replay
+	# seeks. Leave foreground space for speech and an approaching fireball.
+	var room=1.-.66*minf(1.,speech_level/.55) if lines[1].playing or lines[2].playing else 1.
+	for i in 2:
+		var p=sim.pilots[i]
+		var held=p.held_time(sim.tick) if p.hero==R.SWORD and p.charging else .0
+		if held<=.0 and not blades[i].active:continue
+		var gain=room*(1.-.68*minf(1.,approaches[i].gain))
+		if p.winding():gain*=.42
+		if drawing[i]:gain*=.72
+		if p.charging and p.tier>=2:
+			# Yield a little space to the two draws or the deeper ring. Do not
+			# restart, retune or stop the existing bank of vibrating steel.
+			var since=(sim.tick-p.tier_tick)*D.STEP
+			gain*=lerpf(.699,1.,smoothstep(.102,.292,since))
+		blades[i].hold(dt,held,p.meter(),speed,gain)
+	for lane in 2:
+		var gain=room*(1.-.54*minf(1.,approaches[lane].gain))
+		if drawing[1-lane]:gain*=.77
+		peaks[lane].draw(drawing[lane],speed,gain)
+
 func stop_preview():
+	preview.stop()
 	demo_hero=-1
 	test_tones.clear()
 
@@ -417,7 +573,8 @@ func audition(hero:int,elapsed=.0):
 	stop_preview()
 	demo_hero=hero
 	demo_stamp=.0
-	sound("art"+str(hero),-1,-5.)
+	if hero==R.QIN:sound("qin_clean",-1,-8.1)
+	else:sound("art"+str(hero),-1,-5.)
 	if hero==R.SEAL:
 		for i in 5:test_tones.append(.22+.107*i)
 	elif hero==R.BRIDE:test_tones.append(.44)
@@ -426,7 +583,7 @@ func audition(hero:int,elapsed=.0):
 		test_tones=[D.QIN_INTERVAL,2.*D.QIN_INTERVAL]
 
 func _qin_echo(last:bool):
-	sound("pluck",-1,-7.,1.5 if last else 1.125)
+	sound("qin_harmonic" if last else "qin_clean",-1,-8.,1. if last else QIN_TONES[3])
 
 func preview_step(dt:float):
 	if test_tones.is_empty():return
@@ -451,6 +608,10 @@ func casket_idle(before:float,after:float):
 	for cue in [[.74,"cloth",-17.,1.23],[1.56,"casket_knock",-7.,.83],[1.87,"casket_knock",-9.5,1.12],[2.94,"cloth",-15.,1.38]]:
 		if elapsed<cue[0] and end>=cue[0]:sound(cue[1],-1,cue[2],cue[3])
 
+func glint(lane:int=-1,soft:float=.0):
+	# The single flash and the continuous vibration have different lifetimes.
+	sound("jian_hum",lane,-11.7-.52*soft)
+
 func study_frame(view,before:float):
 	# Only a forward step through the marker can emit a cue. Dragging the
 	# playhead, changing a take or pausing at the exact frame is silent.
@@ -462,20 +623,20 @@ func study_frame(view,before:float):
 		casket_idle(before,view.time)
 		return
 	if view.take==0 and view.hero==R.QIN:
-		if view.actor.qin_player.idle_struck(before,view.time):sound("pluck",-1,-12.,.92)
+		if view.actor.qin_player.idle_struck(before,view.time):sound("qin_clean",-1,-12.)
 		return
 	if view.marker<.0:return
 	if view.time<before:before=.0
 	if view.take==2 and view.hero==R.SWORD:
 		var full=view.marker-R.RELEASE[R.SWORD]
-		if before<full and view.time>=full:sound("jian_hum",-1,-8.5)
+		if before<full and view.time>=full:glint()
 	# The playhead can resume between strokes. Read each cue directly
 	# from the same time as the hand and the three wavefronts.
 	if view.take==2 and view.hero==R.QIN:
 		for i in 3:
 			var at=view.marker+i*D.QIN_INTERVAL
 			if before<at and view.time>=at:
-				if i==0:sound("art"+str(R.QIN),-1,-5.)
+				if i==0:sound("qin_clean",-1,-8.)
 				else:_qin_echo(i==2)
 		return
 	if view.take==2 and view.hero==R.BRIDE:
@@ -519,7 +680,9 @@ func on_release(lane:int,hero:int):
 		R.BRIDE:sound("cloth",lane,-10.,.7,260)
 		R.BEAST:sound("embers",lane,-8.,1.21,166)
 		R.FORGE:sound("iron",lane,-8.,1.18,166)
-		R.QIN:sound("pluck",lane,-6.,.75,166)
+		R.QIN:
+			if duet_mix<=.01:sound("qin_clean",lane,-11.,1.,166)
+			sound("cloth",lane,-19.6-5.*duet_mix,1.39,160)
 
 func _duck(depth:float,length:float):
 	if sfx_level>.001:score.duck(depth*minf(1.,sfx_level/.55),length)
@@ -573,25 +736,84 @@ func cue(kind:StringName,lane:int,where:Vector2,info:Dictionary):
 	# reflect, and accent levels intact. No change at zero dialogue volume.
 	var soft=4.8*minf(1.,speech_level/.55) if lines[1].playing or lines[2].playing else .0
 	match kind:
-		&"focus":sound("ready",lane,-19.,.84 if hero==R.BRIDE else .98+.04*hero,230)
+		&"focus":
+			if hero==R.QIN:sound("cloth",lane,-20.-.42*soft,1.18,190)
+			elif hero==R.BRIDE:sound("cloth",lane,-15.-.45*soft,1.22,230)
+			else:sound("ready",lane,-25. if hero==R.SWORD else -19.,.98+.04*hero,230)
 		&"tier":
-			if hero==R.SWORD and info.level==1:
-				# One unlooped steel resonance on the actual threshold tick.
-				# The other two tiers retain their own distinct cues.
-				sound("jian_hum",lane,-8.5-.52*soft)
-			else:sound("rank",lane,-14.,[1.,.83,1.,1.25][info.level])
+			if hero==R.SWORD:
+				# Let the held steel continue underneath short, distinct accents.
+				match info.level:
+					1:glint(lane,soft)
+					2:sound("jian_pair",lane,-12.6-.52*soft)
+					3:sound("jian_crest",lane,-12.6-.52*soft)
+			elif hero==R.BRIDE:
+				# One impulse per completed tier, including simultaneous holds.
+				sound("soul_bell",lane,-8.1-.42*soft,[1.,.83,.96,1.12][info.level])
+			elif hero==R.FORGE:
+				sound("rank",lane,-15.-.36*soft,[1.,.84,1.06,1.19][info.level])
+				if info.level==3:sound("embers",lane,-19.-soft,.94,390)
+			elif hero!=R.QIN:sound("rank",lane,-14.,[1.,.83,1.,1.25][info.level])
 		&"release":
-			if info.level==3:sound("guard",lane,-11.,.85)
+			if info.level==3 and hero!=R.QIN:sound("guard",lane,-11.,.85)
 		&"cast":
 			_duck(2.4,.37)
-			sound("art"+str(hero),lane,[-8.,-9.,-6.,-10.,-8.,-5.][hero]-.72*soft)
+			if hero==R.FORGE:
+				sound("art4",lane,-12.-.69*soft,[1.,1.16,.93,.78][info.level])
+			elif hero==R.QIN:
+				_duck(3.8,.78)
+			else:sound("art"+str(hero),lane,[-9.,-9.,-6.,-10.,-8.,-5.][hero]-(1.91 if hero==R.SWORD else .72)*soft)
 		&"shoot":
 			# Vary the attack without consuming a random number from Duel.
 			var step=(_clock(lane)/43+int(where.x))%7
-			sound("send"+str(hero),lane,SHOT_DB[hero]+.85*(step%3-1)-soft,.9+.039*step,111)
+			if hero==R.FORGE:
+				var beat=info.get("beat",0)
+				sound("send4",lane,SHOT_DB[hero]+[.0,.6,2.8][beat]-soft,[.99,1.17,.69][beat]+.005*step,87)
+			elif hero==R.QIN:
+				_pick(lane,where.x,soft)
+			else:sound("send"+str(hero),lane,SHOT_DB[hero]+.85*(step%3-1)-soft,.9+.039*step,111)
+		&"recall":sound("sheath",lane,-16.-soft,1.38,266)
+		&"stoke":
+			# A short breath below the tier chime, once per emission.
+			sound("embers",lane,-24.-soft,1.42+.06*sin(_clock(lane)*.013),209)
+		&"strike":
+			# A single contact accent per flower, independent of hit count.
+			if info.rank==D.ANVIL:
+				sound("iron",lane,-10.5-.57*soft,.94,158)
+				sound("crackle",lane,-14.-soft,1.21,176)
+			elif info.rank==D.KILN:
+				sound("gong",lane,-15.-soft,1.14,370)
+				sound("embers",lane,-13.5-soft,1.04,285)
+			elif info.rank==D.SUNDER:
+				sound("iron",lane,-10.-.6*soft,.69,126)
+				sound("strike",lane,-12.-soft,.78,109)
+			else:sound("strike",lane,-16.-.84*soft,.74 if info.get("hot",false) else .89,113)
+		&"temper":
+			if info.heavy:sound("iron",lane,-19.5-soft,1.49,337)
+			else:sound("strike",lane,-24.5-soft,1.64,113)
 		&"thunder":sound("crackle",lane,-12.,.71+.29*where.x/800.+.28*where.y/800.,76)
-		&"strum":sound("pluck",lane,-8.,[1.,1.125,1.5][posmod(info.note,3)])
-		&"launch":sound("ratchet",lane,-21.,1.32,148)
+		&"strum":
+			var n=posmod(info.note,3)
+			# A dry finger attack leaves space for the string's reply.
+			sound("qin_pick",lane,-11.-.58*soft-10.1*duet_mix,[1.,QIN_TONES[3],1.][n])
+		&"resonate":
+			# Only an actual contact rings out. Cooldown shots are dry.
+			var accent=info.level
+			var gain=-.58*soft-10.1*duet_mix
+			if accent==1:sound("qin_harmonic",lane,gain-9.5,QIN_TONES[3])
+			if accent==2:sound("qin_clean",lane,gain-7.5,1.)
+			if accent==3:
+				sound("qin_clean",lane,gain-10.,1.)
+				sound("qin_harmonic",lane,gain-11.,QIN_TONES[3])
+		&"pulse":
+			var open=info.get("level",0)>0
+			if open:_duck(2.7,.25)
+			var note=mini(2,info.get("stop",int(open)))
+			sound("qin_harmonic" if note<2 else "qin_pick",lane,[-12.,-10.8,-14.6][note]-.5*soft-5.*duet_mix,[1.,QIN_TONES[3],1.][note])
+		&"rally":sound("shell",lane,-8.-soft,1.2)
+		&"snare":
+			sound("cloth",lane,-10.-soft,1.49)
+			sound("shade",lane,-16.-soft,1.21)
 		&"soul_latch":sound("casket_clasp",lane,-13.5-soft,1.18)
 		&"soul_home":sound("casket_knock",lane,-9.8-soft,.93)
 		&"soul_shut":sound("casket_lid",lane,-10.5-soft,1.16)
@@ -628,11 +850,14 @@ func cue(kind:StringName,lane:int,where:Vector2,info:Dictionary):
 		&"bomb":
 			var sim=timeline.get_ref() if timeline else null
 			_guard(lane,hero,-1 if sim and sim.practice else info.get("ordinal",0))
-		&"shatter":
+		&"depart":
 			if info.get("style",-1)==R.SWORD:
 				sound("frost",lane,-11.-.51*soft,.79,249)
-			else:sound("iron",lane,-10.,.82,249)
-		&"counter":sound("iron",lane,-10.,.82,249)
+			elif info.get("style",-1)==R.BRIDE:
+				# Never silence the other lantern in a mirror match.
+				for v in voices:
+					if v.stream==BANK.veil_knock and v.bus=="Court"+str(lane):v.stop()
+				sound("veil_snuff",lane,-9.5-.34*soft)
 		&"fever",&"pickup":sound("pickup",lane,-8.,1. if kind==&"pickup" else .8,122)
 		&"moon":sound("moon",lane,-14.,.94,260)
 		&"send":
@@ -641,28 +866,73 @@ func cue(kind:StringName,lane:int,where:Vector2,info:Dictionary):
 		&"land":
 			if info.kind!=D.EXTRA:sound("fall",lane,-20. if info.kind==D.ORB else -15.,1.,162)
 		&"summon":
-			sound("birth",lane,-10.,[.84,.73,1.03,1.13,.97,.76][info.hero])
+			if info.hero==R.BRIDE:sound("veil_arrival",lane,-9.1-.47*soft)
+			elif info.hero==R.QIN:
+				pass # The committed piece starts the recording in present().
+			else:sound("birth",lane,-10.,[.84,.73,1.03,1.13,.97,.76][info.hero])
 			_duck(4.,.7)
 		&"death":sound("birth",lane,-7.,.72)
+		&"glass":sound("iron",lane,-18.2-soft,1.07+.086*info.hop,72)
 		&"volley":
 			if info.get("style",-1)==R.SWORD:
-				# One wind stroke for all five blades. No timer or lingering
-				# launch sound if a counter broke the peak during its draw.
+				# Each bank gets one wind stroke for its five blades.
 				sound("sword_wind",lane,-7.9-.56*soft,.878+where.x*.00022)
 				sound("cloth",lane,-15.3-.68*soft,1.54,220)
+			elif info.get("style",-1)==R.BRIDE:
+				sound("veil_open",lane,-11.6-.37*soft,.857+where.x*.00023)
+			elif info.get("style",-1)==R.SEAL:
+				sound("iron",lane,-12.4-.51*soft,.72,66)
+				sound("thunderclap",lane,-13.7-.57*soft,.91+where.x*.00024,185)
+			elif info.get("style",-1)==R.FORGE:
+				sound("rift",lane,-13.4-.58*soft,1.19,166)
+				sound("iron",lane,-15.-.58*soft,.88,108)
+			elif info.get("style",-1)==R.QIN:
+				# Keep the physical launch, never stack unrelated pitched samples.
+				sound("cloth",lane,-24.-soft,1.03,211)
 			else:sound("embers",lane,-19.,1.29)
 		&"aim":
 			if info.hero==R.SWORD:sound("rift",lane,-9.,.86,158)
 			elif info.hero==R.SEAL:sound("art2",lane,-10.,.75,162)
+			elif info.hero==R.QIN:sound("qin_harmonic",lane,-16.-soft,QIN_TONES[3],157)
 			else:sound("alarm",lane,-13.,.81,242)
 		&"prepare":
 			if info.get("style",-1)==R.SWORD:
-				sound("sheath",lane,-12.3-.32*soft,.94+where.x*.00021)
+				sound("sheath",lane,-20.3-.32*soft,.94+where.x*.00021)
 				sound("alarm",lane,-21.,.94,240)
+			elif info.get("style",-1)==R.BRIDE:
+				sound("veil_knock",lane,-10.7,1.012+where.x*.000056)
+			elif info.get("style",-1)==R.SEAL:
+				sound("gong",lane,-17.5,.78,230)
+			elif info.get("style",-1)==R.FORGE:
+				sound("gong",lane,-18.-soft,1.22,218)
+				sound("guard",lane,-18.-soft,1.07,220)
+			elif info.get("style",-1)==R.QIN:
+				var part=info.get("note",0)
+				sound("cloth",lane,-20.-soft,[.94,1.28,.81][part],137)
 			else:sound("alarm",lane,-15.,.94,240)
 		&"end":
 			_duck(6.,.58)
 			sound("gong",-1,-6.,.91 if info.result!=2 else .73)
+
+# Contact, the failed recovery, then the cut. The bell has to sound
+# BEFORE the foxes launch, and the strings slap one by one on the way up.
+func fumble(hero:int,before:float,now:float,hit:float,land:float):
+	if before<hit and now>=hit:
+		sound(["jian_draw","cloth","crackle","strike","iron","qin_press"][hero],-1,-12.,[1.34,1.54,1.18,1.22,1.28,.81][hero])
+	if hero==R.SWORD:
+		if before<1.31 and now>=1.31:sound("jian_pair",-1,-16.,1.29)
+		if before<2.19 and now>=2.19:sound("break",-1,-19.,1.43)
+	var reply=hit+(land-hit)*[.57,.39,.176,.473,.637,.407][hero]
+	if before<reply and now>=reply:
+		sound(["sheath","veil_open","thunderclap","soul_bell","sword_wind","break"][hero],-1,-13.,[1.61,1.35,1.22,1.36,.84,1.41][hero])
+	if hero==R.QIN:
+		for n in 3:
+			var ping=land-.458+n*.097
+			if before<ping and now>=ping:sound("pluck",-1,-17.,1.39-.271*n)
+	if before<land and now>=land:
+		sound(["frost","wave","fall","leaf","iron","qin_slide"][hero],-1,-10.,[.78,1.28,1.42,1.14,.71,1.5][hero])
+	if before<land+.268 and now>=land+.268:
+		sound(["cloth","casket_clasp","spark","leaf","ratchet","pluck"][hero],-1,-16.,[1.56,1.58,.74,1.44,1.12,.56][hero])
 
 func silence():
 	silent=true

@@ -1,6 +1,6 @@
 extends Node3D
 ## Screen-aligned at the impact point, independent of camera shake. This node
-## only draws. The five simulation stamps are the sole area damage owners.
+## only draws. The simulation owns both the five seals and the four strikes.
 const F=preload("res://rift/presentation/form.gd")
 const O=preload("res://rift/presentation/ornament.gd")
 const ARC=preload("res://rift/presentation/thunder.gdshader")
@@ -39,6 +39,17 @@ func _init(small=false,paper=true):
 static func light(age:float)->float:
 	if age<.0 or age>.199:return .0
 	return (1.-smoothstep(.0,.087,age))+.54*smoothstep(.061,.086,age)*(1.-smoothstep(.088,.195,age))
+
+# The leader comes from just beyond the upper edge. Narrow the arc near
+# the divider so lightning on one side cannot spill into the other lane.
+func fall(point:Vector2,age:float,seed_:float,low:bool,radius:float):
+	var height=maxf(2.88,point.y*.0127+.62)
+	var width=minf(3.55,.021*minf(point.x,800.-point.x))
+	bolt.position=Vector3(.0,.4766*height,.26)
+	bolt.scale=Vector3(width,height,1.)
+	var span=radius*.0328
+	field.scale=Vector3(span,span,1.)
+	discharge(age,seed_,low,1.25)
 
 func discharge(age:float,seed_:float,low:bool,strength=1.):
 	visible=age>=-.231 and age<=.365

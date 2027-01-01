@@ -6,6 +6,8 @@ const F=preload("res://rift/presentation/form.gd")
 const RELIC=preload("res://rift/models/wedding_party.glb")
 const LITTER=preload("res://rift/models/wedding_litter.glb")
 const BRUSH=preload("res://rift/presentation/wedding_silk.gdshader")
+const CARVING=preload("res://rift/presentation/sedan.gdshader")
+const PHOENIX=preload("res://rift/models/phoenix_silk.png")
 const WAKE=preload("res://rift/presentation/wraith_trail.gdshader")
 const D=preload("res://rift/game/duel.gd")
 const R=preload("res://rift/game/roster.gd")
@@ -25,6 +27,13 @@ var launch=Vector2.ZERO
 var stage=false
 var age=.0
 
+static func carriage_material(priority:int)->ShaderMaterial:
+	var finish=ShaderMaterial.new()
+	finish.shader=CARVING
+	finish.set_shader_parameter("brocade",PHOENIX)
+	finish.render_priority=priority
+	return finish
+
 func _init(field=false):
 	stage=field
 	name="HundredSpirits" if field else "FirstGuests"
@@ -34,7 +43,7 @@ func _init(field=false):
 	material.render_priority=-23 if field else 5
 	if field:
 		var carriage=LITTER.instantiate()
-		sedan=shape(carriage.get_node("Sedan").mesh,material)
+		sedan=shape(carriage.get_node("Sedan").mesh,carriage_material(-24))
 		carriage.free()
 		for j in 4:bearers.append(shape(source.get_node("Porter").mesh,material))
 		for j in PAIRS:
@@ -133,9 +142,9 @@ func flood(seconds:float,start:Vector2,hero_pos:Vector2,quiet:bool,portrait=fals
 	var air=smoothstep(.494,.955,t)
 	centre=start.lerp(Vector2(440.-79.*sweep,300.+147.*rush),air)
 	centre.y+=8.*sin(t*8.36)+14.*sin(t*4.67)
-	var spin=-.464+.911*smoothstep(.641,1.932,t)
-	var frame=Basis.from_euler(Vector3(.213+.016*sin(t*6.4),spin,.029*sin(t*7.8)))
-	var size=air*(.54+.788*rush+.15*smoothstep(.83,1.35,t))*(.91 if low else 1.)
+	var spin=-.762+.951*smoothstep(.92,2.37,t)
+	var frame=Basis.from_euler(Vector3(.179+.029*sin(t*6.4),spin,.035*sin(t*7.8)))
+	var size=air*(.61+.827*rush+.15*smoothstep(.83,1.35,t))*(.91 if low else 1.)
 	var light=faint*smoothstep(.567,.847,t)*hush
 	if portrait:
 		# Leave the canopy and face unobscured in the front portrait.
@@ -144,21 +153,7 @@ func flood(seconds:float,start:Vector2,hero_pos:Vector2,quiet:bool,portrait=fals
 		size*=.773
 		light*=.81
 	var point=plane(centre,-5.21)
-	reveal(sedan,point,frame,size,1.8,air,light,1.)
-	seats.clear()
-	for j in 4:
-		var s=1. if j%2 else -1.
-		var row=1. if j<2 else -1.
-		# Both bars are rigid. A short step rocks each outer shoulder about
-		# the pole instead of animating four disconnected figures.
-		var dock=Vector3(s*.635,.0,row*1.17)
-		var angle=.057*sin(12.17*t+j*2.13)
-		var lean=Basis.from_euler(Vector3(.076+.041*row,angle,-.052*s+angle))
-		var shoulder=Vector3(-s*.184,.856,.003)
-		var perch=point+frame*dock*size
-		seats.append(perch)
-		var feet=perch-frame*lean*shoulder*(size*.896)
-		reveal(bearers[j],feet,frame*lean,.896*size,j*.85,air,light*.963)
+	_carry(point,frame,size,air,light)
 	for i in souls.size():
 		var side=1. if i%2 else -1.
 		var row=floori(i/2.)
@@ -204,3 +199,41 @@ func flood(seconds:float,start:Vector2,hero_pos:Vector2,quiet:bool,portrait=fals
 		amplitude*=1.-near*.76
 		var z=-3.96-.087*row-.231*line
 		reveal(soul,plane(anchor,z),face,length_,i*1.426,part,amplitude*hush*(.90 if row<3 else .54))
+
+func _carry(point:Vector3,frame:Basis,size:float,air:float,light:float):
+	reveal(sedan,point,frame,size,1.8,air,light,1.)
+	seats.clear()
+	for j in 4:
+		var s=1. if j%2 else -1.
+		var row=1. if j<2 else -1.
+		# Both bars are rigid. A short step rocks each outer shoulder about
+		# the pole instead of animating four disconnected figures.
+		var dock=Vector3(s*.635,.0,row*1.17)
+		var angle=.057*sin(12.17*t+j*2.13)
+		var lean=Basis.from_euler(Vector3(.076+.041*row,angle,-.052*s+angle))
+		var shoulder=Vector3(-s*.184,.856,.003)
+		var perch=point+frame*dock*size
+		seats.append(perch)
+		var feet=perch-frame*lean*shoulder*(size*.896)
+		reveal(bearers[j],feet,frame*lean,.896*size,j*.85,air,light*.963)
+
+func crossing(clock:float,won:bool,quiet:bool):
+	# On victory the procession draws near. A defeat tips the entire
+	# party over, still attached to their poles, before the impact cut.
+	visible=true
+	t=clock+2.71
+	low=quiet
+	count=0
+	var march=smoothstep(.0,3.49,clock) if won else smoothstep(.46,1.16,clock)
+	var ride=sin(t*5.4)
+	var scale_=lerpf(.762,1.328,march) if won else lerpf(.88,.658,march)
+	var at=Vector2(248.-68.*march,449.+135.*march) if won else Vector2(575.+19.*march,466.+47.*march)
+	at.y+=4.*ride*scale_
+	var frame=Basis.from_euler(Vector3(.121,.544-.198*march if won else -.68,.024*ride+(.0 if won else 1.48*march)))
+	var ink=smoothstep(.02,.73 if won else .3,clock)*(.95 if won else .76)
+	var home=plane(at,.0)
+	_carry(home,frame,scale_,1.,ink)
+	for i in 4:
+		var side=1. if i%2 else -1.
+		var shift=Vector3(side*(1.092+.29*i),-.79+.17*i+.054*sin(4.*t+i),-1.65-i*.34)
+		reveal(souls[i],home+shift*scale_,frame,.733*scale_,1.7*i,1.,ink*.83)

@@ -91,7 +91,7 @@ func go():
 				var cmd={"move":Vector2.RIGHT.rotated(.047*k) if k%72<52 else Vector2(-1,0),"hold":k%141<goal,"bomb":take==3 and k%141==85}
 				if k%141==[99,93,107,125,55][take] and take in [1,2,4]:sim._hurt(p,3,D.ORB)
 				sim.advance([cmd,{}])
-				a.duel_pose(t,p,sim.pieces,1./60.)
+				a.duel_pose(t,p,sim.pieces,1./60.,sim.tick)
 				read_frame(a,true)
 			a.free()
 	print("Live: ",frames," frames. Peak wrist turn (degrees) ",peak_turn,". Displacement ",peak_jump)

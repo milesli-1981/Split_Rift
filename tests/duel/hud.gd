@@ -51,6 +51,37 @@ func verify_clear(image:Image,timer:bool):
 func same_ink(image:Image,baseline:Image,box:Rect2i):
 	return image.get_region(box).get_data()==baseline.get_region(box).get_data()
 
+func verify_aspect_rings():
+	var s=m.sim
+	var faces=[Rect2i(3,1,64,62),Rect2i(1533,1,64,62)]
+	var empty=await paint()
+	s.pilots[0].aspect_points=1
+	var marked=await paint()
+	check(not same_ink(marked,empty,faces[0]),"one mark appears on its owner's portrait")
+	check(same_ink(marked,empty,faces[1]),"no mark on the opponent")
+	# Insert two active bodies without the temporary entrance cards.
+	var bodies=[]
+	for side in 2:
+		var q=s.make(1-side,D.BOSS,Vector2(412,149))
+		q.style=s.pilots[side].hero
+		q.owner=side
+		q.life=10.
+		q.age=3.+side*2.
+		bodies.append(q)
+	var both=await paint()
+	verify_clear(both,true)
+	for side in 2:check(not same_ink(both,marked,faces[side]),"on-station clock "+str(side))
+	bodies[0].age+=2.
+	var later=await paint()
+	check(not same_ink(later,both,faces[0]),"first clock moved")
+	check(same_ink(later,both,faces[1]),"second clock stayed put")
+	s.pieces.erase(bodies[0])
+	var one=await paint()
+	check(same_ink(one,marked,faces[0]),"first owner's earned mark returns")
+	check(same_ink(one,later,faces[1]),"second clock survives first expiry")
+	s.pieces.erase(bodies[1])
+	s.pilots[0].aspect_points=0
+
 func verify_charge():
 	var players=m.sim.pilots
 	var previous=[players[0].pos,players[1].pos]
@@ -76,15 +107,35 @@ func verify_charge():
 			check(same_ink(image,baseline,Rect2i(x+edge-7,y-17,14,34)),"no charging arc beside")
 		check(painted(image,Rect2i(x-8,y-8,16,16))>90,"core preserved")
 		var bar=Rect2i(x-(67 if i==0 else 32),y+(72 if i==0 else -90),65,13)
-		var count=painted(image,bar)
-		check(count>220 and count<530,"compact bar and bottom-edge fallback")
+		check(same_ink(image,baseline,bar),"no floating meter at either edge")
+		var corner=Rect2i(66 if i==0 else 1389,35,145,20)
+		check(not same_ink(image,baseline,corner),"top gauge tracks charge even at zero qi")
+		check(same_ink(image,baseline,Rect2i(3 if i==0 else 1537,1,59,60)),"charge leaves the portrait rings alone")
 		p.charging=false
 		p.tier=0
 		p.charge=0.
 		p.pos=previous[i]
 		p.energy=30
 	image=await paint()
-	check(painted(image,Rect2i(333,592,65,13))==0,"bar gone on release")
+	check(painted(image,Rect2i(333,592,65,13))==0,"nothing drawn under the player on release")
+	check(same_ink(image,baseline,Rect2i(66,35,145,20)),"original qi tint restored on release")
+	var p=players[0]
+	p.charging=true
+	p.energy=30
+	var before=image
+	for stage in 3:
+		p.tier=stage
+		p.charge=D.R.CHARGE[p.hero]*(stage+.6)
+		var in_progress=await paint()
+		var zone=Rect2i(71+47*stage,36,44,17)
+		check(not same_ink(in_progress,before,zone),"moving front in segment "+str(stage+1))
+		p.tier=stage+1
+		p.charge=D.R.CHARGE[p.hero]*(stage+1.)
+		before=await paint()
+		check(not same_ink(before,in_progress,zone),"completed pip in segment "+str(stage+1))
+	p.tier=0
+	p.charge=.0
+	p.charging=false
 
 func verify_flames():
 	var sim=m.sim
@@ -118,12 +169,35 @@ func verify_flames():
 	check(image.get_pixel(796,181)==image.get_pixel(796,161),"no divider gem across a flame")
 	sim.pieces.clear()
 	var art=sim.make(1,D.EXTRA,Vector2(400,370))
+	art.style=D.R.SEAL
 	art.target=Vector2(400,D.ENTRY_Y)
 	art.flight=.6
 	art.transit=.3
 	image=await paint()
 	check(painted(image,Rect2i(1175,90,50,50))>25,"unblockable technique retains its warning")
 	check(image.get_pixel(796,181)!=image.get_pixel(796,161),"divider returns when clear")
+	art.style=D.R.SWORD
+	art.target=Vector2(534.,702.)
+	image=await paint()
+	check(painted(image,Rect2i(1294,670,80,64))==0,"3D tear has no second HUD marker")
+	art.pos=art.target
+	art.start=art.target
+	art.transit=0.
+	art.target=Vector2(534.,310.)
+	art.velocity=Vector2.UP*D.PURSUIT_SPEED
+	art.step=1
+	art.age=.22
+	image=await paint()
+	var trace=painted(image,Rect2i(1330,303,8,311))
+	check(trace>165 and trace<=4*311,"fine upward jade warning at actual lock, %d pixels"%trace)
+	var bright=.0
+	for x in range(1330,1338):
+		for y in range(303,614):bright=maxf(bright,image.get_pixel(x,y).a)
+	check(bright>.12 and bright<.8,"jade hint remains translucent, alpha %.3f"%bright)
+	check(painted(image,Rect2i(1304,303,25,311))==0 and painted(image,Rect2i(1339,303,25,311))==0,"no wide arrowhead")
+	art.age=.42
+	image=await paint()
+	check(painted(image,Rect2i(1330,303,8,311))==0,"warning gone at release")
 	sim.pieces.assign(prior)
 
 func run():
@@ -162,6 +236,7 @@ func run():
 		p.score=24000
 	var image=await paint()
 	verify_clear(image,true)
+	await verify_aspect_rings()
 	await verify_charge()
 	await verify_flames()
 	for i in 2:

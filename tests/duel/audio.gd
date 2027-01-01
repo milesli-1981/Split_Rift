@@ -36,10 +36,13 @@ func songs():
 	step()
 	check(score.music.selected()=="pines","menu music")
 	check(score.air.selected()=="ridge","mountain wind")
-	check(S.BANK.size()==60 and Score.SONGS.size()==14,"complete scene and weapon banks")
+	check(S.BANK.size()==80 and Score.SONGS.size()==14,"complete scene and weapon banks")
 	for key in S.BANK:
 		var v=S.BANK[key]
-		check(v is AudioStreamWAV and not v.stereo and v.get_length()>.05 and v.mix_rate==32000,"asset "+key)
+		if key=="qin_poem":
+			check(v is AudioStreamWAV and v.stereo and v.get_length()>9.94 and v.get_length()<=10. and v.mix_rate==48000 and v.loop_mode==AudioStreamWAV.LOOP_DISABLED,"single stereo chamber recording")
+		else:
+			check(v is AudioStreamWAV and not v.stereo and v.get_length()>.05 and v.mix_rate==32000,"asset "+key)
 	for key in Score.SONGS:
 		var v=Score.SONGS[key]
 		check(v is AudioStreamOggVorbis and v.get_length()>8.,"song "+key)
@@ -342,6 +345,104 @@ func review():
 	check(a.score.music.selected()=="homeward","replay exit")
 	m.menu()
 
+func steel():
+	for layer in [S.Swords.STEEL,S.Swords.EDGE]:
+		check(layer.stereo and layer.mix_rate==32000 and layer.format==AudioStreamWAV.FORMAT_16_BITS,"uncompressed spatial blades")
+		# Godot wraps before loop_end. The extra frame is the first stereo
+		# sample again so interpolation across the seam is continuous.
+		var size=200000 if layer==S.Swords.STEEL else 153600
+		check(layer.loop_mode==AudioStreamWAV.LOOP_FORWARD and layer.loop_begin==0 and layer.loop_end==size,"exact period")
+		var pcm=layer.data
+		check(pcm.size()==4*(size+1) and pcm.slice(-4)==pcm.slice(0,4),"interpolation guard frame")
+	check(S.Swords.STEEL.get_length()!=S.Swords.EDGE.get_length(),"independent periods")
+	m.menu()
+	m._pick(R.SWORD)
+	m.action("demo")
+	step(48)
+	check(a.preview.active and a.preview.players[1].bus=="Battle","menu charging")
+	m._pick(R.BRIDE)
+	check(not a.preview.active,"hero switch")
+	m._pick(R.SWORD)
+	m.action("study")
+	m.action("take2")
+	m.world.rate=2
+	step(12)
+	check(not a.preview.active,"no sound in the study lead-in")
+	step(63)
+	check(a.preview.active,"viewer follows hand")
+	m.world.playing=false
+	step()
+	check(a.preview.players[1].stream_paused,"frozen viewer")
+	m.world.seek(m.world.marker+.3)
+	m.world.playing=true
+	step(6)
+	check(not a.preview.active,"no hold beyond study release")
+	m.menu()
+	m.mode=1
+	m.left=R.SWORD
+	m.right=R.SWORD
+	m._start_match()
+	m.action("skip")
+	var sim=m.sim
+	sim.waves=false
+	var left=a.blades[0]
+	var right=a.blades[1]
+	sim.pilots[0].energy=30
+	sim.pilots[1].energy=0
+	var up={"fire":false}
+	var hold={"fire":false,"hold":true}
+	for i in 7:
+		sim.advance([hold,up])
+		a.present(D.STEP,m)
+	check(not left.active and not right.active,"tap cannot wake the blades")
+	sim.advance([up,up])
+	for i in 256:
+		sim.advance([hold,hold])
+		a.present(D.STEP,m)
+		if i==48:
+			check(left.active and right.active,"before the glint")
+			check(left.players[0].bus=="Lane0" and right.players[1].bus=="Lane1","independent lanes")
+		if i==82:
+			a.present(D.STEP,m,true)
+			check(left.players[0].stream_paused and right.players[1].stream_paused,"network or orientation freeze")
+			a.present(D.STEP,m)
+			check(not right.players[0].stream_paused and right.active,"resume without another trigger")
+	check(sim.pilots[1].tier==1 and right.active and right.level.y>.5 and left.level.y>right.level.y,"remain live at cap, brighter at higher ranks")
+	for v in right.players:check(v.playing,"voices protected from attack pool")
+	sim._hurt(sim.pilots[1],1,D.BOLT)
+	for i in 5:
+		sim.advance([hold,up])
+		a.present(D.STEP,m)
+	check(left.active and not right.active,"injury cancels only the affected side")
+	a.mix(.6,.0)
+	check(not left.active and not a.peaks[1].active and not left.players[0].playing,"effects mute")
+	a.mix(.6,.7)
+	a.present(D.STEP,m)
+	check(left.active,"unmute during hold")
+	a.rewind()
+	check(not left.active and not right.active,"seek clears both beds")
+	for i in 12:a.present(D.STEP,m)
+	check(left.active,"rebuild held pose from current tick")
+	for i in 5:
+		sim.advance([up,up])
+		a.present(D.STEP,m)
+	check(not left.active and sim.pilots[0].cast_level==3,"quiet gap before contact")
+	for i in 70:
+		sim.advance([up,up])
+		a.present(D.STEP,m)
+	check(a.peaks[1].active and a.peaks[1].players[1].bus=="Lane1" and a.peaks[1].level.y>.2,"peak answers on receiving side")
+	sim.summon(sim.pilots[1])
+	a.present(D.STEP,m)
+	check(a.peaks[1].active and not a.peaks[0].active,"an opposing summon never silences the draw")
+	var opposite=sim.manifestation(1)
+	opposite.age=.91
+	for i in 2:
+		sim.advance([up,up])
+		a.present(D.STEP,m)
+	check(a.peaks[0].active and a.peaks[1].active and a.peaks[0].players[1].bus=="Lane0","both peaks draw independently")
+	m.menu()
+	check(not a.preview.active and a.active_empty(),"no residual sword bed")
+
 func peak():
 	var sim=D.new()
 	sim.waves=false
@@ -362,7 +463,51 @@ func peak():
 	check(a.head==(mark+2)%a.voices.size(),"one wind and one cloth for all five blades")
 	var broken=a.head
 	sim.summon(sim.pilots[1])
-	check(a.voices[broken].stream==S.BANK.frost,"mist and stone on counter")
+	check(a.voices[broken].stream==S.BANK.veil_arrival,"opposing arrival")
+	var mountain=sim.manifestation(0)
+	mountain.age=mountain.life-D.STEP
+	broken=a.head
+	sim.advance(idle)
+	check(a.voices[broken].stream==S.BANK.frost,"mist and stone at expiry")
+	a.rewind()
+
+func mourning():
+	var sim=D.new(D.R.BRIDE,D.R.BEAST,1,734)
+	sim.waves=false
+	sim.practice=true
+	sim.passive=true
+	a.mix(.6,.7)
+	a.follow(sim)
+	var idle=[{"fire":false},{"fire":false}]
+	for k in 2:
+		a.rewind()
+		var first=a.head
+		sim.summon(sim.pilots[0])
+		check(a.voices[first].stream==S.BANK.veil_arrival and a.voices[first].bus=="Court1","arrival on the defending bank")
+		var hand=a.head
+		for i in 54:sim.advance(idle)
+		check(a.voices[hand].stream==S.BANK.veil_knock and a.voices[hand].bus=="Court1","knock on the sealed lamp")
+		check(S.BANK.veil_knock.get_length()/a.voices[hand].pitch_scale<=D.WINDUP,"knock fits warning")
+		var next=a.head
+		if k==0:
+			for i in 26:sim.advance(idle)
+			check(a.head==next,"no chime before release")
+			sim.advance(idle)
+			check(a.voices[next].stream==S.BANK.veil_open and a.voices[next].bus=="Court1","paper opens on volley")
+			check(a.head==(next+1)%a.voices.size(),"one chime for all seven petals")
+		var broken=a.head
+		sim.summon(sim.pilots[1])
+		if k==0:check(a.voices[broken].stream==S.BANK.birth,"other bank enters independently")
+		var lamp=sim.manifestation(0)
+		check(lamp!=null,"opposing summon cannot put out lamp")
+		lamp.age=lamp.life-D.STEP
+		broken=a.head
+		sim.advance(idle)
+		check(a.voices[broken].stream==S.BANK.veil_snuff and a.voices[broken].bus=="Court1","lamp fades on its own bank")
+		check(not a.voices[hand].playing,"no further knocks after expiry")
+		var other=sim.manifestation(1)
+		other.age=other.life-D.STEP
+		sim.advance(idle)
 	a.rewind()
 
 func bell():
@@ -411,6 +556,8 @@ func run():
 	fireball()
 	review()
 	peak()
+	mourning()
+	steel()
 	bell()
 	a.silence()
 	var end=Time.get_ticks_msec()+300

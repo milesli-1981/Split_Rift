@@ -76,10 +76,13 @@ func carry(q:D.Piece,low:bool):
 	transform=Transform3D(rot.scaled_local(Vector3(size,size,1.)),Vector3.ZERO)
 	var dye:Color=R.COLORS[q.style].srgb_to_linear()
 	var power=.71 if low else 1.
+	# The Bride has a real silk tether and her own moving fire core.
+	# Keep the short transfer accents behind the bud, without a second wake.
+	if q.style==R.BRIDE:power*=.22*smoothstep(.07,.22,t)*smoothstep(.0,.16,q.transit)
 	if not incoming:power*=1.-smoothstep(.0,.155,q.age)
 	set_instance_shader_parameter("owner_tint",Vector4(dye.r,dye.g,dye.b,power))
 	set_instance_shader_parameter("phase",t+fmod(q.uid*.217,TAU))
-	if not low and t>.012 and incoming:
+	if not low and t>.012 and incoming and q.style!=R.BRIDE:
 		_plume(q,.19,t+q.uid*.017,4,.76,t)
 		wake.set_instance_shader_parameter("inheritance",Vector3(dye.r,dye.g,dye.b))
 		wake.set_instance_shader_parameter("breath",Vector2(.76,smoothstep(.0,.071,t)*smoothstep(.0,.093,q.transit)))

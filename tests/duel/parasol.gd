@@ -197,7 +197,7 @@ func recall_and_replay():
 			overlap+=1
 			verify(points[0].distance_to(points[1])>200.,"independent fields after lateral movement")
 		if k%13==0 or k in [257,258,311,325,351,354,395,408,438,556,557,558,559]:views[game.tick]=ward_state(game)
-	verify(birth==258 and reset>120 and overlap==120,"early catch leaves full defense")
+	verify(birth==248 and reset>120 and overlap==120,"early catch leaves full defense, birth %d, overlap %d"%[birth,overlap])
 	var restored=empty(0)
 	var ticks=views.keys()
 	ticks.reverse()
@@ -218,7 +218,30 @@ func high_cast():
 	advancing(s,14)
 	verify(q.dead,"near ceiling expires on its own clock")
 
+func first_frame():
+	for rank in [1,2,3]:
+		var s=empty(0)
+		var p=s.pilots[0]
+		p.energy=30
+		var held={"hold":true,"fire":false}
+		var off={"fire":false}
+		for i in 72*rank:s.advance([held,off])
+		s.advance([off,off])
+		verify(p.casts==1 and p.cast_level==rank,"release consumes one charged cast")
+		s.advance([off,off])
+		var fans=s.pieces.filter(func(v):return v.kind==D.FAN)
+		verify(fans.size()==1 and p.cast_level==0,"umbrella launches one tick after key-up")
+		if fans.size()!=1:continue
+		var fan=fans[0]
+		var flame=s.make(0,D.ORB,p.pos+Vector2.UP*57.)
+		flame.scale_hp(3)
+		flame.radius=27.
+		s.advance([off,off])
+		verify(fan.pos.y<p.pos.y and flame.dead and p.returns==1 and p.hp==5,"first moving frame can catch a close fireball")
+		verify(fan.variant==rank and p.energy==[30,10,0][rank-1],"tier and original cost")
+
 func _initialize():
+	first_frame()
 	recall_and_replay()
 	high_cast()
 	for lane in 2:

@@ -24,7 +24,7 @@ func check(ok,label:String):
 		if errors<=16:printerr("FAIL ",label)
 
 func record(kind,side,_pos,info):
-	if kind in [&"prepare",&"volley",&"shatter"]:
+	if kind in [&"prepare",&"volley"]:
 		events.append([kind,side,info.get("style",-1)])
 
 func duel(side:int)->D:
@@ -53,7 +53,7 @@ func volleys(side:int,defender:Vector2,low:bool):
 	var p=sim.pilots[1-side]
 	p.pos=defender
 	var q=sim.pieces[0]
-	check(q.side==1-side and q.radius==53 and q.hp==17 and q.life==10.,"boss stats")
+	check(q.side==1-side and q.radius==53 and q.hp==0 and q.life==10.,"boss stats")
 	var view=Item.new(q)
 	root.add_child(view)
 	var swords=view.icon.mountain.swords
@@ -126,36 +126,32 @@ func volleys(side:int,defender:Vector2,low:bool):
 	for b in bolts:b.free()
 	view.free()
 
-func interrupted(counter:bool):
+func uninterrupted(paired:bool):
 	events.clear()
 	var sim=duel(0)
 	var q=sim.pieces[0]
-	var world=Battle.new(sim,0,counter)
+	var world=Battle.new(sim,0,paired)
 	root.add_child(world)
-	for i in 83 if counter else 64:sim.advance(IDLE)
+	for i in 64:sim.advance(IDLE)
 	world.present(sim.time)
-	check(world.views.has(q.uid),"live summit before interruption")
-	if counter:
-		sim.summon(sim.pilots[1])
-	else:
-		sim._hit(q,16,sim.pilots[1],0)
-		check(not q.dead and q.hp==1 and q.flash>.0,"hurt while drawing")
-		sim._hit(q,1,sim.pilots[1],0)
-		check(sim.pilots[1].score==1500,"normal kill reward")
-	sim.advance(IDLE)
+	check(world.views.has(q.uid),"live summit before contact")
+	if paired:sim.summon(sim.pilots[1])
+	sim._hit(q,1700,sim.pilots[1],0)
+	check(not q.dead and q.hp==0 and q.flash==.0 and sim.pilots[1].score==0,"no damage or reward")
+	for i in 17:sim.advance(IDLE)
+	world.present(.28)
+	check(world.views.has(q.uid) and q.step==1,"mountain completes its draw")
+	check(events[-1]==[&"volley",1,R.SWORD],"no missing volley")
+	check(not world.parting_mist[1],"no mist during attack")
+	for i in range(sim.tick,600):sim.advance(IDLE)
 	world.present(D.STEP)
-	check(q.dead and not world.views.has(q.uid),"remove mountain on interruption")
-	check(events[-1]==[&"shatter",1,R.SWORD],"sword-specific shatter")
-	check(world.parting_mist and world.parting_mist.visible,"mist only at the broken summit")
-	var live=0
-	for i in 48:
-		sim.advance(IDLE)
-		for o in sim.pieces:
-			if o.kind in [D.BOLT,D.BOSS]:live+=1
-	check(live==0,"no stray volley")
-	if counter:world.jump_to(.0)
+	check(q.dead and not world.views.has(q.uid),"summit leaves at ten seconds")
+	check(world.parting_mist[1] and world.parting_mist[1].visible,"mist at departure")
+	if paired:
+		check(sim.manifestation(1)!=null,"other bank remains")
+		world.jump_to(.0)
 	else:world.present(.8)
-	check(not world.parting_mist.visible,"no ghost after fade or seek")
+	check(not world.parting_mist[1].visible,"no ghost after fade or seek")
 	world.free()
 
 func run():
@@ -168,8 +164,8 @@ func run():
 		await process_frame
 	check(min_gap>6.,"projected centre lines remain separate")
 	check(paired==420,"covered both lanes and all slots")
-	interrupted(false)
-	interrupted(true)
+	uninterrupted(false)
+	uninterrupted(true)
 	await process_frame
 	print("Sword peak ",checks," checks, ",errors," errors, ",paired," handoffs. Max jump px ",max_jump,"; min gap px ",min_gap)
 	quit(1 if errors else 0)

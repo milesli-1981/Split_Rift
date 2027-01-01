@@ -138,7 +138,9 @@ func _held(a,h:float,coil:float,loose=.0,drift=.0,phase=.0):
 		var lag:float=[-.022,.0,.022,.036,.048][f]
 		var u=h-lag
 		var free=smoothstep(.126,.49,u)*(1.-smoothstep(1.76,2.119,u))
-		var spread=smoothstep(-.178,.017,u)*(1.-smoothstep(2.311-.02*f,2.517-.027*f,u))
+		# With no extra wind-up the opening belongs to the departure.
+		# The thumb starts on key-up. Each finger uncurls as the shaft leaves.
+		var spread=smoothstep(.022-R.RELEASE[R.BRIDE],.171,u)*(1.-smoothstep(2.311-.02*f,2.517-.027*f,u))
 		if loose>.0:
 			# A live interruption recalls the canopy before the fingers close.
 			var window=smoothstep(-.226+lag,.011,phase)*(1.-smoothstep(2.315,2.604+lag,phase))

@@ -42,8 +42,11 @@ func go():
 			m._process(1./30.)
 			if m.screen=="result":break
 			if i%40==0:await process_frame
-		# Ticket 3, standard difficulty. The first peak speeds up swords on tick 847.
-		if not (m.screen=="result" and m.sim.outcome==1 and m.sim.tick==3789 and m.sim.pilots[1].hp==1):
+		# Recorded on the unmodified 1.4.31 Windows build. Ticket 3
+		# (seed 405) ends on tick 1362 with the bride at full health.
+		var expected_match=m.sim.sim_seed==405 and m.left==R.SWORD and m.right==R.BRIDE and m.level==1
+		var expected_hp=m.sim.pilots[0].hp==0 and m.sim.pilots[1].hp==5
+		if not (expected_match and expected_hp and m.screen=="result" and m.sim.outcome==1 and m.sim.tick==1362):
 			printerr("Unexpected watch result ",m.screen," ",m.sim.tick," ",m.sim.outcome," right hp ",m.sim.pilots[1].hp)
 			quit(1)
 			return

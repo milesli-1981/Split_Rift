@@ -2,10 +2,13 @@ extends "res://rift/ui/ink.gd"
 ## A continuous painted character sheet. Buttons and portraits use the same
 ## coordinates as mouse hit testing, touch and the keyboard focus order.
 const Realm=preload("res://rift/stages/realm.gd")
+const MenuTips=preload("res://rift/ui/menu_tips.gd")
+const MODE_LABELS=["单人","双人","试炼","演武"]
 const MEDALS=["壹","贰","叁"]
 const NUMBERS=["一","二","三","四","五","六"]
 const PETAL_SHAPE=[Vector2(-.91,-.07),Vector2(-.46,-.44),Vector2(.36,-.53),Vector2(.87,-.15),Vector2(.68,.24),Vector2(.13,.50),Vector2(-.39,.35)]
 const PIGMENTS=[Color("305155"),Color("643432"),Color("6a5334"),Color("51583d"),Color("263c4d"),Color("574555")]
+var menu_tips=MenuTips.new()
 
 func _petals():
 	if app.reduced:return
@@ -37,42 +40,82 @@ func _selection():
 	_description(who)
 	_lineup()
 	_below()
+	var hint=menu_tips.visible_id(self) if app.modal=="" and app.message_time<=0 and not menu_tips.show_notes(app) else ""
+	# Reserve the trait line for long notes. Both preview buttons, the
+	# opponent and the current player's selection stay visible and usable.
+	var inline_note=hint in ["arts","bomb_card","stage-","stage+"] or (hint=="start" and app.mode==1)
+	if not inline_note:
+		_trait(1050,466,"身法",float(R.SPEED[who])/550.)
+		_trait(1212,466,"射速",.13/float(R.FIRE[who]))
+		_trait(1374,466,"聚气",1.15/float(R.CHARGE[who]))
 	if app.message_time>0:
 		swoosh(Rect2(353,631,676,81),Color(DEEP,.94),-.007,true)
 		txt(app.message,405,674,575,20,PAPER,1)
+	elif hint!="":_menu_tip(hint,inline_note)
+
+func _menu_tip(id:String,inline_note:bool):
+	var words=menu_tips.content(app,id)
+	if words.is_empty():return
+	for item in hits:
+		if item[0]!=id:continue
+		var box:Rect2=item[1]
+		var text_w=ceilf(typeface.get_string_size(words[0],HORIZONTAL_ALIGNMENT_LEFT,-1,20).x)
+		var key_w=ceilf(typeface.get_string_size(words[1],HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)
+		var w=text_w+40.+(key_w+32. if key_w else .0)
+		var above=box.get_center().y>640.
+		var p=Vector2(box.get_center().x,box.position.y-38. if above else box.end.y+38.)
+		if inline_note:p=Vector2(1285,466)
+		elif id.begins_with("pick"):p=Vector2(box.end.x+w*.5+16.,box.get_center().y)
+		elif id=="turn":p=Vector2(881,156)
+		elif id=="watch":p.x=1118.-w*.5
+		p.x=clampf(p.x,16.+w*.5,1584.-w*.5)
+		var b=Rect2((p-Vector2(w*.5,24)).round(),Vector2(w,48))
+		pad(b,Color(DEEP,.97),Color(BRASS,.93),6.)
+		if id!="turn" and not inline_note:
+			var at=Vector2(b.position.x,p.y) if id.begins_with("pick") else Vector2(clampf(box.get_center().x,b.position.x+15,b.end.x-15),p.y+(24 if above else -24))
+			diamond(at,5.5,BRASS)
+		txt(words[0],b.position.x+19,p.y,text_w+2,20,BONE,1)
+		if key_w:
+			var x=b.position.x+36.+text_w
+			draw_line(Vector2(x,p.y-10),Vector2(x,p.y+10),Color(BRASS,.58),1.2,true)
+			txt(words[1],x+15,p.y,key_w+2,19,GOLD,1)
+		return
+
+func _note_button(p:Vector2,large:bool=false):
+	var r=42. if large else 32.
+	region("moves",Rect2(p-Vector2.ONE*r,Vector2.ONE*r*2.))
+	var c=OXIDE if app.ui.menu_tips.show_notes(app) else STONE
+	arc_ink(p,r*.6,c,-.18)
+	draw_circle(p+Vector2.UP*r*.25,r*.078,c,true,-1,true)
+	draw_line(p-Vector2.DOWN*r*.05,p+Vector2.DOWN*r*.32,c,r*.105,true)
 
 func _top():
 	swoosh(Rect2(-111,-9,470,146),Color(DEEP,.94),-.044)
 	swoosh(Rect2(-83,6,428,123),Color(SOOT,.69),.01,true)
-	txt("裂隙斗法",36,56,268,60,BONE,0,CALLIG)
-	stamp(Rect2(279,34,35,42),"界")
-	txt("S  P  L  I  T     R  I  F  T",50,99,220,14,GOLD,1,latin)
+	txt("裂隙斗法",36,64,268,60,BONE,0,CALLIG)
+	stamp(Rect2(279,43,35,42),"界")
 	# A translucent strip of paper keeps branch tips out of the mode labels.
 	swoosh(Rect2(354,0,860,119),Color(BONE,.75),-.006,true)
 	swoosh(Rect2(367,11,790,94),Color(BONE,.52),.011,true)
 	for i in 4:
-		var box=Rect2(421+i*174,25,167,65)
+		var box=Rect2(431+i*174,25,147,65)
 		var hot=region("mode"+str(i),box)
 		var chosen=app.mode==i
 		if chosen:
-			swoosh(box.grow_individual(27,13,27,11),OXIDE,-.055)
-			swoosh(box.grow_individual(19,9,19,7),Color(OXIDE,.77),-.014)
+			swoosh(box.grow_individual(13,13,13,11),OXIDE,-.055)
+			swoosh(box.grow_individual(6,9,6,7),Color(OXIDE,.77),-.014)
 		elif hot:
 			swoosh(box.grow(9),Color(CINNABAR,.14),-.03)
-		txt(R.MODES[i],box.position.x,57,167,31 if chosen else 28,BONE if chosen else (OXIDE if hot else SOOT),1,CALLIG)
+		txt(MODE_LABELS[i],box.position.x,57,box.size.x,36 if chosen else 32,BONE if chosen else (OXIDE if hot else SOOT),1,CALLIG)
 		if i<3 and app.mode not in [i,i+1]:
-			diamond(Vector2(box.end.x+5,57),3,COPPER)
+			diamond(Vector2(box.end.x+13,57),3,COPPER)
 	button("lan",Rect2(1127,32,119,49),"手机对战",false,23)
-	if not app.handset:txt("F6",1127,96,119,15,SOOT,1,latin)
 	for i in 4:
 		var p=Vector2(1295+i*79,55)
-		var hot=region(["lesson","help","settings","quit"][i],Rect2(p-Vector2(34,29),Vector2(68,82)))
+		var hot=region(["lesson","help","settings","quit"][i],Rect2(p-Vector2(34,32),Vector2(68,64)))
 		var c=OXIDE if hot else SOOT
 		if hot:arc_ink(p,25,Color(CINNABAR,.82),-.9)
 		_glyph(i,p,c)
-		txt(["入门","玩法","设置","退出"][i],p.x-34,92,68,17,c,1)
-		if hot and app.modal=="" and (i in [0,1] or (i==3 and app.selecting==0)):
-			txt(["F1","H","","Esc"][i],p.x-34,117,68,16,OXIDE,1,latin)
 
 func _glyph(idx:int,p:Vector2,c:Color):
 	match idx:
@@ -120,32 +163,22 @@ func _portfolio(who:int):
 			coords.append(Vector2(.5,.477)+corner*.466)
 		draw_colored_polygon(vertices,Color.WHITE if picked or hot else Color(.82,.85,.84),coords,PORTRAITS[i])
 		diamond(p,r-3.,Color(BONE,.64 if picked else .33),1.)
-		if hot and not picked:
-			swoosh(Rect2(p.x-81,p.y+14,162,52),Color(DEEP,.94),-.025,true)
-			txt(R.NAMES[i],p.x-72,p.y+42,144,24,PAPER,1,CALLIG)
 		if app.mode==2 and app.clears[i]>=0:
 			stamp(Rect2(p+Vector2(40,-67),Vector2(38,42)),MEDALS[app.clears[i]])
 		if app.mode==1 and app.selecting==1 and app.left==i:
 			stamp(Rect2(p+Vector2(40,-67),Vector2(38,42)),"壹")
-	swoosh(Rect2(-92,751,472,140),Color(DEEP,.73),-.044,true)
-	var caption="选择角色" if app.mode!=1 else ("一号选角" if app.selecting==0 else "二号选角")
-	txt(caption,53,795,147,32,BONE,0,CALLIG)
-	if not app.handset:txt("A   /   D",207,797,103,20,GOLD,0,latin)
-	elif app.choice() in [R.BRIDE,R.SWORD]:
-		var bride=app.choice()==R.BRIDE
-		region("lanterns" if bride else "sword_focus",Rect2(211,756,137,64))
-		txt("收魂" if bride else "破界",209,793,140,30,GOLD,1,CALLIG)
 	if app.mode==2 and app.checkpoint>0:
-		var btn=Rect2(33,822,335,56)
+		var btn=Rect2(33,792,335,62)
 		var hot=region("load",btn)
 		swoosh(btn.grow(15),CINNABAR if hot else OXIDE,-.03,true)
-		txt("续战   "+R.NAMES[app.progress[1]]+"  ·  第"+NUMBERS[app.checkpoint]+"关",33,850,335,21,PAPER,1)
-	else:
+		txt("续战   "+R.NAMES[app.progress[1]]+"  ·  第"+NUMBERS[app.checkpoint]+"关",33,823,335,23,PAPER,1)
+	elif app.mode in [0,2]:
 		var trial=app.mode==2
 		var score=app.trial_record if trial else app.record
-		if score>0:txt(("试炼最高" if trial else "最佳战绩")+"     "+str(score),55,840,320,19,PAPER)
-		elif app.handset:txt("点按头像换人",55,837,322,22,Color(PAPER,.9))
-		else:txt("数字键  1 – 6  快选",55,837,322,18,Color(PAPER,.9))
+		if score>0:
+			swoosh(Rect2(-76,780,392,89),Color(DEEP,.83),-.044,true)
+			txt("最高",46,822,76,25,GOLD,0,CALLIG)
+			txt(str(score),123,822,170,25,BONE,0,latin)
 
 func _description(who:int):
 	var x=1050.
@@ -155,25 +188,26 @@ func _description(who:int):
 	txt(name_,x-9,201,442,fs,SOOT,0,CALLIG)
 	stamp(Rect2(x+width_+13,140,40,121),R.TITLES[who],OXIDE,.046)
 	paper_rule(x,279,464)
-	var mark=Vector2(x+34,333)
-	arc_ink(mark,33,SOOT,-.81)
-	_skill(mark,who,OXIDE)
-	txt(R.SKILLS[who],x+88,314,355,33,OXIDE,0,CALLIG)
-	var one=R.DESC[who].trim_suffix("。")
-	var pt=20
-	while pt>16 and typeface.get_string_size(one,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>390.:pt-=1
-	txt(one,x+88,350,394,pt,SOOT)
-	var area=Rect2(x+1.,376.,465.,57.)
-	var hover=region("bomb_card",area)
-	swoosh(Rect2(x-13.,376.,130.,56.),CINNABAR if hover else OXIDE,-.021,true)
-	var key="O" if app.mode==1 and app.selecting==1 else "X"
-	txt("大招" if app.handset else key+"  大招",x+3,404,98,26 if app.handset else 23,BONE,1,CALLIG)
-	txt(R.BOMBS[who],x+113,404,155,33,CINNABAR if hover else OXIDE,0,CALLIG)
-	txt("清场  ·  无敌 3 秒",x+274,404,186,21,SOOT,2)
-	_trait(x,463,"身法",float(R.SPEED[who])/550.)
-	_trait(x+162,463,"射速",.13/float(R.FIRE[who]))
-	_trait(x+324,463,"聚气",1.15/float(R.CHARGE[who]))
+	_move_row(x,326,who,false)
+	_move_row(x,402,who,true)
+	if app.handset or app.touch_ui:_note_button(Vector2(x+437,211))
 	paper_rule(x,503,470)
+
+func _move_row(x:float,y:float,who:int,bomb:bool):
+	var hot=region("bomb_card" if bomb else "arts",Rect2(x,y-35,470,70))
+	var mark=Vector2(x+34,y)
+	var ink=CINNABAR if hot else (OXIDE if bomb else DEEP)
+	arc_ink(mark,29,ink,-.81)
+	if bomb:txt("绝",x+4,y,60,35,ink,1,CALLIG)
+	else:_skill(mark,who,ink)
+	var notes=menu_tips.show_notes(app)
+	txt(R.BOMBS[who] if bomb else R.SKILLS[who],x+88,y-13 if notes else y,240,28 if notes else 35,ink,0,CALLIG)
+	if notes:txt(menu_tips.note(who,bomb),x+88,y+16,246,20,SOOT)
+	var b=Rect2(x+344,y-24,125,48)
+	swoosh(b.grow(6 if hot else 3),ink,-.025,true)
+	var p=Vector2(x+373,y)
+	draw_colored_polygon(PackedVector2Array([p+Vector2(-4,-7),p+Vector2(7,0),p+Vector2(-4,7)]),GOLD)
+	txt("大招" if bomb else "试招",x+386,y,67,25,BONE,1,CALLIG)
 
 func _skill(p:Vector2,who:int,c:Color):
 	# The six insignia share a seal ring, but are readable at thumbnail size.
@@ -214,12 +248,15 @@ func _skill(p:Vector2,who:int,c:Color):
 				blade(p+Vector2(d*14,-4),p+Vector2(d*3,4),2.,BONE)
 			diamond(p+Vector2(0,-6),3,BONE)
 		R.FORGE:
-			for i in 9:
-				var v=Vector2.from_angle(i*TAU/9)
-				draw_line(p+v*14.,p+v*21.,c,6.,true)
-			draw_arc(p,14.,.0,TAU,33,c,4.,true)
-			diamond(p,9,c,1.8)
-			diamond(p,4,c)
+			# Heavy square head above a wrapped handle, visible at icon size.
+			draw_set_transform(p,.62)
+			draw_line(Vector2(0,-9),Vector2(0,20),c,5.,true)
+			draw_line(Vector2(-4,17),Vector2(4,17),c,3.,true)
+			draw_rect(Rect2(-14,-15,28,13),c)
+			for d in [-1.,1.]:
+				draw_rect(Rect2(d*15.-2.,-17,4,17),c)
+			diamond(Vector2(0,-8),5,BONE)
+			draw_set_transform(Vector2.ZERO)
 		R.QIN:
 			for i in 5:
 				var q=p+Vector2(1.,3.2)*(i-2)
@@ -280,7 +317,13 @@ func _lineup():
 			elif hot:swoosh(b.grow(8),Color(CINNABAR,.15),-.04)
 			txt(R.DIFFICULTIES[i],b.position.x,702,123,26,PAPER if picked else (OXIDE if hot else SOOT),1,CALLIG)
 	else:
-		txt("各控一侧，左手移动，右手出招" if app.handset else "1P   WASD / 空格 / X      2P   IJKL / U / O",x,702,478,23 if app.handset else 19,STONE,1)
+		# Keep the current player visible even with the controls tucked away.
+		for i in 2:
+			var active=i==app.selecting
+			var cx=x+118+i*234
+			if active:swoosh(Rect2(cx-90,668,180,68),OXIDE,-.035)
+			txt("一号选角" if i==0 else "二号选角",cx-88,702,176,26,PAPER if active else STONE,1,CALLIG)
+		_chevron(Vector2(x+235,702),1,COPPER)
 
 func _chevron(p:Vector2,d:int,col:Color):
 	var end_=p+Vector2(5*d,0)
@@ -288,27 +331,25 @@ func _chevron(p:Vector2,d:int,col:Color):
 	blade(end_,p+Vector2(-5*d,12),2.3,col)
 
 func _below():
-	for i in 4:
-		var b=Rect2(372+i*159,783,141,65)
-		var hot=region(["demo","study","ultimate","flight"][i],b)
-		swoosh(b.grow_individual(17,10,17,11),Color(OXIDE if hot or i==2 else DEEP,.94),-.042,true)
-		txt(["试演","观招","看大招","试飞"][i],b.position.x+2,817,137 if app.handset else 90,31 if app.handset else 26,BONE,1,CALLIG)
-		if not app.handset:txt(["空格","V","F3","F5"][i],b.position.x+88,817,47,17,GOLD,1,typeface if i==0 else latin)
-	swoosh(Rect2(523,852,353,47),Color(BONE,.88),-.014,true)
-	var a=Vector2(610,877)
-	draw_set_transform(a,.0,Vector2(1.,.37))
-	draw_arc(Vector2.ZERO,18.,-1.06,PI*1.41,27,STONE,2.4,true)
-	draw_set_transform(Vector2.ZERO)
-	blade(a+Vector2(7,-10),a+Vector2(14,-5),2.,STONE)
-	txt("拖动人物可旋转",636,876,218,18,STONE,0)
-	var label=["开始对决","确认一号角色" if app.selecting==0 else "双人开战","挑战五关","进入演武场"][app.mode]
+	var sword=app.choice()==R.SWORD
+	var extra=sword or (app.handset and app.choice()==R.BRIDE)
+	var count=4 if extra else 3
+	var span_=count*146.
+	var left=684.-span_*.5
+	swoosh(Rect2(left-41,778,span_+82,94),Color(DEEP,.95),-.014,true)
+	for i in count:
+		var b=Rect2(left+146.*i,786,146,76)
+		var hot=region(["demo","study","flight","sword_focus" if sword else "lanterns"][i],b)
+		if i>0:diamond(Vector2(b.position.x,824),3.5,BRASS)
+		if hot:swoosh(b.grow(-6.),OXIDE,-.03,true)
+		txt(["试演","观招","试飞","试剑" if sword else "收魂"][i],b.position.x,824,146,29,GOLD if hot else BONE,1,CALLIG)
+	var label=["开始对决","选定一号" if app.selecting==0 else "双人开战","挑战五关","进入演武场"][app.mode]
 	var r=Rect2(1200,754,339,104) if app.mode==0 else Rect2(1049,754,482,104)
 	_launch("start",r,label)
 	if app.mode==0:
 		var b=Rect2(1032,776,130,65)
 		var hot=region("watch",b)
-		txt("观战",b.position.x,808,125 if app.handset else 84,28,OXIDE if hot else SOOT,1,CALLIG)
-		if not app.handset:txt("G",b.position.x+85,809,25,20,OXIDE if hot else STONE,1,latin)
+		txt("观战",b.position.x,808,130,28,OXIDE if hot else SOOT,1,CALLIG)
 		if hot:blade(Vector2(1036,831),Vector2(1148,829),1.7,OXIDE)
 
 func _launch(id:String,r:Rect2,label:String):

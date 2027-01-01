@@ -1,0 +1,105 @@
+/* A page from the same painted scroll in the phone client and in the
+   standalone trial. Scale from BOTH viewport edges so the rematch button
+   stays in reach when Safari's address bar is showing. */
+#dialog.ending { border:0; padding:0; width:max-content; height:max-content; max-width:98vw; margin:auto; max-height:97vh; max-height:97dvh; }
+#result { padding:0; }
+#paper.coda, #result .coda {
+  --u:min(.95vw,1.68vh,11px);
+
+  --accent:#9c3022;
+  position:relative; isolation:isolate; display:flex; flex-direction:column;
+  align-items:stretch; justify-content:space-between;
+  width:calc(100 * var(--u)); height:calc(54 * var(--u)); min-height:0;
+  padding:calc(2.1 * var(--u)) calc(3.7 * var(--u)) calc(2.3 * var(--u)) calc(51.9 * var(--u));
+  border:none; box-shadow:none; color:#252928; font-size:calc(1.65 * var(--u));
+  line-height:1; text-align:center; touch-action:pan-y; overflow:hidden;
+}
+#result .coda .kicker { display:none; }
+#result .coda.elegy, #paper.coda.elegy { --accent:#394e5a; }
+#paper.coda #close { top:calc(1.08 * var(--u)); right:calc(1.1 * var(--u)); z-index:2; width:calc(3.6 * var(--u)); font-size:calc(1.5 * var(--u)); }
+.coda .last-scene {
+  position:absolute; margin:0; inset:0 auto 0 0; width:48%; overflow:hidden;
+  background:radial-gradient(ellipse at 66% 20%,#d9b47e,#80332c 60%,#2b2531);
+}
+.coda.elegy .last-scene, .coda.draw .last-scene { background:radial-gradient(ellipse at 56% 25%,#dacfb9,#5f7475 60%,#2b3340); }
+.coda.elegy .last-scene { cursor:pointer; }
+.coda .last-scene canvas { position:absolute; inset:0; width:100%; height:100%; }
+.coda .last-scene img { width:300%; height:100%; display:block; max-width:none; }
+.coda.elegy .last-scene img { margin-left:-100%; }
+.coda.elegy.outscored .last-scene { cursor:auto; }
+.coda.elegy.outscored .last-scene img { margin-left:-200%; }
+.coda .last-scene figcaption {
+  position:absolute; inset:auto 0 0; color:#fff1d5; text-shadow:1px 2px 3px #091621;
+  padding:1.4em 1.21em .9em; font:400 calc(2.67 * var(--u))/1.42 var(--brush); text-align:left;
+  background:linear-gradient(transparent,rgba(15,24,31,.69));
+}
+.coda .harmony { color:#ffefd6; display:grid; place-items:center; height:100%; font:calc(9.1 * var(--u)) var(--brush); }
+.coda.draw .harmony { font-size:calc(14 * var(--u)); }
+.coda #heading, .coda #verdict {
+  position:relative; display:block; margin:0; align-self:center;
+  color:var(--accent); font:400 calc(6.7 * var(--u))/1 var(--brush); letter-spacing:0;
+}
+.coda #heading[data-seat]::after, .coda #verdict[data-seat]::after {
+  position:absolute; left:107%; bottom:5%; transform:rotate(4deg); content:attr(data-seat);
+  writing-mode:vertical-rl; display:block; font-size:.235em; padding:.31em .15em;
+  color:#fff0d7; background:var(--accent); outline:1px solid var(--accent); outline-offset:1px;
+}
+.coda #heading::before, .coda #verdict::before {
+  content:""; position:absolute; z-index:-1; opacity:.14; top:50%; left:50%;
+  width:1.15em; height:1.16em; transform:translate(-50%,-50%) rotate(-27deg);
+  border-radius:55% 47% 51% 48%; border:.06em solid; border-width:.018em .11em .035em .065em;
+}
+.coda #instructions, .coda #totals { margin:0; display:contents; }
+.coda .duelists, .coda .fight-ledger { display:grid; margin:0; padding:0; width:100%; }
+.coda .duelists { grid-template-columns:40% 40%; justify-content:space-between; border-block:1px solid #95765266; }
+.coda .portrait-choice {
+  position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  font:400 calc(2.76 * var(--u))/1.18 var(--brush); padding:.21em 0 .25em;
+  cursor:pointer; color:#292c2d; margin:0; height:auto; min-width:0; border:0; background:none;
+}
+.coda .portrait-choice small { font:400 calc(1.53 * var(--u))/1.34 var(--text,var(--brush)); }
+.coda .portrait-choice.won { color:#9c3022; }
+.coda .portrait-choice[aria-pressed=true] { background:linear-gradient(90deg,transparent,#a67b4b26,transparent); }
+.coda .portrait-choice[aria-pressed=true]::after {
+  content:""; display:block; position:absolute; bottom:-.13em; left:calc(50% - .14em);
+  width:.28em; height:.28em; transform:rotate(45deg); background:var(--accent);
+}
+.coda .portrait-choice:is(:hover,:focus-visible) { color:#a63522; text-decoration:underline; text-underline-offset:.16em; }
+.coda .fight-ledger { font:500 calc(1.98 * var(--u))/1.32 Georgia,serif; font-variant-numeric:tabular-nums; }
+.coda .fight-ledger div { display:grid; grid-template-columns:39% 22% 39%; align-items:center; padding:.079em 0; }
+.coda .fight-ledger div:nth-child(even) { background:linear-gradient(90deg,transparent,#a5783b1a 18%,#a5783b1a 82%,transparent); }
+.coda .fight-ledger dt { grid-column:2; grid-row:1; font:calc(1.59 * var(--u))/1.15 system-ui,sans-serif; white-space:nowrap; color:#5c5549; }
+.coda .fight-ledger dd { margin:0; }
+.coda .fight-ledger dd:first-of-type { grid-column:1; grid-row:1; }
+.coda .fight-ledger div:first-child dd { font-size:1.37em; color:#7c3021; }
+.coda .other-ending, .coda #reason, .coda #next { margin:0; color:#7e4e31; font:calc(1.38 * var(--u))/1.25 system-ui,sans-serif; }
+#result .coda .other-ending { display:none; }
+#result .coda #reason::before, #result .coda #reason::after { display:none; }
+.coda #commands { margin:0; padding:0; gap:calc(1.25 * var(--u)); }
+.coda #commands button, .coda #exit { margin:0; font-size:calc(2.46 * var(--u)); height:2.02em; padding:0 .4em; min-height:0; }
+.coda #exit { align-self:center; }
+@media (max-aspect-ratio: 1/1) {
+  #paper.coda, #result .coda {
+    --u:min(2.05vw,.893vh,10px);
+
+    width:calc(48 * var(--u)); height:calc(108 * var(--u));
+    padding:calc(56 * var(--u)) calc(2.36 * var(--u)) calc(1.81 * var(--u));
+  }
+  .coda .last-scene { width:100%; height:50%; }
+  #paper.coda #close { width:calc(4.1 * var(--u)); }
+  .coda .other-ending, .coda #reason, .coda #next { font-size:calc(1.65 * var(--u)); }
+  .coda .fight-ledger dt { font-size:calc(1.74 * var(--u)); }
+  .coda .portrait-choice small { font-size:calc(1.64 * var(--u)); }
+  .coda #commands button, .coda #exit { font-size:calc(2.72 * var(--u)); }
+}
+@supports (height: 100dvh) {
+  #paper.coda, #result .coda { --u:min(.95vw,1.68dvh,11px); }
+  @media (max-aspect-ratio: 1/1) {
+    #paper.coda, #result .coda { --u:min(2.05vw,.893dvh,10px); }
+  }
+}
+
+.coda .last-scene.plain figcaption {
+  color:#47372c; text-shadow:none; text-align:center;
+  padding:0 0 .72em; background:none;
+}

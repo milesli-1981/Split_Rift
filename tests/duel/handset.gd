@@ -46,6 +46,19 @@ func set_format(w:int,h:int,top=0,bottom=0,start=0,end=0):
 func physical(p):
 	return p*device.zoom+page.position
 
+func auto_controls():
+	var keys=["cast","blast"]
+	if device.two_local():keys.append_array(["right_cast","right_blast"])
+	var areas=[]
+	for hit in page.hits:
+		if hit[0]=="pause" or hit[0] in ["bomb0","bomb1"]:continue
+		expect(hit[0] in keys,"unexpected battle button "+hit[0])
+		if hit[0] in keys:
+			for other in areas:expect(not other.intersects(hit[1]),"separate touch targets")
+			areas.append(hit[1])
+	expect(areas.size()==keys.size(),"two skills per side")
+	for key in keys:point(key)
+
 func point(id):
 	for layer in [page,g.ui]:
 		for hit in layer.hits:
@@ -96,6 +109,44 @@ func test():
 	device.set_process(false)
 	await set_format(1080,2340,96,61)
 	expect(g.touch_ui and g.reduced and g.screen=="menu","mobile startup")
+	for dims in [Vector2i(720,1280),Vector2i(1080,2340),Vector2i(2400,1080)]:
+		await set_format(dims.x,dims.y)
+		var tips=g.ui.menu_tips
+		var practice=point("arts")
+		var bomb=point("ultimate" if device.upright else "bomb_card")
+		await tap("moves")
+		expect(tips.show_notes(g) and g.screen=="menu","read notes without launching a demo")
+		expect(point("arts")==practice and point("ultimate" if device.upright else "bomb_card")==bomb,"no hit target moves when showing notes")
+		await tap("moves")
+		expect(not tips.show_notes(g),"tap to hide notes")
+		await tap("moves")
+		g.clock+=5.1
+		await draw()
+		expect(not tips.show_notes(g),"notes expire")
+		await tap("moves")
+		await tap("pick1")
+		expect(g.left==1 and not tips.show_notes(g),"change hero on first tap")
+		await tap("moves")
+		await tap("ultimate" if device.upright else "bomb_card")
+		expect(g.showing_ultimate and g.sim and not tips.show_notes(g),"one tap to preview ultimate from notes")
+		await tap("menu")
+	await set_format(1080,2340,96,61)
+	for hero in 6:
+		await tap("pick"+str(hero))
+		await tap("help")
+		expect(g.modal=="help" and g.choice()==hero,"personal summoning hint "+str(hero))
+		await tap("back")
+	await tap("pick0")
+	await tap("sword_focus")
+	expect(g.sword_preview and g.sword_sequence and g.auto_tier==1,"mobile sword entry")
+	await tap("auto3")
+	expect(g.sword_preview and not g.sword_sequence and g.auto_tier==3,"choose one rank")
+	await set_format(2300,1080,0,0,55)
+	await tap("auto2")
+	expect(g.auto_tier==2 and g.sword_preview,"landscape rank")
+	await tap("menu")
+	expect(g.screen=="menu" and not g.sword_preview,"exit mobile showcase")
+	await set_format(1080,2340,96,61)
 	await tap("pick1")
 	expect(g.left==1 and g.world.hero==1,"select bride")
 	await tap("settings")
@@ -164,14 +215,27 @@ func test():
 	expect(g.modal=="pause" and g.auto_fire,"resume target")
 	await tap("resume")
 	expect(not device.still and device.field.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"resume redraws the field")
-	at=point("hold_fire")
-	touch(4,at,true)
-	expect(not g._player(0).fire,"temporarily stop")
-	touch(4,at,false,true)
-	expect(g._player(0).fire and g.triggers.is_empty(),"cancelled finger")
+	for dims in [Vector2i(720,1280),Vector2i(1080,2340),Vector2i(2400,1080)]:
+		await set_format(dims.x,dims.y,49,48)
+		auto_controls()
+		var old_pos=Vector2(1299,765)
+		if device.upright:
+			var room=page.size.y-page.deck-110.
+			old_pos=Vector2(483,page.deck+89.+room*.5+minf(88.,room*.5-minf(62.,(room-10.)*.25)))
+		expect(page.hit_at(old_pos)=="","no invisible trigger")
+		touch(4,old_pos,true)
+		expect(g._player(0).fire and not g.pending_bomb[0] and g.holds.is_empty(),"autofire stays on")
+		touch(4,old_pos,false,true)
+		expect(g._player(0).fire and g.triggers.is_empty(),"cancelled finger")
+	await set_format(900,1900)
 	fight.outcome=0
 	g._complete()
 	await draw()
+	await tap("result1")
+	expect(g.world.ending and not g.world.victorious and g.result_side==1,"touch losing portrait")
+	await set_format(720,1280,28,32)
+	await tap("result0")
+	expect(g.world.ending and g.world.victorious and g.result_side==0,"touch winning portrait")
 	await tap("review")
 	expect(g.screen=="review","replay")
 	if g.screen=="review":
@@ -237,6 +301,18 @@ func test():
 	expect(not device.needs_landscape(),"landscape resumes two players")
 	g.action("skip")
 	await draw()
+	auto_controls()
+	g.action("auto_fire")
+	await draw()
+	touch(6,point("shoot"),true)
+	touch(7,point("right_shot"),true)
+	expect(g._player(0).fire and g._player(1).fire,"manual triggers on both sides")
+	g.action("auto_fire")
+	await draw()
+	auto_controls()
+	expect(g.triggers.is_empty() and device.r_shoot.is_empty(),"mode switch clears touches")
+	touch(6,Vector2.ZERO,false)
+	touch(7,Vector2.ZERO,false)
 	touch(1,Vector2(167,544),true)
 	drag(1,Vector2(167,544),Vector2(55,541))
 	touch(2,Vector2(883,341),true)
@@ -256,5 +332,11 @@ func test():
 	expect(g.screen=="menu" and not device.needs_landscape(),"exit return")
 	print("handset ",checks," checks, ",errors," errors")
 	g.audio.silence()
+	var until=Time.get_ticks_msec()+312
+	while Time.get_ticks_msec()<until:await process_frame
+	device.free()
+	device=null
+	g=null
+	page=null
 	await process_frame
 	quit(1 if errors else 0)

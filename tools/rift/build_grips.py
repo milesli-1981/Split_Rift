@@ -120,9 +120,9 @@ def belt_charm(o):
     return bell
 
 
-def remove_mitten(o, side):
+def remove_mitten(o, side, expected=None):
     remove = island(o.data,side=='Left')
-    assert len(remove)==(665 if side=='Left' else 460), 'Source topology changed'
+    assert len(remove)==(expected or (665 if side=='Left' else 460)), 'Source topology changed'
     # Keep the cuff rigid with respect to the wrist, not the carved thumb.
     hand = o.vertex_groups[side+'Hand']
     digits = {g.index for g in o.vertex_groups if g.name.startswith(hand.name) and g!=hand}
@@ -234,7 +234,7 @@ def bone_paths(arm, joint, lines, world):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def pigment(joint, lines, p, centerlines, contact):
+def pigment(joint, lines, p, centerlines, contact, guiding=False):
     # Pick the local phalanx and blend over the joint, not across a gap to
     # a neighbour. Add warm pads, darker webbing and a low-contrast nail bed.
     cost, label, t = min(((p-q).length-r,name,u) for q,r,name,u in centerlines)
@@ -257,6 +257,8 @@ def pigment(joint, lines, p, centerlines, contact):
         tangent = (end-V(path[-2][:3])).normalized()
         normal = end-GRIP
         normal.z = .016 if label=='Thumb' else 0.
+        if guiding:
+            normal = V((0., .38, .94)) if label=='Thumb' else V((tangent.y,-tangent.x,0.))
         normal = (normal-tangent*normal.dot(tangent)).normalized()
         width = normal.cross(tangent)
         d = (p-end)/path[-1][3]
@@ -293,6 +295,68 @@ def sleeve(arm, coat, wrist):
         group.add([v.index],blend,'REPLACE')
 
 
+def blend_webbing(points, weights, faces):
+    # Diffuse on edges only, so two fingertips brought together never pick up
+    # one another's bones. Ease abrupt transitions at the base of the thumb.
+    names = sorted({key for row in weights for key in row})
+    table = np.array([[row.get(k,0.) for k in names] for row in weights])
+    edges = sorted({edge for f in faces for a,b in zip(f,f[1:]+f[:1])
+                    for edge in ((a,b),(b,a))})
+    a,b = np.array(edges).T
+    length = np.array([(points[u]-points[v]).length for u,v in edges])
+    factor = 1./np.maximum(length,.0004)**2
+    # Inverse squared distance avoids pinches on short edges after decimation.
+    degree = np.bincount(a,weights=factor)[:,None]
+    for _ in range(51):
+        near = np.zeros_like(table)
+        np.add.at(near,a,table[b]*factor[:,None])
+        table = .39*table+.61*near/degree
+    result = []
+    for row in table:
+        keep = [k for k in row.argsort()[-4:] if row[k]>.001]
+        total = sum(row[k] for k in keep)
+        result.append({names[k]:float(row[k]/total) for k in keep})
+    return result
+
+
+
+def guide_hand(arm, coat):
+    """Left hand of the scribe. Sculpt partway between rest and the sign.
+
+    Distances and radii in metres from the wrist. The first two digits
+    retain a sliver of daylight. The other two start in a half curl so
+    the knuckles keep their shape all the way to the folded pose.
+    """
+    remove_mitten(coat, 'Left', 437)
+    joint = 'LeftHand'
+    wrist = game(arm.data.bones[joint].head_local)
+    lines = {
+        'Index': [(-.076,.012,.050,.021),(-.107,.018,.055,.018),
+                  (-.153,.014,.060,.0162),(-.183,.010,.062,.0148),(-.208,.005,.063,.0135)],
+        'Middle':[(-.079,.016,.020,.022),(-.112,.019,.019,.0184),
+                  (-.158,.014,.019,.0167),(-.192,.008,.019,.0153),(-.218,.001,.019,.014)],
+        'Ring':  [(-.077,.014,-.011,.020),(-.109,.016,-.016,.0176),
+                  (-.149,-.007,-.017,.0157),(-.165,-.036,-.017,.0145),(-.16,-.064,-.016,.013)],
+        'Pinky': [(-.065,.009,-.039,.018),(-.099,.011,-.049,.0159),
+                  (-.133,-.011,-.053,.0143),(-.146,-.036,-.054,.013),(-.141,-.058,-.053,.0118)],
+        'Thumb': [(-.014,-.007,.024,.030),(-.034,-.014,.048,.029),
+                  (-.064,-.043,.077,.024),(-.101,-.056,.082,.019),(-.132,-.063,.074,.0165)]
+    }
+    def world(p):
+        return wrist+V((-p.x,p.y,p.z))
+    bone_paths(arm,joint,lines,world)
+    hand = Piece()
+    points,faces = carved_mesh(lines)
+    paths = [(V(row[:3]),row[3],name,t) for name,path in lines.items()
+             for t in np.linspace(0.,4.,56) for row in [sample(path,t)]]
+    for p in points:
+        color,weight = pigment(joint,lines,p,paths,.1,guiding=True)
+        hand.v(world(p),color,weight)
+    hand.f = [f[::-1] for f in faces]
+    hand.w = blend_webbing(points, hand.w, faces)
+    return hand.finish('GuideHand',make_material('Guiding palm'),arm)
+
+
 def held(stem, side, filename):
     objects = read_model(stem)
     arm, coat = objects['Rig'],objects['Costume0']
@@ -323,12 +387,18 @@ def held(stem, side, filename):
     hand.f = faces if side=='Right' else [f[::-1] for f in faces]
     digits = hand.finish('Grip',make_material('Warm skin'),arm)
     parts = [arm,coat,digits]
+    if stem=='seal':
+        parts.append(guide_hand(arm,coat))
     if side=='Left':
         parts.append(belt_charm(coat))
+    if stem=='beast':
+        from mend_tamer import sew_back
+        sew_back(coat)
     export(parts,filename)
 
 
 if __name__ == '__main__':
-    brush()
-    held('seal','Right','scribe.glb')
+    if '--tamer-only' not in sys.argv:
+        brush()
+        held('seal','Right','scribe.glb')
     held('beast','Left','tamer.glb')

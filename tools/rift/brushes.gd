@@ -122,8 +122,8 @@ func seal():
 	save(im,"chop")
 
 
-# Diagram of three storm peaks, a seal and the lightning stroke from
-# Fighter.GLYPH. The same original artwork shows through the reverse.
+# The path on the paper is the same one the scribe draws in space.
+const ScriptInk=preload("res://rift/presentation/thunder_script.gd")
 func trace(im:Image,points:Array,width:float):
 	for i in points.size()-1:
 		var p=Vector2(points[i][0],points[i][1])
@@ -137,29 +137,57 @@ func trace(im:Image,points:Array,width:float):
 			r*=.93+.18*rough.get_noise_2d(here.x,here.y)
 			dot(im,here,maxf(.38,r),.98-.06*end)
 
+func loop(img,center:Vector2,radius:Vector2,start:float,end:float,weight:float):
+	var curve=[]
+	for j in 37:
+		var p=center+Vector2.from_angle(lerpf(start,end,j/36.))*radius
+		curve.append([p.x,p.y,.85+.19*sin(.34*j)])
+	trace(img,curve,weight)
+
 func talisman():
 	var img=Image.create(160,384,false,Image.FORMAT_RGBA8)
 	img.fill(Color(1.,1.,1.,0.))
 	rng.seed=8726
-	for i in 3:
-		var x=34+i*42
-		var y=55-18*int(i==1)
-		trace(img,[[x-18,y+7,.18],[x-6,y-4,1.],[x,y-15,.8],[x+14,y+6,.29]],5.4)
-		trace(img,[[x+1,y-2,.7],[x-2,y+12,1.2],[x+4,y+19,.3]],3.6)
-	trace(img,[[21,94,.6],[52,85,1.2],[126,76,1.],[107,95,.21]],7.)
-	trace(img,[[78,58,.2],[82,79,.79],[69,102,1.2],[41,116,.7],[108,109,.42]],6.3)
-	trace(img,[[103,94,.4],[85,113,1.1],[126,130,.52],[136,123,.071]],6.3)
-	trace(img,[[42,137,.33],[75,132,1.2],[111,126,.6]],6.1)
-	trace(img,[[34,150,.08],[42,155,.6],[112,141,1.08],[81,177,1.],[53,186,.49]],7.8)
-	trace(img,[[50,190,.74],[115,180,1.],[70,217,1.13],[44,225,.33]],7.1)
-	trace(img,[[108,155,.28],[95,183,1.4],[51,253,.74],[42,278,.1]],6.)
-	trace(img,[[42,164,.2],[63,202,.68],[87,234,1.3],[118,266,1.05],[127,250,.078]],6.8)
-	trace(img,[[121,213,.3],[96,236,1.],[47,252,.63],[31,241,.18]],6.2)
-	trace(img,[[72,243,.4],[80,266,1.],[53,281,.71],[40,279,.42],[33,270,.8],[41,262,.31]],5.1)
-	trace(img,[[82,251,.3],[87,266,1.1],[103,277,1.],[130,273,.28]],5.8)
-	trace(img,[[86,241,.49],[71,292,1.23],[84,356,.41],[89,362,.04]],6.3)
-	trace(img,[[47,309,.18],[113,297,.94],[107,342,.7],[47,347,1.],[45,308,.46]],4.)
-	trace(img,[[47,329,1.1],[109,318,.52]],3.1)
-	for d in [15,144]:
-		trace(img,[[d,17,.21],[d,105,1.],[d,334,.49],[d,368,.64]],1.6)
+	ScriptInk.prepare()
+	var path=[]
+	for pt in ScriptInk.paper:path.append([pt.x,pt.y,pt.z])
+	trace(img,path,5.44)
+	# Four rain drops, three descending hooks. Sun and moon flank the head.
+	for x in [42,59,95,111]:
+		var y=58-.041*(x-40.)
+		trace(img,[[x-3,y,.46],[x+1,y+5,1.24],[x+2,y+12,.13]],3.38)
+	for j in 3:
+		var x=29+j*51
+		var y=11 if j!=1 else 6
+		trace(img,[[x-8,y,.23],[x-2,y+7,1.24],[x+10,y-2,.19]],2.86)
+	loop(img,Vector2(29,100),Vector2(12,13),-.84,TAU-.59,2.73)
+	dot(img,Vector2(29,100),3.9,.95)
+	loop(img,Vector2(126,96),Vector2(15,16),-1.65,1.62,2.55)
+	loop(img,Vector2(122,96),Vector2(9,16),-1.29,1.31,2.68)
+	# Earlier Heaven trigrams. The low line of each trigram faces inward.
+	var center=Vector2(81,141)
+	var codes=[7,6,2,4,0,1,5,3]
+	for i in 8:
+		var normal=Vector2.from_angle(-PI*.5+i*TAU/8.)
+		var along=normal.orthogonal()
+		for j in 3:
+			var mid=center+normal*(18.+j*4.8)
+			var w=5.7+j*1.07
+			var solid=codes[i]&(1<<j)
+			for s in [-1.,1.]:
+				var a=mid+along*w*s
+				var b=mid+along*(.0 if solid else 2.4)*s
+				trace(img,[[a.x,a.y,.88],[b.x,b.y,1.01]],1.72)
+	for s in [-1,1]:
+		var x=80+60*s
+		trace(img,[[x-5*s,129,.12],[x+1*s,143,1.12],[x-12*s,166,.12]],3.2)
+		trace(img,[[x-7*s,218,.21],[x-2*s,239,1.],[x-4*s,273,.14]],3.)
+		trace(img,[[x-5*s,254,.18],[x-11*s,272,.87],[x-14*s,285,.1]],2.97)
+		# Open the inverted flame at the foot and leave a little flying white.
+		trace(img,[[80+48*s,291,.01],[80+24*s,309,1.1],[80+18*s,326,.11]],3.9)
+		trace(img,[[80+61*s,302,.16],[80+48*s,318,.99],[80+32*s,319,.05]],3.03)
+	# A small fictitious registration seal, apart from the wet line.
+	trace(img,[[106,332,.6],[141,329,.9],[142,365,.86],[108,369,.94],[106,331,.75]],2.31)
+	trace(img,[[113,339,.5],[135,336,.92],[135,346,.82],[114,348,.73],[115,360,.89],[136,358,.52]],1.95)
+	trace(img,[[124,339,.52],[126,361,1.09]],1.83)
 	save(img,"talisman")

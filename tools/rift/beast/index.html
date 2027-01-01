@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>御兽试招 · 裂隙斗法</title>
+<style>
+@font-face{font-family:Ink;src:url("@@font@@") format("truetype");font-display:swap}
+@@style@@
+</style>
+<script type="text/plain" id="ofl">@@license@@</script>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><span class="seal">裂隙<br>斗法</span><h1>御兽试招</h1></div>
+  <nav aria-label="御兽方案">
+    <button data-plan="0"><small>甲</small>听铃换兽</button>
+    <button data-plan="1"><small>乙</small>群兽合猎</button>
+    <button data-plan="2"><small>丙</small>守势反击</button>
+  </nav>
+  <button id="sound" aria-pressed="false" title="招式音效" aria-label="招式音效">
+    <svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2Z"/><path class="quiet" d="M16 9l6 6m0-6-6 6"/><path class="loud" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+  </button>
+</header>
+<section class="layout">
+  <div class="deck">
+    <div class="theater">
+      <canvas id="stage" width="1600" height="1000" aria-label="御兽师与对手双场试演。按住左场拖动御兽师，方向键也能移动。"></canvas>
+      <div class="sides"><span>我　方</span><span>对　手</span></div>
+      <div class="seam"></div>
+      <div class="footnotes"><span id="leftnote"></span><span id="rightnote"></span></div>
+      <span id="loading">唤灵中</span>
+    </div>
+    <div id="bar">
+      <button id="pause" aria-label="暂停" title="暂停或继续"><svg viewBox="0 0 24 24"><path class="playing" d="M8 5v14M16 5v14" stroke-width="3"/><path class="stopped" d="M6 4l13 8-13 8z" fill="currentColor"/></svg></button>
+      <button id="replay" title="重放本招" aria-label="重放本招"><svg viewBox="0 0 24 24"><path d="M3.5 11a8.5 8.5 0 1 1 2.8 7M3.5 4v7h6"/></svg></button>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="逐帧查看本招">
+      <button id="speed" title="切换速度">1×</button>
+      <button id="auto" aria-pressed="true" title="依次试演本方案三招"><i></i>连演</button>
+    </div>
+  </div>
+  <aside>
+    <div class="caption"><h2 id="concept"></h2><span>招式原型</span></div>
+    <p id="tactic"></p>
+    <div id="skills" role="group" aria-label="选择一档立即出招"></div>
+    <div class="keyline">
+      <button id="bell"><i></i><b>按住蓄力</b><span>空格</span></button>
+      <span id="charge"><i></i><i></i><i></i></span>
+    </div>
+  </aside>
+</section>
+<footer>
+  <p><span>试招</span><b id="tip"></b></p>
+  <div id="hint">拖动左场移位　·　数字键 1 / 2 / 3 出招</div>
+</footer>
+</main>
+<div hidden>
+  <img id="night" src="@@night@@" alt=""><img id="sprites" src="@@sprites@@" alt="">
+  <img id="fox" src="@@fox@@" alt="">
+  @@audio@@
+</div>
+<script>
+"use strict";
+@@logic@@
+@@ink@@
+@@play@@
+</script>
+</body>
+</html>

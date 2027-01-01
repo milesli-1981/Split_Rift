@@ -34,22 +34,27 @@ void fragment(){
 	float alpha=bed*.64;
 	vec2 f=p/(.73+.31*focus+.44*bloom);
 	float l=length(f);
-	float angle=a+seed*.7+.54*age;
+	// Same inward-to-outward ordering as the printed talisman.
+	float angle=a+PI*.625;
 	// Eight groups of three strokes. Only the broken lines have a central gap.
-	float side=fract(angle/TAU+.5)*8.;
-	float house=floor(side);
+	float side=fract(angle/TAU)*8.;
+	int house=int(floor(side));
+	int codes[8]=int[8](7,6,2,4,0,1,5,3);
 	float az=(fract(side)-.5)*TAU/8.;
 	vec2 q=l*vec2(sin(az),cos(az));
 	float mark=0.;
 	for(int i=0;i<3;i++){
 		float n=float(i);
-		float closed=mod(floor(house/exp2(n)),2.);
+		float closed=float((codes[house] >> i) & 1);
 		mark+=line(q.y-.412-.043*n,.0091)*line(q.x,.095)*max(closed,smoothstep(.014,.026,abs(q.x)));
 	}
-	float circle=line(l-.571+.014*drag,.0038)+line(l-.587+drag*.11,.006)+line(l-.355,.004);
-	float glyph=texture(paper,f*vec2(2.65,1.62)+.5).a*float(l<.34);
-	float ink=clamp((.44*circle+.89*mark+glyph*smoothstep(.022,.116,bloom))*fade*focus*(.19+1.32*smoothstep(.265,.737,haze)),0.,1.);
-	color=mix(color,vec3(1.1,.527,.041)+vec3(.02,.39,1.06)*hit,ink);
+	float circle=line(l-.58+drag*.105,.006)*(.5+.52*haze)+line(l-.348+drag*.06,.005);
+	vec2 mark_uv=f*vec2(3.28,1.54)+.5;
+	float glyph=texture(paper,mark_uv).a*float(l<.342);
+	float written=1.-smoothstep(focus-.12,focus+.01,mark_uv.y);
+	float ink=clamp((.44*circle+.89*mark+glyph*written*1.58)*fade*focus*(.19+1.32*smoothstep(.265,.737,haze)),0.,1.);
+	vec3 print_color=mix(vec3(1.13,.617,.108),vec3(.97,.074,.021),glyph);
+	color=mix(color,print_color+vec3(.22,.44,.75)*hit,ink);
 	alpha=max(alpha,.86*ink);
 	float branches=fb(vec2(a*12.,r*6.+seed))*.67+.33*fb(vec2(a*39.,r*7.-seed));
 	float front=.04+.75*pow(smoothstep(.0,.336,bloom),.4);

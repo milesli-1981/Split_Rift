@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5trj33ua1ghp"
 path.bptc="res://.godot/imported/bridal_silk.jpg-66a4f4509627c3eddedb135115ae4670.bptc.ctex"
+path.astc="res://.godot/imported/bridal_silk.jpg-66a4f4509627c3eddedb135115ae4670.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://rift/models/bridal_silk.jpg"
-dest_files=["res://.godot/imported/bridal_silk.jpg-66a4f4509627c3eddedb135115ae4670.bptc.ctex"]
+dest_files=["res://.godot/imported/bridal_silk.jpg-66a4f4509627c3eddedb135115ae4670.bptc.ctex", "res://.godot/imported/bridal_silk.jpg-66a4f4509627c3eddedb135115ae4670.astc.ctex"]
 
 [params]
 

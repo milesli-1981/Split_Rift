@@ -135,7 +135,7 @@ func last_hit(side):
 	s._collide(burst)
 	check(out.kind==D.EXTRA and out.owner==side and out.style==p.hero and out.side==rival.side,"finishing blast inherits breaker, not incoming owner")
 	check(p.score==250 and p.conversions==1 and p.returns==0 and p.ex_count==1 and rival.score==0 and rival.ex_count==0,"pay once for a simultaneous finish")
-	check(s.pieces.size()==3 and not out.can_convert(),"no fourth return or recursive conversion")
+	check(s.pieces.size()==(4 if p.hero==D.R.BRIDE else 3) and not out.can_convert(),"no fourth return or recursive conversion")
 
 func choices(side):
 	# Use the normal attack input. No forced collision at the decision point.
@@ -234,7 +234,6 @@ func blast(side):
 		check(out.kind==(D.EXTRA if rank==3 else D.RETURN),"only last blast releases pursuit")
 		check(p.returns==mini(rank+1,3) and p.conversions==int(rank==3),"no duplicate hits")
 		s.pieces.clear()
-		p.rapid_returns=0
 
 func dodge(side):
 	for rank in 4:

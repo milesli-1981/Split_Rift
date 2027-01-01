@@ -22,13 +22,14 @@ var fan
 var guide
 var strings=[]
 const Duel=preload("res://rift/game/duel.gd")
+const Forge=preload("res://rift/presentation/forge.gd")
 
 func _init(fighter):
 	actor=fighter
 	hero=actor.hero
 	var c=R.COLORS[hero]
 	light=O.rune(self,Vector3(0,1.,0),c,1.8,0 if hero==R.SWORD else 2,.0)
-	for i in [3,1,5,4,2,3][hero]:
+	for i in [3,1,5,4,1,3][hero]:
 		var n=F.anchor(self)
 		orbits.append(n)
 		match hero:
@@ -58,17 +59,7 @@ func _init(fighter):
 				add_child(bolt)
 				clouds.append(bolt)
 			R.BEAST:cubs.append(F.familiar(n))
-			R.FORGE:
-				var wheel=Fighter.DIAL.instantiate()
-				n.add_child(wheel)
-				wheel.rotation.x=-.53
-				wheel.scale=Vector3.ONE*.67
-				O.rune(n,Vector3(0,.056,0),c,1.02,1,.88,false)
-				for j in 6:
-					var p=F.anchor(n)
-					p.rotation.y=j*TAU/6
-					O.sword(p,c)
-					p.scale=Vector3.ONE*.84
+			R.FORGE:Forge.bronze(n,Forge.HAMMER)
 			R.QIN:
 				var song=ShaderMaterial.new()
 				song.shader=preload("res://rift/presentation/strings.gdshader")
@@ -129,9 +120,11 @@ func perform(t,prep):
 				else:
 					# Follow the palm until the fingertips clear the cylinder.
 					# Meet the hand on that same open side during the catch.
-					var release=smoothstep(.064,.566,hit)
+					# The ring and little fingers open last. Let the grip ride
+					# the palm through the first few frames of the throw.
+					var release=smoothstep(.127,.566,hit)
 					var approach=1.-smoothstep(1.542,2.196,hit)
-					var gap=smoothstep(.025,.19,hit)*(1.-smoothstep(2.075,2.27,hit))
+					var gap=smoothstep(.092,.226,hit)*(1.-smoothstep(2.075,2.27,hit))
 					var travel=release*approach
 					var near=dest
 					near.origin+=actor.pivot.basis*actor.changes["RightHand"].z*(.174*gap)
@@ -172,10 +165,14 @@ func perform(t,prep):
 				n.rotation=Vector3(-.22,ang+PI*.5,.18)
 				size*=.61
 			R.FORGE:
-				n.position=Vector3(.87*d,.77+lift*.24,smoothstep(-.18,.72,k)*1.85)
-				n.rotation=Vector3(PI*.5,t*5.*d,.04*d)
+				var u=clampf(hit/1.22,.0,1.)
+				var out=sin(PI*u)
+				n.position=Vector3(-.486*(1.-u)+1.06*u,1.713+.43*out,.711+2.48*out)
+				n.rotation=Vector3(.42+u*TAU*2.,.37*sin(t*8.),.457+out*1.98)
+				size=.908*smoothstep(-.039,.084,hit)*(1.-smoothstep(.839,1.,u))
+				Forge.heat(n.get_child(0),t,u)
 			R.QIN:
-				# Same surface, spacing and contact as the three combat waves.
+				# The studio demonstrates three finger strokes at a fixed tempo.
 				var phase=hit-j*Duel.QIN_INTERVAL
 				var u=clampf(phase/.81,.0,1.)
 				var origin=actor.qin_player.contact_position(actor)
