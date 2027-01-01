@@ -56,7 +56,36 @@ uniform float soul_light=.0;
 uniform vec3 held_souls=vec3(0.);
 uniform vec2 eye_target=vec2(.0);
 uniform vec3 casket_source=vec3(.0);
+uniform bool barefoot=false;
+uniform float stumble=0.;
+uniform float crouch=0.;
 void vertex() {
+	if(stumble>0.) {
+		float part=floor(COLOR.g*16.+.5);
+		if(part<1.5 && VERTEX.y<1.02) {
+			float u=stumble;
+			float free_edge=1.-smoothstep(.08,1.02,VERTEX.y);
+			float lift=smoothstep(.035,.26,u);
+			float drag=smoothstep(.61,.824,u);
+			float fall=smoothstep(.69,.97,u);
+			float theta=atan(VERTEX.z,VERTEX.x);
+			float fold=sin(5.*theta+VERTEX.y*3.+u*4.)+.48*sin(9.*theta-5.*u);
+			float loose=lift*free_edge;
+			// The knees push the front panel out while the back pleats stack.
+			float knee=1.-smoothstep(.05,.62,abs(VERTEX.y-.41));
+			VERTEX.y+=crouch*free_edge*.246;
+			VERTEX.xz+=vec2(.118,.28)*crouch*knee;
+			VERTEX.z+=crouch*.029*sin(VERTEX.y*27.+theta)*free_edge;
+			vec3 gravity=transpose(mat3(MODEL_MATRIX))*vec3(0.,-1.,0.);
+			gravity=normalize(gravity);
+			// Gather at the knees, then let the scalloped edge trail the hips.
+			VERTEX.xz*=1.+loose*(.055*fold-.07+.128*drag);
+			VERTEX.y+=loose*(.31+.039*fold+.062*cos(theta-5.*u)+.068*drag+.095*sin(3.14159*smoothstep(.246,.478,u)));
+			VERTEX.x+=loose*free_edge*(.037*sin(13.*u)-.145*drag+.099*fall);
+			VERTEX.z-=loose*free_edge*(.016+.066*drag);
+			VERTEX+=gravity*(loose*free_edge*.257*drag);
+		}
+	}
 	model_pt=VERTEX;
 	world_normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
@@ -121,7 +150,7 @@ void fragment(){
 	float veil=island(kind,9.);
 	float skin=clamp(face+hands,0.,1.);
 	// Replaced with individually articulated hairpins and brass links.
-	if(flower+ornament>.5)discard;
+	if(flower+ornament>.5 || (barefoot && shoe>.5))discard;
 	float sleeve=COLOR.b*arm;
 	float ridge=COLOR.a;
 	tall=mix(tall,UV2.y*2.,arm);

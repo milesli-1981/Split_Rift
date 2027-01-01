@@ -31,11 +31,11 @@ def pack(label,base,items,overrides=None):
 
 preview_name='看木棺与走马灯.cmd'
 focus_name='看剑仙蓄力.cmd'
-previews={preview_name:'--lanterns',focus_name:'--test --sword-focus',
+previews={'碰撞测试.cmd':'--test --hitboxes',preview_name:'--lanterns',focus_name:'--test --sword-focus',
           '琴师五音.cmd':'--test --qin-notes','琴师穿弦.cmd':'--test --qin-cross',
           '试琴师.cmd':'--test --qin-tide','看琴笛合奏.cmd':'--test --qin-duet',
           '看白狐吞月.cmd':'--test --moon-fox',
-          '看小兵编队.cmd':'--test --formations',
+          '连爆练习.cmd':'--test --formations',
           '看胜负十二幕.cmd':'--test --endings',
           '试六人绝技.cmd':'--test --six-arts',
           '试炼器师.cmd':'--test --forge',

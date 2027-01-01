@@ -1,0 +1,1 @@
+{"format":"split-rift.skill/1","event":"charge","rule":{"every":1,"cooldown":1,"tier":0,"count":5,"spread":78,"speed":760,"damage":1,"style":1,"homing":105,"split":0,"blast":0,"chain":2,"reach":210,"summon":1,"enabled":true,"path":"fan"}}

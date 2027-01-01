@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>人物编辑器 · 裂隙斗法</title>
+<link rel="icon" href="/ui/mark.svg"><link rel="stylesheet" href="/studio.css">
+<script defer src="/viewer.js"></script><script defer src="/trajectory.js"></script><script defer src="/skill_editor.js"></script><script defer src="/studio.js"></script>
+</head>
+<body>
+<header>
+ <div class="wordmark"><img src="/ui/mark.svg" alt=""><b>裂隙斗法</b><span>人物编辑器</span></div>
+ <div class="tools">
+  <button id="undo" title="撤销 Ctrl Z" aria-label="撤销" data-icon="undo"></button>
+  <button id="redo" title="重做 Ctrl Y" aria-label="重做" data-icon="redo"></button>
+  <i></i>
+  <button id="load" data-icon="in">导入</button>
+  <button id="export" data-icon="out">导出</button>
+  <button id="save" data-icon="save">保存角色</button>
+  <button id="play" class="gold" data-icon="play">启动试玩</button>
+ </div>
+</header>
+<main>
+ <aside>
+  <div class="railHead"><h2>人物谱</h2><button id="new" data-icon="plus">新建</button></div>
+  <label class="search" data-icon="search"><input id="find" placeholder="搜索人物" autocomplete="off" aria-label="搜索人物"></label>
+  <div id="library"></div>
+  <footer><button id="help" data-icon="help">编辑指南</button><small id="version"></small></footer>
+ </aside>
+ <section id="stage">
+  <div class="paint"></div>
+  <div class="paper"></div>
+  <div id="artboard">
+   <div id="inscription"><div id="bigName"></div><div id="epithet"></div><span>斗<br>法</span></div>
+   <div id="view"><div id="ring"></div><div id="sprite"></div><div id="glb" hidden></div></div>
+   <div id="viewtools"><button id="zoomIn" aria-label="放大" title="放大" data-icon="plus"></button><button id="zoomOut" aria-label="缩小" title="缩小" data-icon="minus"></button><button id="resetView" aria-label="复位视角" title="复位视角" data-icon="reset"></button></div>
+   <div id="spin" data-icon="spin">左右拖动旋转</div>
+  </div>
+  <div id="motion"></div>
+  <div id="loadout"></div>
+ </section>
+ <section class="panel">
+  <nav id="tabs"><button data-tab="base">人物</button><button data-tab="skills">技能</button><button data-tab="logic">连招</button><button data-tab="visual">模型</button><button data-tab="mode">玩法</button></nav>
+  <div id="editor"></div>
+  <div id="meta"><p id="warning" role="alert" class="warn" hidden></p><div><span id="dirty"></span><button id="revert" data-icon="reset">还原改动</button></div><div id="status" hidden></div></div>
+ </section>
+</main>
+<div id="notice" role="status" hidden></div>
+<dialog id="popup"><div id="content"></div><button class="close" data-icon="x" aria-label="关闭"></button></dialog>
+<input hidden id="importFile" type="file" accept=".riftmod,.riftmode,.riftskill">
+<input hidden id="modelFile" type="file" accept=".glb">
+<noscript>请通过人物编辑器启动脚本打开，并启用 JavaScript。</noscript>
+</body></html>

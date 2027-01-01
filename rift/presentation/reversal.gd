@@ -4,9 +4,7 @@ extends MeshInstance3D
 ## camera space. This node never owns a combat piece or advances a simulation.
 const R=preload("res://rift/game/roster.gd")
 const FRONT=-17.5
-const BACK=-24.45
 const IVORY=Color("fff4c5")
-const SILK=Color("e02a37")
 var ink=ImmediateMesh.new()
 var role:int
 var shade:Color
@@ -101,37 +99,57 @@ func begin(at:Vector3,clock:float,hit:float):
 func end():
 	if drawing:ink.surface_end()
 
-# The line pays out from the rotating hub and catches the ankles.
-# Both loops are perpendicular to her shins throughout the fall.
-func spool(spindle:Vector3,ankles:Vector3,u:float):
-	var spin=smoothstep(.078,.465,u)
-	if spin<.001:return
-	var tight=smoothstep(.4,.574,u)
-	var angle=-2.18*smoothstep(.536,.997,u)
-	var side=Vector3(cos(angle),sin(angle),.0)
-	var up=Vector3(-side.y,side.x,.0)
-	var radius=lerpf(1.17,.682,tight)
-	var center=ankles+up*.216
-	var start=center-side*radius
-	var guide=spindle.lerp(start,.5)+Vector3(-1.48*(1.-tight),-.52*(1.-tight),.0)
+# One loose loop tumbles off the handle. Her recovery step lands inside
+# it after the rescue loop slips past her open hand.
+func spool(spindle:Vector3,body:Transform3D,ankles:Array[Vector3],axes:Array[Vector3],u:float,palm:Vector3):
+	var cast=smoothstep(.075,.179,u)
+	if cast<=.0:return
+	var drop=smoothstep(.207,.36,u)
+	var snag=smoothstep(.288,.369,u)
+	var step_in=smoothstep(.346,.468,u)
+	var tension=smoothstep(.457,.578,u)
+	var heel=ankles[0].lerp(ankles[1],.5*step_in)
+	var axis=axes[0].lerp(axes[1],.5*step_in).normalized()
+	var side=Vector3.RIGHT.slide(axis).normalized()
+	var front=side.cross(axis)
+	var width=lerpf(.223,.096,snag)+step_in*(.5*absf(ankles[1].x-ankles[0].x)+.012)-.038*tension
+	var depth=lerpf(.133,.066,snag)+step_in*.061-.052*tension
+	var free=spindle.lerp(palm+Vector3(-.23,.068,.39),cast)
+	free+=Vector3(-.52*sin(PI*drop),-3.84*drop,.0)
+	var spread=cast*(.64+.36*drop)
 	var last=spindle
-	last.z=FRONT
-	var feed=smoothstep(.0,.29,spin)
-	for j in range(1,23):
-		var k=j/22.*feed
-		var p=spindle.lerp(guide,k).lerp(guide.lerp(start,k),k)
-		p.z=FRONT
-		_line(last,p,.036,.036,Color("a01a21"),SILK)
+	for j in 73:
+		var k=j/72.
+		var angle=TAU*(1.17+.16*tension)*k
+		# The trailing end lags the falling strand; only the heel gives it shape.
+		var lag=sin(k*PI)*(1.-snag)*cast
+		var loose=free+Vector3(-.63*cos(angle),.23*sin(angle+.58)+.16*cos(angle),.48*sin(angle))*spread
+		loose.x+=lag*(.18*sin(2.*angle-6.*u)-.42*(1.-drop))
+		loose.y+=lag*((.22+.27*drop)*cos(angle+9.*u)-.34*drop)
+		var at=heel+axis*(.048+.071*k-.052*sin(PI*step_in))
+		at+=front*(depth*sin(angle))-side*(width*cos(angle))
+		var p=loose.lerp(body*at,snag)
+		if j==0:
+			var bow=spindle.lerp(p,.54)+Vector3(-1.26,-1.24,.19)*spread*(1.-tension)
+			for n in range(1,29):
+				var f=n/28.
+				var point=spindle.lerp(bow,f).lerp(bow.lerp(p,f),f)
+				_cord(last,point,.029)
+				last=point
+		else:
+			_cord(last,p,.032)
+			last=p
+	# A short trailing end sags below the snag instead of a magic burst.
+	for j in range(1,13):
+		var k=j/12.
+		var p=last+Vector3(.023*cos(5.*k+u*13.),-.029,.012)
+		_cord(last,p,.025-.014*k)
 		last=p
-	var loops=smoothstep(.24,1.,spin)
-	for j in int(100.*loops):
-		var x=(j+1)*.01
-		var theta=TAU*2.28*x
-		var p=center-side*radius*cos(theta)+up*(.325*x-.068*sin(theta+.37))
-		p.z=FRONT if sin(theta)>0. else BACK
-		if p.z==FRONT or absf(cos(theta))>.77:_line(last,p,.045,.045,SILK,Color("a01a21"))
-		last=p
-	_burst(start,(u-.466)/.15,.72,SILK)
+
+func _cord(a:Vector3,b:Vector3,width:float):
+	_line(a,b,width,width,Color("8c0b22"),Color("aa1027"))
+	_line(a,b,width*.66,width*.66,Color("ff3531"),Color("ed1926"))
+	_line(a,b,width*.19,width*.19,Color("ffb179"),Color("ff8254"))
 
 func ring(bell:Vector3,u:float):
 	var chime=bell

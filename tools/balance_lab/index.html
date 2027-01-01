@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数值调试台 · 裂隙斗法</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/lab.css">
+  <script defer src="/lab.js"></script>
+</head>
+<body>
+<div class="desk" id="desk">
+  <nav class="rail" aria-label="参数分类">
+    <div class="brand">
+      <img src="/mark.svg" width="42" height="42" alt="">
+      <div><h1>裂隙斗法</h1><span>数值调试台</span></div>
+      <button class="open-play iconText" data-action="drawer"><i data-icon="play"></i>试玩</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="rail-heading" id="railHeading"></div>
+    <div class="pages" id="pages"></div>
+    <div class="rail-foot">
+      <button class="library" data-action="library"><i data-icon="folder"></i>方案库<span id="libraryCount"></span><i data-icon="right"></i></button>
+      <div class="version"><span><b class="dot"></b> 本地调试</span><span id="version"></span></div>
+    </div>
+  </nav>
+  <main>
+    <header class="tools">
+      <label class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="搜索全部参数" aria-label="搜索全部参数"><kbd>/</kbd></label>
+      <button data-action="filter" id="filter" aria-pressed="false" class="iconText"><i data-icon="filter"></i>仅看改动<span id="count">0</span></button>
+      <div class="spacer"></div>
+      <button class="tool" data-action="undo" title="撤销 (Ctrl Z)" aria-label="撤销"><i data-icon="undo"></i></button>
+      <button class="tool" data-action="redo" title="重做 (Ctrl Y)" aria-label="重做"><i data-icon="redo"></i></button>
+      <button class="tool" id="more" title="恢复全部默认" data-action="reset" aria-label="恢复全部默认"><i data-icon="reset"></i></button>
+      <button class="tool mobile-library" data-action="library" aria-label="方案库"><i data-icon="folder"></i></button>
+      <button data-action="save" class="save iconText" title="保存方案 (Ctrl S)"><i data-icon="save"></i><span>保存方案</span></button>
+    </header>
+    <div id="validation" role="alert" hidden></div>
+    <div class="scroll" id="scroll">
+      <div id="editor"><div class="empty">正在读取本地战斗脚本…</div></div>
+    </div>
+    <footer>
+      <span id="draft" aria-live="polite"></span>
+      <span class="spacer"></span><span id="docName"></span>
+      <button class="text" data-action="help"><i data-icon="help"></i>使用说明</button>
+    </footer>
+  </main>
+  <div class="shade" data-action="hideDrawer"></div>
+  <aside class="play" id="play" aria-label="试玩与对比">
+    <header class="play-head">
+      <h2>试玩与对比</h2>
+      <span class="state" id="state">未启动</span>
+      <button class="tool close-drawer" aria-label="关闭试玩设置" data-action="hideDrawer"><i data-icon="x"></i></button>
+    </header>
+    <div class="playBody">
+      <section class="versus">
+        <div class="players" id="players"></div>
+        <div class="pair">
+          <label><span class="sr">我方角色</span><select data-option="left" aria-label="我方角色"></select></label>
+          <label><span class="sr">对手角色</span><select data-option="right" aria-label="对手角色"></select></label>
+        </div>
+      </section>
+      <div class="segmented" id="modes" aria-label="操作方式">
+        <button data-mode="0">单人</button><button data-mode="2">双人</button><button data-mode="1">电脑观战</button>
+      </div>
+      <div class="pair">
+        <label>场景<select data-option="stage" aria-label="场景"></select></label>
+        <label>难度<select data-option="level" aria-label="难度"></select></label>
+      </div>
+      <div class="pair">
+        <label>开局条件<select data-option="scenario" aria-label="开局条件"></select></label>
+        <label>起始波次<select data-option="wave" aria-label="起始波次"></select></label>
+      </div>
+      <div class="pair options">
+        <label>随机种子<span class="seed"><input type="number" min="1" max="999999999" data-option="seed" aria-label="随机种子"><button class="tool" title="随机一个种子" aria-label="随机一个种子" data-action="seed"><i data-icon="dice"></i></button></span></label>
+        <label class="auto">自动射击<input type="checkbox" data-option="auto" aria-label="自动射击"></label>
+      </div>
+      <div id="scenarioHint"></div>
+      <div class="live" id="live"></div>
+      <div class="actions">
+        <div class="startRow">
+          <button class="primary wide" id="launch" data-action="launch"><i data-icon="play"></i>启动试玩</button>
+          <button class="tool stop" title="结束试玩" aria-label="结束试玩" data-action="stop" hidden><i data-icon="stop"></i></button>
+        </div>
+        <div class="measureRow">
+          <button data-action="measure" id="measure"><i data-icon="chart"></i>默认值对比</button>
+          <select aria-label="模拟时长" data-option="seconds"></select>
+        </div>
+        <button id="last" class="text" data-action="result" hidden>查看上次对比</button>
+        <p class="note" id="note">仅影响本页启动的副本<br>不写入正式游戏和玩家存档</p>
+      </div>
+    </div>
+  </aside>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <header><h2 id="dialogTitle"></h2><button class="tool" data-action="close" aria-label="关闭"><i data-icon="x"></i></button></header>
+  <div id="dialogBody"></div>
+</dialog>
+<input type="file" id="import" accept=".json,application/json" hidden>
+<div id="toast" role="status" hidden></div>
+<div id="hint" role="tooltip" hidden></div>
+</body>
+</html>

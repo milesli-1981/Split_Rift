@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 ENTRY = 'res://rift/mobile/Handset.tscn'
 MODELS = ('rift/models/bridal_paper.jpg.import', 'rift/models/bridal_silk.jpg.import')
-BUILD_CODE = 1043800
+BUILD_CODE = 1043900
 
 
 def android_files(root: Path) -> dict:

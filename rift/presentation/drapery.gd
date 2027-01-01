@@ -108,7 +108,10 @@ func sample(a,track:PackedVector3Array,t:float,loop:=false):
 	_skin(a.rig,parent.affine_inverse()*waist.affine_inverse())
 	clock=-100.
 
+var landing=.0
+
 func pose(a,t:float):
+	landing=.42*smoothstep(.695,.895,a.repose.tumble) if not seated else .0
 	loop_period=a.repose.loop_period
 	slipstream=clampf(a.glide.z,.0,1.) if seated else ((.76+.24*a.tow.fly)*(1.-.74*a.tow.bowed) if a.tow.combat else .0)
 	var rig:Skeleton3D=a.rig
@@ -214,6 +217,7 @@ func _phase(rate:float,t:float)->float:
 
 func _step(reset:bool,t:float,portion:float,motion:Vector2):
 	var pull:=Vector3(-motion.x*3.25,-9.81,-1.12+motion.y*1.64)
+	if landing>0.:pull=pull.lerp(Vector3(.0,-3.6,9.1),landing)
 	var damping:=exp(-DT*(5.65 if seated else 4.65))
 	var alignment:=side*(anchors[COLS-1]-anchors[0])
 	var normal:=alignment.cross(Vector3.UP).normalized()
@@ -263,6 +267,10 @@ func _step(reset:bool,t:float,portion:float,motion:Vector2):
 				lean+=Vector3(side*(.16+.56*u),.0,-.75+.23*u)*air
 			lean+=sweep*(.4+1.46*h)
 			lean+=fold_dir*(.26+.17*speed)*sin(7.45*h-wave_phase+u*3.8+side)
+			if landing>0.:
+				# After the roll the floor is in front of her chest. The hem
+				# settles first, then fans back beside the wrist.
+				lean=lean.lerp(Vector3(side*.21,-.74,.73*(1.-h)-.08),landing)
 			along+=lean.normalized()*depth
 			guide[i]=top+along
 			if reset:

@@ -17,6 +17,7 @@ const BOMB_POWER = 8
 const QIN_INTERVAL = .25
 const WAVE_BEND = .0011
 const WAVE_SPEED = 680.
+const WAVE_DAMAGE = 1
 const WAVE_LIFE = 1.32
 const STRING_LIFE = 240 # fixed 60 Hz combat steps
 const STRING_TAKES = 3
@@ -74,6 +75,14 @@ const SWORD_TIGHT = 32.
 const SWORD_NORMAL = 95.
 const SWORD_WIDE = 154.
 const STREAK_TIME = 1.5
+const CASCADE_START = 4
+const CASCADE_INTERVAL = 2
+const CASCADE_FEVER_START = 2
+const CASCADE_ORB_GROWTH = 3.
+const RELAY_RADIUS = 103.
+const RELAY_GROWTH = 6.
+const BLAST_LIFE = .39
+const BLAST_ACTIVE = .24
 # A blast inherits its parent's generation, never the owner's timed combo.
 # Siblings share a damage tier. The count can continue past the power cap.
 const BLAST_CAP = 5
@@ -297,6 +306,7 @@ class Pilot:
 	var immune = 0.0
 	var stun = 0.0
 	var hurt = 0.0
+	# Last visible reaction and high score. The timed kill streak is separate.
 	var cascade = 0
 	var cascade_tick = -1000
 	var best_cascade = 0
@@ -403,6 +413,17 @@ class Pilot:
 	var soul_handoff=10.
 	var cleared=0
 	var purge_sites=PackedVector2Array()
+	func reset_streak():
+		streak=0.
+		chain=0
+		streak_depth=0
+		streak_bonus=0
+
+	func reset_cascade_display():
+		cascade=0
+		cascade_tick=-1000
+		cascade_fire_tick=-1000
+
 	func settle():
 		var moving = move.length_squared() > .0004
 		var busy = charging or cast_level > 0 or cast_age < .75 or blast_age < 1.65 \
@@ -1119,10 +1140,8 @@ func advance(inputs:Array):
 		if not item.dead:
 			pieces[keep] = item
 			keep += 1
-		elif item.kind==BLAST and cascades.has(item.cascade_root):
-			var state:Vector2i=cascades[item.cascade_root]
-			if state.y<=1:cascades.erase(item.cascade_root)
-			else:cascades[item.cascade_root]=state-Vector2i.DOWN
+		elif item.kind==BLAST:
+			_retire_blast(item.cascade_root)
 	pieces.resize(keep)
 	pieces.append_array(_pending)
 	_pending.clear()
@@ -1197,10 +1216,8 @@ func _pilot(p:Pilot, cmd:Dictionary):
 	p.cast_age += STEP
 	if p.hero==R.BRIDE:p.parasol_pose+=STEP
 	p.idle_fire += STEP
-	if p.streak<=0:
-		p.chain=0
-		p.streak_depth=0
-		p.streak_bonus=0
+	if p.streak<=0 and p.chain>0:
+		p.reset_streak()
 	# The panic input has priority over hit stun, normal fire and charging.
 	var burst:bool=cmd.get("bomb",false) and p.bombs>0 and p.blast_age>CONTACT[p.hero]*STEP+.000001 and p.hp>0
 	if p.stun>0 and not burst:
@@ -1802,7 +1819,7 @@ func _cross_strings(q:Piece):
 			q.velocity=Vector2.UP*WAVE_SPEED
 			q.life=q.age+WAVE_LIFE
 			q.variant=p.qin_uses[i]-1
-			q.damage=1
+			q.damage=WAVE_DAMAGE
 		q.wave_shape()
 		tell(&"resonate",q.side,Vector2(x,stop.y),{"level":accent,"note":q.variant,"stop":i,"mask":q.wave_mask})
 	if pulse!=0:_pluck(p,pulse)
@@ -1821,7 +1838,7 @@ func _pluck(p:Pilot,pulse:int):
 
 static func attack_live(q:Piece)->bool:
 	if q.kind==STAMP:return q.age>=.22 and q.age<=.37
-	if q.kind==BLAST:return q.age<=.24
+	if q.kind==BLAST:return q.age<=BLAST_ACTIVE
 	if q.kind==RELIC and q.variant!=HAMMER:return q.step==1
 	return true
 
@@ -1962,34 +1979,67 @@ static func cascade_hp(count:int)->int:
 	if count>=11:return 4
 	return 3 if count>=6 else 2
 
-func _detonate(o:Piece,p:Pilot,depth:int,root:int,swept:bool)->Piece:
-	var b=make(p.side,BLAST,o.pos)
-	b.swept=swept
-	b.life=.39
-	b.chain=depth+1
-	b.phase=103+mini(6,b.chain)*6
-	b.damage=blast_damage(b.chain)
-	if o.kind==FOE:
-		var rank=clampi(o.max_hp,1,5)
-		b.phase=FOE_BLAST[rank-1]
-		b.damage=mini(blast_damage(BLAST_CAP),b.damage+maxi(0,rank-3))
-	b.cascade_root=root if root!=0 else b.uid
-	var state:Vector2i=cascades.get(b.cascade_root,Vector2i.ZERO)+Vector2i.ONE
-	cascades[b.cascade_root]=state
+static func cascade_sends(count:int,fever:bool)->bool:
+	if fever:return count>=CASCADE_FEVER_START
+	return count>=CASCADE_START and count%CASCADE_INTERVAL==0
+
+func _retire_blast(root:int):
+	if not cascades.has(root):return
+	var state:Vector2i=cascades[root]
+	state.y-=1
+	if state.y==0:cascades.erase(root)
+	else:cascades[root]=state
+
+func _join_cascade(p:Pilot,root:int)->int:
+	var state:Vector2i=cascades.get(root,Vector2i.ZERO)
+	state.x+=1 # total hits across all sibling branches
+	state.y+=1 # live blasts, including newly queued children
+	cascades[root]=state
 	p.best_cascade=maxi(p.best_cascade,state.x)
 	if state.x>=2:
 		p.cascade=state.x
 		p.cascade_tick=tick
-	return b
+	return state.x
 
-func _cascade_send(p:Pilot,b:Piece):
-	var count:int=cascades[b.cascade_root].x
-	if count<2 or (p.fever<=0 and (count<4 or count%2!=0)):return
+func _score_blast(p:Pilot,b:Piece,count:int):
+	var bonus=blast_bonus(b.chain)
+	p.kills+=1
+	p.energy = mini(30,p.energy+(4 if p.fever>0 else 2))
+	p.chain+=1
+	p.best=maxi(p.best,p.chain)
+	p.streak=STREAK_TIME
+	p.streak_depth=maxi(p.streak_depth,b.chain)
+	p.streak_bonus+=bonus
+	p.best_depth=maxi(p.best_depth,b.chain)
+	p.bonus_score+=bonus
+	p.score += 100+mini(15,p.chain-1)*25+bonus
+	tell(&"pop",p.side,b.pos,{
+		"chain":p.chain,"cascade":count,"power":b.phase,
+		"depth":b.chain,"damage":b.damage,"bonus":bonus,
+	})
+
+func _detonate(o:Piece,p:Pilot,depth:int,root:int,swept:bool):
+	var b=make(p.side,BLAST,o.pos)
+	b.swept=swept
+	b.life=BLAST_LIFE
+	b.chain=depth+1
+	b.damage=blast_damage(b.chain)
+	if o.kind==FOE:
+		var rank=clampi(o.max_hp,1,FOE_BLAST.size())
+		b.phase=FOE_BLAST[rank-1]
+		b.damage=mini(blast_damage(BLAST_CAP),b.damage+maxi(0,rank-3))
+	else:
+		b.phase=RELAY_RADIUS+mini(6,b.chain)*RELAY_GROWTH
+	b.cascade_root=root if root!=0 else b.uid
+	var count=_join_cascade(p,b.cascade_root)
+	# Reflected fireballs already paid their own score. They still relay the blast.
+	if o.kind in [FOE,MOON]:_score_blast(p,b,count)
+	if not cascade_sends(count,p.fever>0):return
 	p.cascade_fire_tick=tick
 	var orb=send(p,ORB,b.pos)
 	var strength=cascade_hp(count)
 	orb.scale_hp(strength)
-	orb.radius=BASE_RADIUS+3.*(strength-2)
+	orb.radius=BASE_RADIUS+CASCADE_ORB_GROWTH*(strength-2)
 
 func _hit(o:Piece, amount:int, p:Pilot, depth:int, swept=false,root:int=0):
 	if o.dead or o.is_aspect():return
@@ -2017,7 +2067,7 @@ func _hit(o:Piece, amount:int, p:Pilot, depth:int, swept=false,root:int=0):
 	match o.kind:
 		ORB, RETURN:
 			_break_ember(o,p)
-			if root!=0:_cascade_send(p,_detonate(o,p,depth,root,false))
+			if root!=0:_detonate(o,p,depth,root,false)
 		BOLT:
 			tell(&"hit",p.side,o.pos,{"target":BOLT})
 		FOE, MOON:
@@ -2028,20 +2078,7 @@ func _hit(o:Piece, amount:int, p:Pilot, depth:int, swept=false,root:int=0):
 				# The procession already owns the coffin during this beat.
 				# Suppress only its pickup animation, never score or blasts.
 				_beckon(p,o)
-			p.kills += 1
-			p.energy = mini(30,p.energy+(4 if p.fever>0 else 2))
-			p.chain += 1
-			p.best = maxi(p.best,p.chain)
-			p.streak = STREAK_TIME
-			var b=_detonate(o,p,depth,root,swept)
-			var bonus=blast_bonus(b.chain)
-			p.streak_depth=maxi(p.streak_depth,b.chain)
-			p.streak_bonus+=bonus
-			p.best_depth=maxi(p.best_depth,b.chain)
-			p.bonus_score+=bonus
-			p.score += 100+mini(15,p.chain-1)*25+bonus
-			tell(&"pop",p.side,o.pos,{"chain":p.chain,"cascade":cascades[b.cascade_root].x,"power":b.phase,"depth":b.chain,"damage":b.damage,"bonus":bonus})
-			_cascade_send(p,b)
+			_detonate(o,p,depth,root,swept)
 			if o.variant==3:
 				var coin = make(p.side,COIN,o.pos)
 				coin.radius = 26
@@ -2691,6 +2728,7 @@ const FOE_TIERS=[
 	"232223431145", "3432131212344", "32124425332", "3113442223",
 	"1225323443213243", "22143413523", "133234223144", "4121433432233225",
 ]
+const FOE_HP=[1,2,3,4,5]
 const FOE_RADIUS=[17.,20.,22.,25.,28.]
 const FOE_BLAST=[80.,100.,125.,155.,190.]
 
@@ -2718,7 +2756,7 @@ func _schedule():
 					var rank=int(tiers[slot%tiers.length()])
 					slot+=1
 					foe.radius=FOE_RADIUS[rank-1]
-					foe.scale_hp(rank)
+					foe.scale_hp(FOE_HP[rank-1])
 				if g[0]==Formation.FLANK:
 					tell(&"warning",lane,Vector2(g[1],Formation.FLANK_Y),{"type":g[0],"dir":Formation.flank_direction(g[5])})
 				else:

@@ -13,8 +13,7 @@ const ANGLE=[1.04,.217,-.44,-.18,-.148,-.37]
 const REST=[-2.77,-2.97,-2.82,-2.6,-2.4,-3.45]
 const CENTER=[4.03,4.86,4.04,3.84,4.12,4.02]
 const AWAY=[4.42,3.51,4.11,4.19,4.36,3.9]
-# The impact is a hard cut into a painted close-up. Nothing is simulated
-# after that contact except weather, so leaving a score open is inexpensive.
+# On impact only the loose parasol and weather need to keep ticking.
 var impact:float
 const HIT=.50
 const LOOSE=.55
@@ -28,6 +27,8 @@ var center:float
 var weather:ShaderMaterial
 var landed=false
 var released={}
+var calves:Array[MeshInstance3D]=[]
+var feet:Array[MeshInstance3D]=[]
 var mount_home:Transform3D
 var hammer_release:Transform3D
 
@@ -50,6 +51,19 @@ func _init(lobby,victory:bool,why:StringName):
 	stage.paper.set_shader_parameter("panel",.0 if won else 1.)
 	stage.paper.set_shader_parameter("quiet",float(lobby.easy))
 	if knockout:
+		if hero==R.BRIDE:
+			# Match the barefoot landing painting. Leave the combat mesh intact.
+			var calf=_calf()
+			lobby.actor.face.material_override.set_shader_parameter("barefoot",true)
+			for i in 2:
+				for mesh in [calf,_foot(i*2-1,calf.surface_get_material(0))]:
+					var piece=MeshInstance3D.new()
+					piece.mesh=mesh
+					piece.layers=256
+					lobby.actor.body.add_child(piece)
+					if mesh==calf:calves.append(piece)
+					else:feet.append(piece)
+			_bride_step(.0)
 		beats=Reversal.new(hero,why)
 		stage.camera.add_child(beats)
 		stage.paper.set_shader_parameter("defeat",load("res://rift/visions/tumble_"+R.KEYS[hero]+".png"))
@@ -102,8 +116,17 @@ func present(lobby,dt:float):
 	if weather:weather.set_shader_parameter("clock",clock)
 	var a=lobby.actor
 	if knockout:
-		if landed:return
+		if landed:
+			if hero==R.BRIDE:_light_parasol(a,clock)
+			return
 		if clock>=impact:
+			if hero==R.BRIDE:
+				# Keep the live prop in the camera after the rider leaves.
+				a.prop.reparent(lobby.stage.camera,false)
+				a.prop.transform=_parasol_frame(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*2.48*SCALE[hero]),Vector3.ZERO),1.)
+				a.canopy.set_blend_shape_value(0,.101)
+				a.prop.show()
+				_light_parasol(a,clock)
 			landed=true
 			# Finish the landing on paper. Stop IK and drapery work once covered.
 			a.hide()
@@ -203,13 +226,18 @@ func _tumble(lobby,dt:float):
 			r.gaze=Vector3(.35*miss-.39*slip,-.21*sway,.11*sway)
 		R.BRIDE:
 			var stretch=smoothstep(.363,.811,t)
-			var tug=smoothstep(.461,.748,u)
-			var trip=smoothstep(.536,.997,u)
+			var crouch=_brace(u)
+			var reach=sin(PI*smoothstep(.255,.497,u))
+			var tug=smoothstep(.54,.71,u)
+			var trip=smoothstep(.556,.993,u)
 			r.sample(hero,7.68+2.799*stretch+2.727*smoothstep(.86,1.8,t),1.)
-			r.trunk+=Vector3(.19*tug-.17*recoil,.19*turn,.111*rise-.23*sin(trip*PI)+.217*trip)
+			r.trunk+=Vector3(.19*tug-.17*recoil+.31*crouch,.19*turn,.111*rise-.23*sin(trip*PI)+.217*trip-.16*crouch+.14*reach)
+			var rescue=smoothstep(.035,.146,u)*(1.-smoothstep(.229,.35,u))
+			r.trunk.z+=.143*rescue
+			r.gaze+=Vector3(-.13,-.34,.08)*rescue
 			r.gaze+=Vector3(.23*tug-.22*recoil,-.31*turn,.113*turn)
-			spin+=Vector3(.13*trip,-.46*rise+.31*trip,-2.18*trip+.097*rise-.153*recoil)
-			thrust=Vector3(.62*rise+.14*turn,.36*rise+.18*tug-2.26*trip*trip,.21*rise)
+			spin+=Vector3(.13*trip,-.26*rise+.22*trip+.37*crouch,-2.18*trip+.097*rise-.153*recoil-.29*tug*(1.-trip)+.11*reach)
+			thrust=Vector3(.62*rise+.14*turn+.26*reach-.33*crouch,.43*rise-.32*rescue-.61*crouch+.23*tug-2.48*trip*trip,.21*rise-.31*crouch)
 		R.SEAL:
 			r.echo=rise
 			r.trunk+=Vector3(-.19*rise,.243*turn,.126*dazed)
@@ -235,6 +263,7 @@ func _tumble(lobby,dt:float):
 			r.gaze+=Vector3(.26*rise-.56*snap,.867*snap,-.158*rise)
 			spin+=Vector3(-.148*snap,.29*snap,-.287*snap)
 			thrust=Vector3(.36*snap,.21*rise-.97*fall,.258*rise)
+	if hero==R.BRIDE:a.scale=Vector3.ONE*SCALE[hero]
 	var ground=Vector3(center-8.,REST[hero],.0)
 	a.position=ground
 	a.rotation=Vector3(.0,yaw,.0)
@@ -267,17 +296,31 @@ func _tumble(lobby,dt:float):
 	a.rotation=spin
 	a.position=ground+thrust+around-a.basis.orthonormalized()*around
 
+	if hero==R.BRIDE:
+		# Roll about the hips after the stumble, then drop onto the forearms.
+		var roll=smoothstep(.715,.998,u)
+		var frame:Transform3D=eye*a.body.global_transform
+		var hip=Vector3(0.,.93,0.)
+		var along=Vector3(1.,-.095,.05).normalized()
+		var down=Vector3(.0,-1.,.14).slide(along).normalized()
+		var prone=Basis(along.cross(down),along,down)
+		var delta=prone*frame.basis.orthonormalized().inverse()
+		var turn_in_view=Basis.IDENTITY.slerp(delta,roll)
+		a.global_transform.basis=view.basis*turn_in_view*eye.basis*a.global_transform.basis
+		var approach=smoothstep(.79,1.,u)
+		a.scale*=1.+.39*approach
+		var target=(frame*hip).lerp(Vector3(-4.85,-1.24-.47*approach,frame.origin.z),roll)
+		a.global_position+=view*target-a.body.to_global(hip)
 	var face=eye*a.pivot.to_global(a.place("bone_5" if hero==R.SWORD else "Head"))
 	var normal=view.basis.z
 	match hero:
 		R.SWORD:
 			_lose_footing(a,view,eye*gear,u)
 		R.BRIDE:
-			var ankles=eye*a.pivot.to_global((a.place("LeftFoot")+a.place("RightFoot"))*.5)
-			_spin_parasol(a,view,eye*item,ankles,u)
+			_spin_parasol(a,view,eye*item,u)
 			# The parasol tugs her right. The cloud slips out to the left,
 			# under its own momentum, until it is completely out of shot.
-			var slip=clampf((u-.148)/.733,.0,1.)
+			var slip=clampf((u+.045)/.604,.0,1.)
 			_release(a.mount,gear,normal,.47*slip,view.basis*Vector3(-6.35,-3.14,-.56)*slip*slip)
 		R.SEAL:
 			_release(a.prop,item,normal,1.218*turn,Vector3(-1.27*turn,2.17*rise+.28*turn,-.31*turn))
@@ -325,19 +368,160 @@ func _lose_footing(a,view:Transform3D,deck:Transform3D,u:float):
 	deck.origin=pivot+shift+Vector3(-3.6*smoothstep(.672,.848,u),5.*rebound,-.5*rebound)-deck.basis*support
 	_hold(a.mount,view,deck)
 
-func _spin_parasol(a,view:Transform3D,grip:Transform3D,ankles:Vector3,u:float):
-	# The windmill turns about its own shaft, never end over end.
-	var lifted=smoothstep(.0,.58,u)
+# Bare ankle, heel and arch. The top ring nests inside the calf.
+static func _foot(side:int,skin:Material)->ArrayMesh:
+	var mesh=SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# height, centre along instep, half-width, half-depth
+	var rings=[Vector4(.035,0,.033,.034),Vector4(-.006,0,.037,.039),
+		Vector4(-.042,.005,.038,.052),Vector4(-.068,.027,.039,.08),
+		Vector4(-.084,.047,.044,.094),Vector4(-.102,.046,.046,.097),
+		Vector4(-.111,.043,.037,.086),Vector4(-.112,.045,.001,.003)]
+	for j in rings.size():
+		var p=rings[j]
+		for i in 20:
+			var a=i*TAU/20.
+			var z=p.y+sin(a)*p.w
+			var arch=.012*exp(-pow((z-.035)/.045,2.))*(1.-cos(a)*side)
+			var y=p.x+arch*smoothstep(.068,.11,-p.x)
+			mesh.set_color(Color("ffddd5").lerp(Color("efaaa4"),smoothstep(.067,.115,-y)*.56))
+			mesh.add_vertex(Vector3(p.z*cos(a),y,z))
+			if j==0:continue
+			var b=(j-1)*20+i
+			var c=(j-1)*20+(i+1)%20
+			for idx in [b,b+20,c,c,b+20,c+20]:mesh.add_index(idx)
+	for toe in 5:
+		var rad=[.014,.011,.0095,.0085,.0075][toe]
+		var x=side*[-.033,-.011,.007,.023,.037][toe]
+		var base=rings.size()*20+toe*70
+		for j in 7:
+			var phi=PI*(j+.01)/6.02
+			for i in 10:
+				var a=i*TAU/10.
+				mesh.set_color(Color("ffcbc3"))
+				mesh.add_vertex(Vector3(x+rad*cos(a)*sin(phi),-.096+rad*sin(a)*sin(phi),.134-.004*toe+cos(phi)*(.032-.002*toe)))
+				if j==0:continue
+				var b=base+(j-1)*10+i
+				var c=base+(j-1)*10+(i+1)%10
+				for idx in [b,c,b+10,c,c+10,b+10]:mesh.add_index(idx)
+	mesh.generate_normals()
+	mesh.set_material(skin)
+	return mesh.commit()
+
+static func _calf()->ArrayMesh:
+	var mesh=SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile=[Vector2(0.,.034),Vector2(.13,.035),Vector2(.28,.042),Vector2(.58,.062),Vector2(.74,.063),Vector2(1.,.053)]
+	for j in profile.size():
+		var point=profile[j]
+		for i in 20:
+			var normal=Vector3(cos(i*TAU/20.),0.,sin(i*TAU/20.))
+			mesh.set_normal(normal)
+			mesh.set_color(Color("ffddd5").lerp(Color("bd898c"),smoothstep(.45,1.,point.x)*.76))
+			mesh.add_vertex(normal*point.y+Vector3.UP*(point.x-.5))
+			if j==0:continue
+			var a=(j-1)*20+i
+			var b=(j-1)*20+(i+1)%20
+			for idx in [a,b,a+20,b,b+20,a+20]:mesh.add_index(idx)
+	var skin=StandardMaterial3D.new()
+	skin.vertex_color_use_as_albedo=true
+	skin.vertex_color_is_srgb=true
+	skin.roughness=.72
+	skin.emission_enabled=true
+	skin.emission=Color("ac6656")
+	skin.emission_energy_multiplier=.52
+	mesh.set_material(skin)
+	return mesh.commit()
+
+# A brief compression between the second catch and the upward pull.
+func _brace(u:float)->float:
+	return smoothstep(.437,.538,u)*(1.-smoothstep(.55,.681,u))
+
+func _light_parasol(a,clock:float):
+	var clear=Vector3(10.,10.,10.)
+	a.guide.light(a.prop.global_basis,impact if a.reduced else clock,.0,.0,1.,a.reduced,clear,clear)
+
+func _parasol_frame(grip:Transform3D,u:float)->Transform3D:
+	# First blown away, then the canopy banks back to catch her.
+	var lifted=smoothstep(.0,.156,u)
+	var bank=smoothstep(.091,.206,u)*(1.-smoothstep(.216,.365,u))
 	var axis=Vector3(-.31,.63,-.714).normalized()
 	var right=axis.cross(Vector3.BACK).normalized()
 	var handle=Basis(right,axis,right.cross(axis)).scaled_local(grip.basis.get_scale())
 	var high=grip.interpolate_with(Transform3D(handle,Vector3(-5.53,1.37,-21.36)),lifted)
-	high.basis=Basis(high.basis.y.normalized(),TAU*2.67*smoothstep(.01,1.,u))*high.basis
-	high.origin.y+=.306*sin(lifted*PI)
+	high.basis=Basis(high.basis.y.normalized(),1.28*smoothstep(.0,.385,u)-.24*smoothstep(.38,.74,u))*high.basis
+	high.origin+=Vector3(-.94,.96,0.)*sin(PI*smoothstep(.0,.232,u))
+	high.origin+=Vector3(-.26,1.21,0.)*bank
+	high.basis=Basis(Vector3.BACK,.49*bank)*high.basis
+	high.origin+=Vector3(-.61,.39,.0)*smoothstep(.34,.79,u)
+	high.basis=Basis(Vector3.BACK,.32*sin(10.*u)*lifted*(1.-u))*high.basis
+	var bank_back=smoothstep(.71,.993,u)
+	high.origin+=Vector3(-.28,-.16,.0)*bank_back
+	var canopy_axis=Vector3(.35,.9,-.36).normalized()
+	var bank_turn=Quaternion(high.basis.y.normalized(),canopy_axis)
+	high.basis=Basis(Quaternion.IDENTITY.slerp(bank_turn,bank_back))*high.basis.scaled_local(Vector3.ONE*(1.+.26*bank_back))
+	return high
+
+func _spin_parasol(a,view:Transform3D,grip:Transform3D,u:float):
+	var high=_parasol_frame(grip,u)
 	_hold(a.prop,view,high)
 	a.prop.show()
-	a.canopy.set_blend_shape_value(0,.101*lifted)
-	beats.spool(high.origin,ankles,u)
+	a.canopy.set_blend_shape_value(0,.101*smoothstep(.0,.156,u))
+	var legs=_bride_step(u,(view.affine_inverse()*a.body.global_transform).basis.orthonormalized())
+	a.face.material_override.set_shader_parameter("stumble",u)
+	a.face.material_override.set_shader_parameter("crouch",_brace(u))
+	var palm=view.affine_inverse()*a.pivot.to_global(a.place("RightHand"))
+	beats.spool(high*Vector3(0.,-.125,0.),view.affine_inverse()*a.body.global_transform,legs[0],legs[1],u,palm)
+
+func _bride_step(u:float,body_frame:Basis=Basis.IDENTITY)->Array:
+	# A recovery step through the slack bight catches the second heel.
+	var open=smoothstep(.085,.265,u)
+	var pull=smoothstep(.427,.532,u)
+	var hitch=sin(PI*smoothstep(.255,.497,u))
+	var crossed=open-pull
+	var crouch=_brace(u)
+	var brace=Vector3(.065,.226,.084)*crouch
+	# As the line takes her weight both heels kick back towards the parasol.
+	brace+=Vector3(-.154,.064,-.071)*smoothstep(.682,.904,u)
+	var l=brace+Vector3(-.028*crossed+.063*pull,.119*hitch+.024*pull,.054*open)
+	var r=brace+Vector3(.028*crossed+.111*hitch-.063*pull,-.057*hitch,-.065*open)
+	var ankles:Array[Vector3]=[Vector3(-.132,.117,-.009)+l,Vector3(.132,.117,-.009)+r]
+	var axes:Array[Vector3]=[]
+	for i in 2:
+		# Keep the upper ends inside the pleats, including on the forward roll.
+		var knee=Vector3((i*2-1)*.071,.58,-.035)+Vector3(.123,.208,.246)*crouch
+		knee+=Vector3(.052,.0,-.058)*smoothstep(.63,.87,u)
+		if i==0:knee+=Vector3(-.012,.057,.026)*hitch
+		# The cord arrests the ankles while the knees keep travelling.
+		var fold=smoothstep(.709,.953,u)
+		var lag=sin(PI*smoothstep(.793,.998,u))
+		var bend=fold*(1.13+.12*lag)
+		var offset=Vector3(.0,-cos(bend),-sin(bend))*.47
+		offset.x=(.012 if i==0 else -.012)*fold
+		offset.z+=i*(.044+.054*lag)*fold
+		ankles[i]=ankles[i].lerp(knee+offset,smoothstep(.68,.842,u))
+		var shin=ankles[i].direction_to(knee)
+		axes.append(shin)
+		var calf=calves[i]
+		var start=ankles[i]-shin*.018
+		calf.position=(knee+start)*.5
+		calf.quaternion=Quaternion(Vector3.UP,shin)
+		calf.scale=Vector3(1.,start.distance_to(knee),1.)
+		feet[i].position=ankles[i]
+		# Keep ankle flexion relative to the shin throughout the roll.
+		var relax=smoothstep(.58,.82,u)
+		var pitch=.16+.38*hitch*(1-i)+(.32+.12*i)*relax
+		var yaw=(2*i-1)*(.15+.19*hitch)*(1.-.68*relax)
+		feet[i].quaternion=calf.quaternion*Quaternion.from_euler(Vector3(pitch,yaw,.055*(2*i-1)))
+		# Toe direction is local +Z and the sole normal is -Y.
+		var toe=Vector3(-.17,1.,.27) if i==0 else Vector3(-.86,.48,-.08)
+		toe.x-=.15*lag
+		toe=toe.normalized()
+		var sole=Vector3(.09,.64,1.).slide(toe).normalized()
+		var pose=Basis((-sole).cross(toe),-sole,toe)
+		var settle=smoothstep(.755+.032*i,.964+.025*i,u)
+		feet[i].quaternion=feet[i].quaternion.slerp((body_frame.inverse()*pose).get_rotation_quaternion(),settle)
+	return [ankles,axes]
 
 func _chime(a,view:Transform3D,grip:Transform3D,rider:Transform3D,face:Vector3,u:float):
 	var fly=clampf(u/.475,.0,1.)

@@ -86,6 +86,23 @@ func inspect(hero,side):
 					check(head.y<(deck*actor.Jian.MID).y,"rider falls below the loose sword")
 				else:
 					check(slope>.5 if j in [69,106] else slope< -2.,"blade pitches at "+str(j))
+			if hero==R.BRIDE and j in [74,98]:
+				var cloth=actor.face.material_override
+				var feet=world.ending.feet
+				var gap=feet[1].position-feet[0].position
+				check(cloth.get_shader_parameter("barefoot") and feet.size()==2 and feet[0].mesh!=null and feet[1].mesh!=null,"bare feet match the landing")
+				if j==74:
+					check(gap.y<-.14 and gap.x>.36,"free foot reaches out after first catch")
+				else:
+					check(cloth.get_shader_parameter("crouch")>.78 and gap.x<.17,"both ankles drawn in before the fall")
+					check(actor.position.y< -2.98,"low centre before tipping")
+			if hero==R.BRIDE and j==147:
+				var eye=world.stage.camera.global_transform.affine_inverse()
+				var near_foot=eye*world.ending.feet[0].global_transform
+				var far_foot=eye*world.ending.feet[1].global_transform
+				check(near_foot.origin.z>far_foot.origin.z,"raised foot overlaps the trailing heel")
+				check(near_foot.basis.z.normalized().y>.85 and far_foot.basis.z.normalized().x<-.73,"one foot upright, the other trailing left")
+				check(near_foot.basis.y.z<0 and far_foot.basis.y.z<0,"both soles visible before the painted cut")
 			if hero==R.BRIDE and j==143:
 				var camera=world.stage.camera.global_transform.affine_inverse()
 				var skull=camera*actor.pivot.to_global(actor.place("Head"))
@@ -93,9 +110,12 @@ func inspect(hero,side):
 				check(skull.y<feet.y and skull.x>feet.x+1.7,"parasol trips the ankles before the cut")
 			if j==90:
 				if hero==R.BEAST:check(actor.pet.visible and world.ending.released.has(actor.pet),"one familiar follows the bell")
-				if hero==R.BRIDE:check(actor.prop.visible and world.ending.beats.ink.get_surface_count()>0,"spinning thread")
+				if hero==R.BRIDE:check(actor.prop.visible and world.ending.beats.ink.get_surface_count()>0,"loose parasol cord")
 			if j==ceili(world.ending.impact/D.STEP)+6:
 				check(not world.ending.beats.visible,"freeze hides motion "+key)
+				if hero==R.BRIDE:
+					check(actor.prop.is_visible_in_tree() and actor.prop.get_parent()==world.stage.camera,"ceremonial parasol stays above the painting")
+					check(actor.guide.lamps.size()==4 and actor.guide.clock>=world.ending.impact,"lanterns remain active on the card")
 				var card=world.stage.paper.get_shader_parameter("defeat")
 				check(card is Texture2D and card.get_width()>=1024 and card.get_height()>card.get_width(),"loaded close-up "+key)
 			if j==66:

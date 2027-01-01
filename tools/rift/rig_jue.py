@@ -129,17 +129,33 @@ def build():
             break
         arms[fringe] = True
     x,y,z = xyz.T
-    cuff = (x>.26) & (x<.45) & (y>1.30) & (y<1.61) & ~arms[seam]
-    sleeve = np.flatnonzero(cuff)
-    follow = ramp(x[sleeve],.274,.402)
-    fore = np.sum((ids[sleeve]==8)*weights[sleeve], axis=1)
-    fore *= 1-.62*follow
-    ids[sleeve] = [7,8,0,0]
-    weights[sleeve] = np.column_stack((1-fore,fore,np.zeros((len(sleeve),2))))
-    forearm = arms[seam] & (x>.29) & (x<.485)
-    fore = ramp(x[forearm],.332,.43)
-    ids[forearm] = [7,8,0,0]
-    weights[forearm] = np.column_stack((1-fore,fore,np.zeros((len(fore),2))))
+    # Both elbows need a separate cloth blend. The casting arm is
+    # 12.5 mm closer to the centre plane in the source rest pose.
+    for sign, upper, lower, shift in ((1, 7, 8, 0.), (-1, 20, 21, .0125)):
+        span = sign*x + shift
+        cuff = (span>.26) & (span<.45) & (y>1.30) & (y<1.61) & ~arms[seam]
+        forearm = arms[seam] & (span>.29) & (span<.485)
+        zone = cuff | forearm
+        if sign > 0:
+            follow = ramp(span[cuff],.274,.402)
+            fore = np.sum((ids[cuff]==lower)*weights[cuff],axis=1)
+            fore *= 1-.62*follow
+            weights[cuff] = np.column_stack((1-fore,fore,np.zeros((len(fore),2))))
+            fore = ramp(span[forearm],.332,.43)
+            weights[forearm] = np.column_stack((1-fore,fore,np.zeros((len(fore),2))))
+        else:
+            # Seat the casting elbow inside the tube. The original forearm
+            # grazes the lining even in the bind pose. Preserve wrist and fist.
+            flare = ramp(span[cuff],.25,.357)
+            xyz[cuff,1] += .016*flare*ramp(y[cuff],1.42,1.55)
+            xyz[cuff,2] += .27*flare*(z[cuff]+.01)
+            elbow = arms[seam] & (span>.28) & (span<.542)
+            xyz[elbow,1] -= .026*(1-ramp(span[elbow],.395,.542))
+            # Both sides of the opening must follow the same bend.
+            roll = ramp(span[zone],.30,.43)
+            weights[zone] = np.column_stack((1-roll,roll,np.zeros((len(roll),2))))
+        ids[zone] = [upper,lower,0,0]
+        print("Cuff", upper, int(cuff.sum()), "forearm", int(forearm.sum()))
     # The imported mesh splits vertices at hard normals and UV boundaries.
     # Agree on skinning at coincident points, while keeping all splits and
     # their normals, UVs and tangents. Limit each vertex to four influences.
@@ -151,7 +167,8 @@ def build():
     weights = blend[seam].astype("<f4")
     ids = top[seam].astype("u1")
     assert weights.min()>=0 and np.isfinite(weights).all()
-    print("Cuff fabric", len(sleeve), "forearm", int(forearm.sum()), "seam copies",len(seam)-len(pairs))
+    print("Seam copies", len(seam)-len(pairs))
+    replace(attr["POSITION"], xyz)
     replace(attr["JOINTS_0"], ids)
     replace(attr["WEIGHTS_0"], weights)
     replace(skin["inverseBindMatrices"], np.vstack([bind,extra]).astype("<f4"))

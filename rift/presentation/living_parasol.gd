@@ -245,16 +245,18 @@ func _pole(a,t,recoil):
 		hand=hand.lerp(Vector3(-.452,1.536+.023*wind,.416),farewell)
 		axis=axis.lerp(Vector3(-.51,.96,.138),a.repose.offer).lerp(Vector3(-.352,1.,.074),farewell)
 	axis=axis.normalized()
+	var reach_line=smoothstep(.045,.165,a.repose.tumble)*(1.-smoothstep(.215,.355,a.repose.tumble))
+	hand=hand.lerp(Vector3(-.655,1.825,.32),reach_line)
 	var brace_floor=smoothstep(.555,.846,a.repose.tumble)
-	hand=hand.lerp(Vector3(-.295,1.934,.62),brace_floor)
+	hand=hand.lerp(Vector3(-.514,1.566,.69),brace_floor)
 	var forward=Vector3(.04,.041,1.).lerp(Vector3(-.51,.02,.839),loose)
 	forward=forward.lerp(Vector3(-.522,-.043,.796),strike).slide(axis).normalized()
 	var hold=a._wrist(false,forward,axis)
 	var sinking=a._wrist(false,Vector3(-.657,-.45,.632),Vector3(.19,.83,.27))
 	var open=a._wrist(false,Vector3(-.793,.236,.608),Vector3(.245,.813,-.18))
 	hold=hold.slerp(sinking,.92*away).slerp(open,.61*catch_up)
-	hold=hold.slerp(open,brace_floor)
-	a.reach(false,hand+a.body.position,Vector3(-.781,-.862,-.556),forward,axis,-.14,hold)
+	hold=hold.slerp(open,maxf(reach_line,brace_floor))
+	a.reach(false,hand+a.body.position,Vector3(-.781,-.862,-.556).lerp(Vector3(-.88,-.61,.28),brace_floor),forward,axis,-.14,hold)
 	var hand_frame:Basis=a.changes["RightHand"]
 	aim=(hand_frame*Grip.SHAFT).normalized()
 	grip_center=a.place("RightHand")+hand_frame*Grip.GRIP+aim*Grip.HUB
@@ -318,7 +320,7 @@ func _sleeve(a,t):
 		frame=frame.slerp(inwards,invite)
 		fold=invite
 	var brace_floor=smoothstep(.56,.816,a.repose.tumble)
-	l=l.lerp(Vector3(.612,1.898,.49),brace_floor)
+	l=l.lerp(Vector3(.274,1.932,.215),brace_floor)
 	frame=frame.slerp(pulled,brace_floor)
 	a.reach(true,l+a.body.position,Vector3(1.,-.414,-.468),Vector3.ZERO,Vector3.ZERO,.118,frame)
 	var g=a.grasp

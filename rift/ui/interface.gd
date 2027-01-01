@@ -793,17 +793,21 @@ func _blade_mark(pos:Vector2,tint:Color):
 		blade(h,pos+u*14.,2.22,tint)
 		draw_line(h-n,h+n,hilt,2.,true)
 
+const CASCADE_DISPLAY_TICKS=90
+const CASCADE_FLASH_TICKS=18
+
 func _stats(p,y:float):
 	var d=1-2*p.side
 	var left=p.side==0
 	var align=0 if left else 2
 	var score_x=800-778*d
 	var chain=p.chain>1
+	var cascading=p.cascade>=2 and app.sim.tick-p.cascade_tick<CASCADE_DISPLAY_TICKS
 	var has_bonus=chain and p.streak_depth>1
 	# Scores read outwards-to-inwards on both sides. No padded zeroes.
 	if p.score>0 or not app.sim.practice:
 		txt(str(p.score),score_x-134*p.side,y-9 if has_bonus else y,134,27,PAPER,align,latin,4)
-	if not chain:return
+	if not chain and not cascading:return
 	if has_bonus:
 		txt("+"+str(p.streak_bonus),score_x-126*p.side,y+14,126,19,GOLD,align,latin,3)
 	var at=Vector2(800.-638*d,y)
@@ -813,11 +817,15 @@ func _stats(p,y:float):
 	var base=at+Vector2(-10*d,19)
 	draw_line(base,base+Vector2(57*d,0),HUD_INK,4.,true)
 	draw_line(base,base+Vector2(57*d*scale_,0),GOLD,2.2,true)
-	if has_bonus:
+	if cascading:
 		at.x+=90.*d
-		var tint=GOLD if p.streak_depth>=D.BLAST_CAP else TEAL
+		var tint=GOLD if p.cascade>=D.CASCADE_START or p.fever>0 else TEAL
+		var flash_age=app.sim.tick-p.cascade_fire_tick
+		if flash_age>=0 and flash_age<CASCADE_FLASH_TICKS:
+			var u=float(flash_age)/CASCADE_FLASH_TICKS
+			draw_arc(at,12.+u*13.,0,TAU,28,Color(GOLD,1.-u),2.4,true)
 		_burst_mark(at,tint)
-		txt(str(p.streak_depth),at.x+17*d-44*p.side,at.y,44,24,tint,align,latin,3)
+		txt(str(p.cascade),at.x+17*d-44*p.side,at.y,44,24,tint,align,latin,3)
 		at.x+=74.*d
 		_blade_mark(at,BONE)
 		txt(str(D.blast_damage(p.streak_depth)),at.x+18*d-35*p.side,at.y,35,24,BONE,align,latin,3)

@@ -36,6 +36,7 @@ func reset(game):
 	# Only reset at a tick boundary. Keep positions and scores across
 	# exercises. Each attack must be performed during the relevant step.
 	game.pieces.clear()
+	game.cascades.clear()
 	for p in game.pilots:
 		p.charge=0.
 		p.tier=0
@@ -43,11 +44,9 @@ func reset(game):
 		p.cast_level=0
 		p.cast_age=10.
 		p.cooldown=0.
-		p.streak=0.
 		p.fever=0.
-		p.chain=0
-		p.streak_depth=0
-		p.streak_bonus=0
+		p.reset_streak()
+		p.reset_cascade_display()
 		p.immune=0.
 		p.blast_age=10.
 		p.purge_sites.clear()
@@ -97,7 +96,7 @@ func _cue(kind,side,at,info):
 	if side==0:
 		match current:
 			0:passed=kind==&"pickup"
-			1:passed=kind==&"pop" and info.cascade>=4
+			1:passed=kind==&"pop" and info.cascade>=D.CASCADE_START
 			2:passed=kind==&"reflect"
 			3:passed=kind==&"cast"
 			4:passed=kind==&"bomb"

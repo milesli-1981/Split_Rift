@@ -1,0 +1,56 @@
+// Part of the private studio integration suite. No saved player data is read.
+const assert=require("node:assert/strict");
+const path=require("node:path");
+
+module.exports=async function combos(page,dir) {
+ const click=s=>page.click(s,{timeout:7000});
+ const input=async(s,n)=>{await page.fill(s,String(n));await page.locator(s).blur()};
+ const wait=fn=>page.waitForFunction(fn,null,{timeout:12000});
+ const download=async(button,file)=>{
+  const evt=page.waitForEvent("download",{timeout:15000});
+  await click(button);
+  await (await evt).saveAs(path.join(dir,file));
+ };
+ const check=async()=>page.evaluate(()=>structuredClone(hero().logic));
+ await click('[data-slot=normal]');await click("#editLogic");
+ assert.equal(await page.isChecked("#logicOn"),false);
+ await click('#logicOn');
+ await click('#paths [data-value="ring"]');
+ await input('[aria-label="每次数量数值"]',7);
+ await click('#ruleTabs [data-value=impact]');
+ await input('[aria-label="分裂数量数值"]',3);
+ await input('[aria-label="连锁目标数值"]',2);
+ await input('[aria-label="连锁距离数值"]',258);
+ const before=await check();
+ assert.equal(before.normal.path,"ring");
+ assert.equal(before.normal.count,7);
+ assert.equal(before.normal.reach,258);
+ await click('#undo');assert.equal((await check()).normal.reach,180);
+ await click('#redo');assert.deepEqual(await check(),before);
+ await download("#saveCombo","normal.riftskill");
+ await click('#eraseCombo');await click('#confirm');assert.deepEqual(await check(),{});
+ await page.setInputFiles('#importFile',path.join(dir,'normal.riftskill'));
+ await wait(()=>hero().logic.normal?.reach===258);
+ assert.deepEqual(await check(),before);
+ await click('#ruleTabs [data-value=more]');
+ await click('[data-formula="1"]');
+ assert.equal((await check()).charge.summon,2);
+ await click('#ruleTabs [data-value=when]');
+ await page.selectOption('#logic_tier','2');
+ await page.selectOption('#event','normal');
+ await click('#logicOn');
+ assert.equal((await check()).normal.enabled,false);
+ await page.selectOption('#event','charge');
+ await click("#ruleTabs [data-value=flight]");
+ const full=await check();
+ await download("#export","logic.riftmod");
+ await page.setInputFiles("#importFile",path.join(dir,"logic.riftmod"));
+ await click('#confirm');
+ await wait(()=>document.querySelector('[data-tab="base"]').classList.contains("on"));
+ assert.deepEqual(await check(),full);
+ await click('[data-slot=charge]');await click("#editLogic");
+ await page.screenshot({path:path.join(dir,'custom-rule.png')});
+ await click('[data-key="0"]');await click('#confirm');
+ await wait(()=>Object.keys(hero().logic).length===0);
+ console.log("Logic controls, undo, presets and both file roundtrips OK");
+};

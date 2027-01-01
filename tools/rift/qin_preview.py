@@ -71,7 +71,7 @@ def prepare(archive,prepared,dense):
     with ZipFile(archive) as game, ZipFile(prepared, 'w') as trial:
         # The same scripts may accompany a different combat simulation.
         # Check the actual shipped core, independent of ZIP metadata.
-        if hashlib.sha256(game.read("duel.pck")).hexdigest()!="73b101a7f0f387119b555d6890ed62e39d81cdfe0dab0b8b2afc0be73fa7690a":
+        if hashlib.sha256(game.read("duel.pck")).hexdigest()!="6d082cd73c77239802abb0bbd833dd1143e8cab68f17ed7602d0aad0b6292eec":
             raise ValueError("Use the supplied crossing rehearsal web core for this build")
         for key in ('index.html','trial.js','battlefield.js','trial.css'):
             expected=(ROOT/'tools/rift/web'/key).read_text('utf8')
