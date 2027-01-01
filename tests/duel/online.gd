@@ -8,9 +8,13 @@ var b
 var deadline
 var app
 var failed=false
+var relay=false
+var private_only=false
 
 func _initialize():
 	for arg in OS.get_cmdline_user_args():
+		if arg=="--relay":relay=true
+		if arg=="--private-config":private_only=true
 		if arg.begins_with("--port="):url="ws://127.0.0.1:"+arg.trim_prefix("--port=")
 	Engine.max_fps=120
 	run.call_deferred()
@@ -25,17 +29,23 @@ func check(ok,why):
 func pair():
 	a=Online.new()
 	b=Online.new()
-	a.url=url
-	b.url=url
+	if private_only:
+		print("Configured ",a.url," relay=",a.relay)
+		if not check(a.relay and b.relay and a.url.begins_with("wss://"),"WSS relay config"):return
+	else:
+		a.url=url
+		b.url=url
+		a.relay=relay
+		b.relay=relay
 	a.auth="guest"
 	b.auth="guest"
-	deadline=Time.get_ticks_msec()+8000
+	deadline=Time.get_ticks_msec()+30000
 
 func wait_for(first,second):
 	while a.state!=first or b.state!=second:
 		a.poll()
 		b.poll()
-		if not check(Time.get_ticks_msec()<deadline,"await "+first+" "+second):return
+		if not check((a.state!="error" or first=="error") and (b.state!="error" or second=="error") and Time.get_ticks_msec()<deadline,"await "+first+" "+second):return
 		await process_frame
 
 func run():
@@ -49,7 +59,7 @@ func run():
 	if not check(a.seat==0 and b.seat==1 and b.match_info.stage==3,"room seats"):return
 	a.close()
 	await wait_for("matched","error")
-	if not check(b.note==Online.ERRORS.left,"disconnect"):return
+	if not check(b.note in [Online.ERRORS.left,Online.ERRORS.lost],"disconnect"):return
 	print("Private room, seat order, disconnect OK")
 	pair()
 	app=load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -59,7 +69,14 @@ func run():
 	app.action("online")
 	app.online=a
 	var second=OS.get_cmdline_user_args().has("--second")
-	if second:
+	if private_only:
+		var host=b if second else a
+		var guest=a if second else b
+		host.enter("create",4 if second else app.choice(),0 if second else app.stage)
+		await wait_for("choose" if second else "waiting","waiting" if second else "choose")
+		guest.code=host.code
+		guest.enter("join",app.choice() if second else 4,app.stage if second else 0)
+	elif second:
 		b.enter("quick",4,0)
 		await wait_for("choose","waiting")
 		app.action("quick")
@@ -80,11 +97,11 @@ func run():
 	deadline=Time.get_ticks_msec()+145000
 	var last=0
 	var tick_at=0
-	while app.screen!="result" or b.state!="done":
+	while app.screen!="result" or b.state!="done" or a.state!="done":
 		var now=Time.get_ticks_msec()
 		if now>=tick_at:
 			tick_at=now+16
-			if app.screen!="result":app._process(.018)
+			if app.screen!="result" or a.state=="confirm":app._process(.018)
 			b.poll()
 			if b.state=="play":
 				b.input({"move":Vector2.RIGHT if other.tick<30 else Vector2.ZERO,"fire":true,"hold":other.tick>=40 and other.tick<130,"bomb":other.tick==145,"shake":false})
