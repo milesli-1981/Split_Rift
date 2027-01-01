@@ -1006,7 +1006,6 @@ func _cast_marks(p,tick:int):
 
 func _pilot(p):
 	var at=p.pos+Vector2(800*p.side,0)
-	var c=R.COLORS[p.hero]
 	if p.guarded():
 		var fraction=clampf(1.-p.blast_age/D.BOMB_TIME,.0,1.)
 		draw_arc(at,61.,-.5*PI,-.5*PI+TAU*fraction,62,Color(INK,.69),5.,true)
@@ -1016,11 +1015,6 @@ func _pilot(p):
 		draw_arc(at,54,-PI*.5,-PI*.5+TAU*minf(p.immune/2.5,1),36,Color(PAPER,.79),2,true)
 	if p.stun>0:
 		_pill(_near(p,at,89),"连按脱困",PAPER,127)
-	# The centre is the vulnerable point, independent of the model's coat or sword.
-	draw_circle(at,D.HURT_RADIUS,Color(INK,.74),true,-1,true)
-	draw_arc(at,D.HURT_RADIUS,0,TAU,30,P,1.7,true)
-	diamond(at,7,c if p.immune<=0 else BRASS)
-	diamond(at,3,P)
 
 func _near(p,at,margin):
 	return Vector2(clampf(at.x,p.side*800.+margin,p.side*800.+800.-margin),at.y+(-90 if at.y>781 else 79))
@@ -1504,7 +1498,7 @@ func _guide():
 	var entries=[
 		[
 			["一人一境","守住自己这半边，以连锁爆炸把火球送到对面。五朵梅花是生命，耗尽即败。"],
-			["自动射击" if app.auto_fire else "手动射击","角色自动连射，蓄力时暂停普攻。移动时留意角色中心的菱形，那是受击点。" if app.auto_fire else "短按蓄力键也能普攻。C、二号 Y、手柄 RT 或触屏「射击」按住连射。中心菱形是受击点。"],
+			["自动射击" if app.auto_fire else "手动射击","角色自动连射，蓄力时暂停普攻。躲避时留意角色中心。" if app.auto_fire else "短按蓄力键也能普攻。C、二号 Y、手柄 RT 或触屏「射击」按住连射。"],
 			["一号玩家","WASD 或方向键移动。按住空格或 Z 蓄力，松开发招。按 X 或点击上方金符开大。"],
 			["二号玩家","同屏双人时，IJKL 移动，U 蓄力，O 施放大招。也可分别使用两个手柄。"],
 			["脱困与暂停","受创后连按方向键脱困。Esc 暂停，回车确认。演武场资源无限。"],

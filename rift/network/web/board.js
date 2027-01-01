@@ -1221,9 +1221,6 @@ export class Lane {
     paperDrift(c,p,s.tick);
     for (const q of threats) this.item(q,t,ink,elapsed);
     if (p.stun) label(c,"挣脱",p.x,p.y-70,26,gold);
-    arc(c,p.x,p.y,15,"#0b1934");
-    arc(c,p.x,p.y,12,p.immune ? gold : "#f4fff3");
-    arc(c,p.x,p.y,7,"#097587");
     if (p.hurt) {
       c.strokeStyle = "#ff6d5ba8"; c.lineWidth = 14; c.strokeRect(0,0,800,900);
     }

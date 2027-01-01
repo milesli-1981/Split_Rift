@@ -105,7 +105,7 @@ func verify_charge():
 		check(same_ink(image,baseline,Rect2i(x-60,y+18,120,42)),"no charging arc below")
 		for edge in [-52,52]:
 			check(same_ink(image,baseline,Rect2i(x+edge-7,y-17,14,34)),"no charging arc beside")
-		check(painted(image,Rect2i(x-8,y-8,16,16))>90,"core preserved")
+		check(same_ink(image,baseline,Rect2i(x-14,y-14,28,28)),"no hit marker while charging")
 		var bar=Rect2i(x-(67 if i==0 else 32),y+(72 if i==0 else -90),65,13)
 		check(same_ink(image,baseline,bar),"no floating meter at either edge")
 		var corner=Rect2i(66 if i==0 else 1389,35,145,20)
@@ -236,6 +236,9 @@ func run():
 		p.score=24000
 	var image=await paint()
 	verify_clear(image,true)
+	for p in m.sim.pilots:
+		var centre=Vector2i(p.pos)+Vector2i(800*p.side,0)
+		check(painted(image,Rect2i(centre-Vector2i(14,14),Vector2i(28,28)))==0,"no hit marker over pilot "+str(p.side))
 	await verify_aspect_rings()
 	await verify_charge()
 	await verify_flames()
