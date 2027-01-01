@@ -80,7 +80,17 @@ void fragment() {
 	float fur=sin(local.x*191.+local.y*241.+sin(local.z*61.+local.x*17.)*2.6);
 	float comb=cos(local.y*411.+local.x*372.+local.z*26.+fur);
 	base*=mix(.825+.031*fur+.019*comb,1.,eyes);
-	lustre=.021+.79*eyes;
+	// The companion's outer locks carry a cross-strand coordinate.
+	// Fade the filament contrast at distance to avoid shimmering in flight.
+	float across=UV.x-patch.x;
+	float strand=across*107.+patch.y*15.;
+	float detail=1.-smoothstep(.45,3.,fwidth(strand));
+	if(plumes>.5 && across>.01) {
+		float strands=sin(strand)+.52*sin(strand*1.81);
+		base*=1.08+.099*detail*strands;
+		base=mix(base,vec3(1.,.83,.57),.084*rim);
+	}
+	lustre=.021*(1.-plumes)+.79*eyes;
 	specular_tint=mix(vec3(.38,.24,.16),vec3(1.15,.93,.73),eyes);
 	vec3 glow=indirect(base,n,eye,rim,.63);
 	glow+=rim*vec3(.071,.035,.019)*(.68+plumes);

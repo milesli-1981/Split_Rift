@@ -13,7 +13,7 @@ from mathutils import Vector as V
 import bpy
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from build_qin import Piece, make_material, export, rgb, mix, smooth, sat
+from build_qin import Piece, make_material, export, rgb, mix, smooth, sat, to_blender
 
 # Body, front/back paws, head, eyelids, ears, plumes.
 HEAD, EYE, EAR, TAIL = 5, 6, 7, 9
@@ -329,7 +329,61 @@ def ears(m):
                 joint,'bf5c32','ffcf92',MILK,(1.,0.,0.),phase=weights)
 
 
-def tails(m):
+def brush(m, path, joint, paint, normals):
+    """Overlapping locks follow the same curved spine and UV phase as the skin."""
+    from random import Random
+    rng=Random(417+joint)
+    data=np.array(path)
+    def section(f):
+        t=7*f
+        row=interp(data,t)
+        tangent=V((interp(data,min(7.,t+.01))-interp(data,max(0.,t-.01)))[:3]).normalized()
+        return V(row[:3]),tangent,max(.001,row[3])
+
+    # Transport the frame through the hook so the coat never changes sides.
+    axes=[]
+    axis=V((1,0,0))
+    for j in range(101):
+        _,tangent,_=section(j*.01)
+        axis=(axis-tangent*axis.dot(tangent)).normalized()
+        axes.append(axis)
+
+    for fine,count in [(False,224),(True,360)]:
+        for i in range(count):
+            f=.035+.81*((i+rng.random())/count)
+            angle=i*2.399963+ rng.uniform(-.19,.19)
+            length=min(1.-f,rng.uniform(.105,.21) if fine else rng.uniform(.16,.235))
+            sweep=rng.uniform(-.25,.25)
+            lift=rng.uniform(.22,.44) if fine else rng.uniform(.13,.34)
+            width=rng.uniform(.018,.054) if fine else rng.uniform(.100,.196)
+            tint=rng.uniform(.94,1.055)
+            root=section(f)[2]
+            prev=None
+            for u,spread in [(0.,.64),(.36,1.),(.72,.54),(1.,.014)]:
+                w=f+length*u
+                center,tangent,radius=section(w)
+                x=axes[round(w*100)]
+                y=tangent.cross(x)
+                a=angle+sweep*u
+                out=x*cos(a)+y*sin(a)
+                lateral=y*cos(a)-x*sin(a)
+                coat=(.79+.23*smooth(0,.37,u))*radius
+                coat+=root*lift*u*(1.42-.42*u)*(1.-smooth(.74,1.,w))
+                p=center+out*coat
+                shade=paint(w-.046*u,a,p)*tint*(.84+.23*u)
+                row=[]
+                for side in (-1,1):
+                    q=p+lateral*(side*root*width*spread)
+                    # The fractional tag interpolates across the lock for strand lighting.
+                    idx=m.v(q,shade,uv=(joint+.22+.18*side,w))
+                    row.append(idx)
+                    # Velvet highlights roll around the brush, not each flat strip.
+                    normals[idx]=to_blender((out+lateral*(side*.16)-tangent*.12).normalized())
+                if prev:m.strip(prev,row,wrap=False)
+                prev=row
+
+
+def tails(m, normals=None):
     paths=[
         [(0.,.023,-.198,.052),(.002,.106,-.324,.068),(-.014,.285,-.41,.101),
          (-.037,.405,-.514,.109),(-.018,.466,-.663,.081),(.014,.531,-.714,.045),
@@ -348,6 +402,11 @@ def tails(m):
         return tip(t)*(.958+.076*sin(a+.32)+.02*cos(10.*a+15.*f))
     for i,path in enumerate(paths):
         joint=TAIL+i
+        if normals is not None:
+            body=[(x,y,z,r*(1.+.105*sin(pi*j/7))) for j,(x,y,z,r) in enumerate(path)]
+            loft(m,body,paint,joint,24,5,ripple=.036)
+            brush(m,body,joint,paint,normals)
+            continue
         loft(m,path,paint,joint,22,5,ripple=.051)
         # Narrow swept secondary locks break up the silhouette.
         for j in [-1,1]:
@@ -386,7 +445,14 @@ if __name__=='__main__':
     skull(model)
     features(model)
     ears(model)
-    tails(model)
+    # Keep the swarm decimator independent of the companion's fine outer coat.
+    from copy import deepcopy
+    distant=deepcopy(model)
+    normals={}
+    tails(model,normals)
     companion=model.finish('Linghu',make_material('Cloud fox'))
+    companion.data.normals_split_custom_set_from_vertices([normals.get(i,(0.,0.,0.)) for i in range(len(model.p))])
     export([companion],'spirit_fox.glb')
+    tails(distant)
+    companion=distant.finish('Distant',make_material('Distant fox'))
     export([light_copy(companion)],'fox_fire.glb')
